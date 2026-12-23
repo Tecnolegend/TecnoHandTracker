@@ -130,9 +130,9 @@ class ControlTest {
         device.assertGone()
     }
 
-    /** Ten times slower, so screenshots catch the wave on its way. */
-    private fun withSlowAnimations(test: () -> Unit) {
-        device.shell("settings put global animator_duration_scale 10")
+    /** Slower, so screenshots catch the wave on its way. */
+    private fun withSlowAnimations(scale: Int = 10, test: () -> Unit) {
+        device.shell("settings put global animator_duration_scale $scale")
         try {
             SystemClock.sleep(500)
             test()
@@ -156,7 +156,7 @@ class ControlTest {
     }
 
     @Test
-    fun openingAnAppPlaysTheOpeningWave() = withSlowAnimations {
+    fun openingAnAppPlaysTheOpeningWave() = withSlowAnimations(scale = 40) { // It fades early.
         send(Frame.NONE, 0.5f, 0.4f)
         device.ui.pressHome()
         device.assertGone()
