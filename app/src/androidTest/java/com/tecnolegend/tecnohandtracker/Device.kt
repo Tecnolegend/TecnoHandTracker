@@ -4,8 +4,6 @@ import android.app.ActivityManager
 import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -112,16 +110,6 @@ class Device {
 
     fun screenshot(name: String) {
         ui.takeScreenshot(File(outputDir(), "$name-api${Build.VERSION.SDK_INT}.png"))
-    }
-
-    /** Share of the screen in the accent red, in percent. The cursor alone stays below 0.3. */
-    fun redShare(): Float {
-        val shot = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-            .takeScreenshot() ?: return 0f
-        val image = shot.copy(Bitmap.Config.ARGB_8888, false)
-        val pixels = IntArray(image.width * image.height)
-        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-        return pixels.count { Color.red(it) > 110 && Color.green(it) < 60 && Color.blue(it) < 60 } * 100f / pixels.size
     }
 
     private fun outputDir(): File = File(context.filesDir, "test").apply { mkdirs() }

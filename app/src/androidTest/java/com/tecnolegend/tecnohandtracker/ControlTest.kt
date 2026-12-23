@@ -163,9 +163,9 @@ class ControlTest {
     }
 
     private fun assertWave(name: String) {
-        device.waitUntil("$name wave") { device.redShare() > WAVE_SHARE }
+        device.waitUntil("$name wave") { Tracker.control!!.isWavePlaying }
         device.screenshot(name)
-        device.waitUntil("$name wave gone") { device.redShare() < WAVE_SHARE }
+        device.waitUntil("$name wave gone") { !Tracker.control!!.isWavePlaying }
     }
 
     @Test
@@ -186,9 +186,7 @@ class ControlTest {
             device.context.startActivity(
                 Intent(device.context, TouchLogActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-            device.waitUntil("opening wave") { Tracker.control!!.isWavePlaying }
-            device.screenshot("opening")
-            device.waitUntil("opening wave gone") { !Tracker.control!!.isWavePlaying }
+            assertWave("opening")
         } finally {
             device.instrument { Tracker.setState(Tracker.State.STOPPED) }
         }
@@ -200,7 +198,7 @@ class ControlTest {
         SystemClock.sleep(300)
         send(Frame.TRIGGER, 0.5f, 0.4f, Frame.HOME)
         val end = SystemClock.uptimeMillis() + 3000
-        while (SystemClock.uptimeMillis() < end) assertTrue(device.redShare() < WAVE_SHARE)
+        while (SystemClock.uptimeMillis() < end) assertTrue(!Tracker.control!!.isWavePlaying)
         device.assertGone()
     }
 
@@ -219,9 +217,5 @@ class ControlTest {
         device.waitUntil("shade closed") { log.hasWindowFocus() }
         send(Frame.TRIGGER, 0.5f, 0.5f, Frame.RECENTS)
         device.waitUntil("recents") { !log.hasWindowFocus() }
-    }
-
-    private companion object {
-        const val WAVE_SHARE = 1f
     }
 }

@@ -18,8 +18,7 @@ class LifecycleTest {
     @Before
     fun launch() {
         device.ui.wakeUp()
-        // Only if needed: on a slow device a late Home press would cover the app opened below.
-        if (device.ui.currentPackageName != device.ui.launcherPackageName) device.ui.pressHome()
+        // No Home press here: on a slow device it arrives late and covers the app opened below.
         device.setSettings("""{"onboarded":true}""")
         device.open()
         device.control("Start")
