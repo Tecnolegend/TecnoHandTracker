@@ -47,9 +47,12 @@ class ControlTest {
         device.setControlService(false)
     }
 
-    private fun send(event: Int, x: Float, y: Float, action: Int = 0) {
+    private fun send(event: Int, x: Float, y: Float, action: Int = 0, flingY: Float = 0f) {
         frame.put(Frame.X, x)
         frame.put(Frame.Y, y)
+        frame.put(Frame.TOUCH_X, x)
+        frame.put(Frame.TOUCH_Y, y)
+        frame.put(Frame.FLING_Y, flingY)
         frame.put(Frame.VISIBLE, 1f)
         frame.put(Frame.EVENT, event.toFloat())
         frame.put(Frame.ACTION, action.toFloat())
@@ -92,6 +95,22 @@ class ControlTest {
         assertTrue("${actions()}", MotionEvent.ACTION_CANCEL !in actions())
         assertEquals(screen.height() * 0.3f, log.touches.last().y, 4f)
         assertEquals("A drag must not click", 0, log.clicks)
+    }
+
+    /** What scrolling with the index finger sends, twice in a row. */
+    @Test
+    fun aFlickLeavesTheScreenMovingAndCanBeRepeated() {
+        for (stroke in 1..2) {
+            log.touches.clear()
+            send(Frame.DOWN, 0.5f, 0.6f)
+            for (i in 1..4) send(Frame.MOVE, 0.5f, 0.6f - i * 0.03f)
+            send(Frame.UP, 0.5f, 0.48f, flingY = -1f)
+            device.waitUntil("up") { MotionEvent.ACTION_UP in actions() }
+            // One screen per second for 80 ms after the last position.
+            assertEquals("stroke $stroke", screen.height() * 0.40f, log.touches.last().y, 6f)
+            assertTrue("${actions()}", MotionEvent.ACTION_CANCEL !in actions())
+        }
+        assertEquals("A flick must not click", 0, log.clicks)
     }
 
     @Test

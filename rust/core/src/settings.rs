@@ -49,11 +49,11 @@ impl Action {
     ];
 }
 
-/// Actions for the gestures that can be remapped. The index pinch always acts as a finger.
+/// Actions for the gestures that can be remapped. The two pinches always tap and scroll.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Mapping {
-    pub middle_pinch: Action,
+    pub thumb_up: Action,
     pub palm: Action,
     pub victory: Action,
     pub fist: Action,
@@ -62,7 +62,7 @@ pub struct Mapping {
 impl Default for Mapping {
     fn default() -> Self {
         Self {
-            middle_pinch: Action::Back,
+            thumb_up: Action::Back,
             palm: Action::Home,
             victory: Action::Recents,
             fist: Action::PauseResume,
@@ -73,7 +73,7 @@ impl Default for Mapping {
 impl Mapping {
     pub fn action(&self, hold: Hold) -> Action {
         match hold {
-            Hold::MiddlePinch => self.middle_pinch,
+            Hold::ThumbUp => self.thumb_up,
             Hold::Palm => self.palm,
             Hold::Victory => self.victory,
             Hold::Fist => self.fist,
@@ -93,6 +93,8 @@ pub struct Settings {
     /// Thumb to fingertip distance that counts as a pinch, in palm lengths.
     pub pinch: f32,
     pub mapping: Mapping,
+    /// Curling the finger goes back up instead of further down.
+    pub reverse_scroll: bool,
     pub transitions: Transitions,
     pub reduce_motion: bool,
     pub battery_saver: bool,
@@ -109,6 +111,7 @@ impl Default for Settings {
             area: None,
             pinch: 0.27,
             mapping: Mapping::default(),
+            reverse_scroll: false,
             transitions: Transitions::default(),
             reduce_motion: false,
             battery_saver: false,

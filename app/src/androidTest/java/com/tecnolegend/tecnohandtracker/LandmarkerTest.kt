@@ -47,7 +47,7 @@ class LandmarkerTest {
 
     @Test
     fun photosTriggerTheRightGesture() = landmarker().use { landmarker ->
-        for ((name, action) in listOf("victory.jpg" to Frame.RECENTS, "fist.jpg" to Frame.PAUSE_RESUME)) {
+        for ((name, action) in listOf("thumb_up.jpg" to Frame.BACK, "victory.jpg" to Frame.RECENTS, "fist.jpg" to Frame.PAUSE_RESUME)) {
             val photo = photo(name)
             landmarker.detect(photo, 0)
             assertTrue("No hand in $name", found)

@@ -221,20 +221,76 @@ fn wobbling_near_the_threshold_does_not_double_click() {
     assert_eq!(downs, 1, "{:?}", p.events());
 }
 
+/// Thumb and middle finger together; the index finger is raised by `lift`, 0 to 1.
+fn wheel(p: &mut Player, lift: impl Fn(f64) -> f32, seconds: f64) {
+    let (up, down) = (
+        pose::points(Shape::MiddlePinch),
+        pose::points(Shape::IndexPinch),
+    );
+    for i in 1..=(seconds * FPS).round() as usize {
+        let mut points = up;
+        for j in 5..=8 {
+            points[j] = down[j].lerp(up[j], lift(i as f64 / FPS));
+        }
+        p.feed(Some(&pose::place(&points, CENTER, PALM)));
+    }
+}
+
+fn ramp(from: f32, to: f32) -> impl Fn(f64) -> f32 {
+    move |t| from + (to - from) * (t / 0.2).min(1.0) as f32
+}
+
 #[test]
-fn middle_pinch_goes_back_once() {
+fn a_still_thumb_and_middle_finger_do_nothing() {
     let mut p = Player::new();
     point(&mut p);
     p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
     p.hold(Shape::MiddlePinch, CENTER, 1.5);
     p.morph(Shape::MiddlePinch, Shape::Point, CENTER, 4);
     p.hold(Shape::Point, CENTER, 0.3);
-    assert_eq!(p.events(), [Event::Trigger(Action::Back)]);
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn the_finger_wheel_scrolls_on_and_after_a_rest_back() {
+    let flings = |p: &Player| -> Vec<f32> {
+        let ups = p.log.iter().filter(|o| o.event == Event::Up);
+        ups.map(|o| o.fling.y.signum()).collect()
+    };
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
+    p.hold(Shape::MiddlePinch, CENTER, 0.3);
+    for _ in 0..5 {
+        wheel(&mut p, ramp(1.0, 0.0), 0.3);
+        wheel(&mut p, ramp(0.0, 1.0), 0.3);
+    }
+    assert_eq!(flings(&p), [-1.0; 5]);
+    // Resting with the finger down first, lifting it goes back up, again and again.
+    wheel(&mut p, ramp(1.0, 0.0), 1.2);
+    for _ in 0..3 {
+        wheel(&mut p, ramp(0.0, 1.0), 0.3);
+        wheel(&mut p, ramp(1.0, 0.0), 0.3);
+    }
+    assert_eq!(flings(&p)[6..], [1.0; 3]);
+}
+
+#[test]
+fn a_hand_that_vanishes_while_scrolling_lifts_the_finger() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
+    p.hold(Shape::MiddlePinch, CENTER, 0.3);
+    wheel(&mut p, ramp(1.0, 0.0), 0.12);
+    assert!(p.events().contains(&Event::Down));
+    p.lose(0.6);
+    assert_eq!(p.events().last(), Some(&Event::Cancel));
 }
 
 #[test]
 fn held_shapes_fire_once_after_their_time() {
     for (shape, seconds, action) in [
+        (Shape::ThumbUp, 0.5, Action::Back),
         (Shape::Palm, 1.0, Action::Home),
         (Shape::Victory, 1.0, Action::Recents),
     ] {
@@ -243,7 +299,7 @@ fn held_shapes_fire_once_after_their_time() {
         p.hold(shape, CENTER, seconds - 0.1);
         assert_eq!(p.events(), [], "{shape:?} too early");
         let mid = p.log.last().unwrap();
-        assert!(mid.hold.is_some() && mid.hold_progress > 0.8 && mid.hold_progress < 1.0);
+        assert!(mid.hold.is_some() && mid.hold_progress > 0.7 && mid.hold_progress < 1.0);
         p.hold(shape, CENTER, 2.5);
         assert_eq!(p.events(), [Event::Trigger(action)], "{shape:?}");
         point(&mut p);
@@ -293,6 +349,7 @@ fn fist_pauses_and_resumes_and_nothing_else_works_in_between() {
     p.hold(Shape::Point, CENTER, 0.5);
     p.hold(Shape::IndexPinch, CENTER, 0.5);
     p.hold(Shape::MiddlePinch, CENTER, 0.5);
+    p.hold(Shape::ThumbUp, CENTER, 1.0);
     p.hold(Shape::Palm, CENTER, 1.5);
     assert_eq!(p.events().len(), 1);
 
@@ -450,7 +507,6 @@ fn shapes_are_recognized_when_the_hand_points_at_the_camera() {
         for (shape, action) in [
             (Shape::Palm, Action::Home),
             (Shape::Victory, Action::Recents),
-            (Shape::MiddlePinch, Action::Back),
         ] {
             let mut p = Player::new();
             for _ in 0..45 {

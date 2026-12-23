@@ -61,6 +61,7 @@ pub enum Pose {
     Palm,
     Victory,
     Fist,
+    ThumbUp,
 }
 
 /// Landmarks in upright, mirrored image coordinates, 0 to 1 on both axes.
@@ -84,6 +85,8 @@ const STILL_CURLED: f32 = 1.03;
 /// Without them a thumbs-up would count as a fist.
 const THUMB_GAP: f32 = 0.4;
 const PALM_THUMB_GAP: f32 = 0.3;
+/// Height of a raised thumb above the fingers, in palm lengths.
+const THUMB_UP: f32 = 0.4;
 /// Depth is less exact than the image: touching fingertips measure up to this much apart.
 const DEPTH_ERROR: f32 = 0.12;
 /// A finger curled tighter than this cannot be pinching. When pointing, the thumb often
@@ -162,6 +165,21 @@ impl Hand {
         self.gap(INDEX_TIP)
     }
 
+    /// How far the index finger is raised from the thumb, in palm lengths. Only in the image:
+    /// that is steadier than space, and a scroll needs movement rather than exact distance.
+    pub fn index_lift(&self) -> f32 {
+        self.distance(THUMB_TIP, INDEX_TIP) / self.palm_size()
+    }
+
+    /// The thumb points up, clearly above the other fingers.
+    fn thumb_is_up(&self, by: f32) -> bool {
+        let top = [INDEX_PIP, INDEX_TIP, MIDDLE_PIP, MIDDLE_MCP, INDEX_MCP]
+            .iter()
+            .map(|i| self.points[*i].y)
+            .fold(f32::INFINITY, f32::min);
+        top - self.points[THUMB_TIP].y > by * self.palm_size()
+    }
+
     /// Thumb to middle fingertip, in palm lengths.
     pub fn middle_pinch(&self) -> f32 {
         self.gap(MIDDLE_TIP)
@@ -222,6 +240,7 @@ impl Hand {
         match pose {
             // The index finger decides: straight, the hand is pointing.
             Pose::Fist => fingers[0] < EXTENDED && most(curled),
+            Pose::ThumbUp => most(curled) && self.thumb_is_up(THUMB_UP * 0.6),
             Pose::Palm => most(open),
             Pose::Victory => open[0] && open[1] && (curled[2] || curled[3]) && !most(open),
         }
@@ -233,6 +252,8 @@ impl Hand {
         let curled = fingers.map(|f| f < CURLED);
         if curled == [true; 4] && self.index_pinch() < THUMB_GAP {
             Some(Pose::Fist)
+        } else if curled == [true; 4] && self.thumb_is_up(THUMB_UP) {
+            Some(Pose::ThumbUp)
         } else if open == [true; 4] && self.index_pinch() > PALM_THUMB_GAP {
             Some(Pose::Palm)
         } else if open[0] && open[1] && curled[2] && curled[3] {
@@ -262,6 +283,7 @@ mod tests {
             (Shape::Palm, Some(Pose::Palm)),
             (Shape::Victory, Some(Pose::Victory)),
             (Shape::Fist, Some(Pose::Fist)),
+            (Shape::ThumbUp, Some(Pose::ThumbUp)),
         ] {
             assert_eq!(pose::hand(shape, at, 0.15).pose(), expected, "{shape:?}");
         }

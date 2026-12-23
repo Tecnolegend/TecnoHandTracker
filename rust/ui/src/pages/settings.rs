@@ -55,7 +55,7 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
         theme::card(ui, |ui| {
             let m = &mut s.mapping;
             for (text, action) in [
-                ("Thumb and middle finger", &mut m.middle_pinch),
+                ("Thumb up, half a second", &mut m.thumb_up),
                 ("Open palm, 1 second", &mut m.palm),
                 ("Two fingers, 1 second", &mut m.victory),
                 ("Fist, 2 seconds", &mut m.fist),
@@ -64,7 +64,7 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             }
             theme::note(
                 ui,
-                "Thumb and index finger always tap, long press and drag.",
+                "Thumb and index finger always tap, long press and drag. Thumb and middle finger scroll.",
             );
             if !can_resume(m) {
                 theme::note(
@@ -72,6 +72,16 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
                     "No gesture pauses tracking now. Use the notification or this app.",
                 );
             }
+        });
+
+        theme::heading(ui, "Scrolling");
+        theme::card(ui, |ui| {
+            changed |= theme::switch(
+                ui,
+                "Reverse direction",
+                "Curling your index finger goes up instead of down.",
+                &mut s.reverse_scroll,
+            );
         });
 
         theme::heading(ui, "Animations");
@@ -125,7 +135,7 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
 }
 
 fn can_resume(m: &tht_core::Mapping) -> bool {
-    [m.middle_pinch, m.palm, m.victory, m.fist].contains(&Action::PauseResume)
+    [m.thumb_up, m.palm, m.victory, m.fist].contains(&Action::PauseResume)
 }
 
 fn action_row(ui: &mut Ui, text: &str, action: &mut Action) -> bool {

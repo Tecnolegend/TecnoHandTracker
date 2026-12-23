@@ -77,6 +77,9 @@ pub struct LiveFrame {
     /// `None` without a hand in view.
     pub pinch_distance: Option<f32>,
     pub tip: Vec2,
+    /// Where the event happens. While scrolling the cursor stays behind.
+    pub touch: Vec2,
+    pub fling: Vec2,
 }
 
 impl LiveFrame {
@@ -89,7 +92,7 @@ impl LiveFrame {
     pub const TRIGGER: u8 = 6;
 
     pub fn from_slice(f: &[f32]) -> Option<Self> {
-        let f = f.get(..12)?;
+        let f = f.get(..16)?;
         Some(Self {
             cursor: Vec2::new(f[0], f[1]),
             visible: f[2] != 0.0,
@@ -98,6 +101,8 @@ impl LiveFrame {
             event: f[6] as u8,
             pinch_distance: (f[9] >= 0.0).then_some(f[9]),
             tip: Vec2::new(f[10], f[11]),
+            touch: Vec2::new(f[12], f[13]),
+            fling: Vec2::new(f[14], f[15]),
         })
     }
 }

@@ -7,7 +7,7 @@ use crate::{Action, Hand, Vec2};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Hold {
-    MiddlePinch = 1,
+    ThumbUp = 1,
     Palm = 2,
     Victory = 3,
     Fist = 4,
@@ -17,20 +17,19 @@ impl Hold {
     /// Seconds the shape has to be held.
     pub fn duration(self) -> f64 {
         match self {
-            Self::MiddlePinch => 0.0,
+            // Used all the time, so it has to be quick.
+            Self::ThumbUp => 0.5,
             Self::Palm | Self::Victory => 1.0,
             Self::Fist => 2.0,
         }
     }
-}
 
-impl Hold {
-    pub fn pose(self) -> Option<Pose> {
+    pub fn pose(self) -> Pose {
         match self {
-            Self::MiddlePinch => None,
-            Self::Palm => Some(Pose::Palm),
-            Self::Victory => Some(Pose::Victory),
-            Self::Fist => Some(Pose::Fist),
+            Self::ThumbUp => Pose::ThumbUp,
+            Self::Palm => Pose::Palm,
+            Self::Victory => Pose::Victory,
+            Self::Fist => Pose::Fist,
         }
     }
 }
@@ -38,6 +37,7 @@ impl Hold {
 impl From<Pose> for Hold {
     fn from(pose: Pose) -> Self {
         match pose {
+            Pose::ThumbUp => Self::ThumbUp,
             Pose::Palm => Self::Palm,
             Pose::Victory => Self::Victory,
             Pose::Fist => Self::Fist,
@@ -118,7 +118,13 @@ impl PinchDetector {
             p.tightest = p
                 .distance
                 .min(p.tightest + (p.distance - p.tightest) * FORGET);
-            let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY);
+            // The moving index finger shakes the grip of the others while scrolling.
+            let slack = if p.finger == Finger::Middle {
+                0.08
+            } else {
+                0.0
+            };
+            let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY) + slack;
             p.opened = if p.distance > limit { p.opened + 1 } else { 0 };
             if p.opened >= FRAMES || p.distance > threshold * WIDE_OPEN {
                 *self = Self {

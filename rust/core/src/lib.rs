@@ -11,6 +11,7 @@ mod gesture;
 mod hand;
 mod mapping;
 pub mod pose;
+mod scroll;
 pub mod settings;
 
 pub use calibration::{CalibrationError, area_from_corners, pinch_threshold};

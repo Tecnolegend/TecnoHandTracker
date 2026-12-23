@@ -1,5 +1,5 @@
 use egui::{Rect, Sense, Ui, Vec2};
-use tht_core::landmark::{COUNT, INDEX_TIP, MIDDLE_TIP, THUMB_TIP};
+use tht_core::landmark::{COUNT, INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use tht_core::pose::{Shape, blend, points};
 use tht_core::{Action, Handedness, Hold};
 
@@ -14,18 +14,20 @@ enum Lesson {
     Tap,
     LongPress,
     Drag,
-    MiddlePinch,
+    Scroll,
+    ThumbUp,
     Palm,
     Victory,
     Fist,
 }
 
-const LESSONS: [Lesson; 8] = [
+const LESSONS: [Lesson; 9] = [
     Lesson::Move,
     Lesson::Tap,
     Lesson::LongPress,
     Lesson::Drag,
-    Lesson::MiddlePinch,
+    Lesson::Scroll,
+    Lesson::ThumbUp,
     Lesson::Palm,
     Lesson::Victory,
     Lesson::Fist,
@@ -194,11 +196,16 @@ impl Practice {
         } else {
             0.0
         };
+        let at = if frame.event == LiveFrame::NONE {
+            frame.cursor
+        } else {
+            frame.touch
+        };
         let step = match (self.last, frame.visible) {
-            (Some(last), true) => last.distance(frame.cursor),
+            (Some(last), true) => last.distance(at),
             _ => 0.0,
         };
-        self.last = frame.visible.then_some(frame.cursor);
+        self.last = frame.visible.then_some(at);
         let held = self.down_at.map_or(0.0, |t| now - t);
         match frame.event {
             LiveFrame::DOWN => {
@@ -214,9 +221,8 @@ impl Practice {
             Lesson::Tap => frame.event == LiveFrame::TAP,
             Lesson::LongPress => held >= LONG_PRESS_S && self.dragged == 0.0,
             Lesson::Drag => self.dragged >= DRAG,
-            // The engine reports this pinch without a hold.
-            Lesson::MiddlePinch => frame.event == LiveFrame::TRIGGER && frame.hold == 0,
-            Lesson::Palm | Lesson::Victory | Lesson::Fist => {
+            Lesson::Scroll => frame.event == LiveFrame::UP && frame.fling.y != 0.0,
+            Lesson::ThumbUp | Lesson::Palm | Lesson::Victory | Lesson::Fist => {
                 frame.event == LiveFrame::TRIGGER
                     && lesson.hold().is_some_and(|h| h as u8 == frame.hold)
             }
@@ -242,7 +248,7 @@ impl Practice {
 impl Lesson {
     fn hold(self) -> Option<Hold> {
         match self {
-            Self::MiddlePinch => Some(Hold::MiddlePinch),
+            Self::ThumbUp => Some(Hold::ThumbUp),
             Self::Palm => Some(Hold::Palm),
             Self::Victory => Some(Hold::Victory),
             Self::Fist => Some(Hold::Fist),
@@ -255,7 +261,8 @@ impl Lesson {
             Self::Move => "Move the cursor",
             Self::Tap => "Tap",
             Self::LongPress => "Long press",
-            Self::Drag => "Scroll and drag",
+            Self::Drag => "Drag",
+            Self::Scroll => "Scroll",
             _ => action.map_or("", super::settings::action_name),
         }
     }
@@ -268,7 +275,10 @@ impl Lesson {
             Self::Drag => {
                 "Keep thumb and index finger together and move your hand. Let go to drop."
             }
-            Self::MiddlePinch => "Touch your thumb with your middle finger.",
+            Self::Scroll => {
+                "Keep thumb and middle finger together and curl your index finger, again and again. To go back up, rest it curled for a moment, then lift it."
+            }
+            Self::ThumbUp => "Hold your thumb up for half a second.",
             Self::Palm => "Show your open palm with spread fingers for 1 second.",
             Self::Victory => "Hold up index and middle finger for 1 second.",
             Self::Fist => "Make a fist for 2 seconds. Do the same to continue.",
@@ -323,9 +333,19 @@ fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool) {
             hand = points(Shape::IndexPinch);
             active = &[THUMB_TIP, INDEX_TIP];
         }
-        Lesson::MiddlePinch => {
-            hand = blend(Shape::Point, Shape::MiddlePinch, swing(now, 1.6));
-            active = &[THUMB_TIP, MIDDLE_TIP];
+        Lesson::Scroll => {
+            let curl = swing(now, 1.2);
+            let down = points(Shape::IndexPinch);
+            let up = points(Shape::MiddlePinch);
+            hand = std::array::from_fn(|i| match i {
+                INDEX_MCP..=INDEX_TIP => up[i].lerp(down[i], curl * 0.8),
+                _ => up[i],
+            });
+            active = &[INDEX_TIP];
+        }
+        Lesson::ThumbUp => {
+            hand = pose(Shape::ThumbUp, 0.5);
+            active = &[THUMB_TIP];
         }
         Lesson::Palm => {
             hand = pose(Shape::Palm, 1.0);
@@ -363,7 +383,7 @@ fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool) {
             };
             art::cursor(&painter, at, 1.6, pinch);
         }
-        Lesson::MiddlePinch => {}
+        Lesson::Scroll => {}
         _ => {
             art::cursor(&painter, beside, 1.6, pinch);
             art::progress_ring(&painter, beside, 34.0, ring, TEXT);
@@ -381,6 +401,7 @@ mod tests {
             hold,
             visible: true,
             cursor: tht_core::Vec2::new(x, 0.5),
+            touch: tht_core::Vec2::new(x, 0.5),
             ..Default::default()
         }
     }
@@ -398,7 +419,12 @@ mod tests {
             Lesson::Palm,
             frame(LiveFrame::TRIGGER, Hold::Fist as u8, 0.5)
         ));
-        assert!(made(Lesson::MiddlePinch, frame(LiveFrame::TRIGGER, 0, 0.5)));
+        assert!(!made(Lesson::Scroll, frame(LiveFrame::UP, 0, 0.5)));
+        let flick = LiveFrame {
+            fling: tht_core::Vec2::new(0.0, -1.0),
+            ..frame(LiveFrame::UP, 0, 0.5)
+        };
+        assert!(made(Lesson::Scroll, flick));
     }
 
     #[test]

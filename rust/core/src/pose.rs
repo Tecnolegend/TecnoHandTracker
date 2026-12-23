@@ -14,6 +14,7 @@ pub enum Shape {
     Palm,
     Victory,
     Fist,
+    ThumbUp,
 }
 
 type Finger = [(f32, f32); 4];
@@ -69,6 +70,14 @@ const THUMB_TO_MIDDLE: Finger = [
 ];
 const MIDDLE_TO_THUMB: Finger = [(0.0, -1.0), (-0.14, -1.36), (-0.32, -1.34), (-0.42, -1.16)];
 
+/// Sideways from the palm; the whole hand is turned so that it points up.
+const THUMB_ASIDE: Finger = [
+    (-0.30, -0.28),
+    (-0.62, -0.48),
+    (-0.92, -0.56),
+    (-1.22, -0.60),
+];
+
 /// The 21 landmarks of a shape.
 pub fn points(shape: Shape) -> [Vec2; COUNT] {
     let fingers = match shape {
@@ -84,12 +93,16 @@ pub fn points(shape: Shape) -> [Vec2; COUNT] {
         Shape::Palm => [THUMB_OUT, INDEX_OUT, MIDDLE_OUT, RING_OUT, PINKY_OUT],
         Shape::Victory => [THUMB_IN, INDEX_OUT, MIDDLE_OUT, RING_IN, PINKY_IN],
         Shape::Fist => [THUMB_IN, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
+        Shape::ThumbUp => [THUMB_ASIDE, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
     };
     let mut out = [Vec2::default(); COUNT];
     for (f, finger) in fingers.iter().enumerate() {
         for (j, &(x, y)) in finger.iter().enumerate() {
             out[1 + f * 4 + j] = Vec2::new(x, y);
         }
+    }
+    if shape == Shape::ThumbUp {
+        out = out.map(|p| Vec2::new(-p.y - 0.7, p.x - 0.7));
     }
     out
 }

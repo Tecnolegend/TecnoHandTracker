@@ -3,6 +3,7 @@
 use crate::gesture::{Event, Finger, Hold, HoldDetector, PinchDetector};
 use crate::hand::landmark::{INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use crate::mapping::clamp_unit;
+use crate::scroll::{Wheel, WheelDetector};
 use crate::{Action, Hand, OneEuro, Pose, Settings, Vec2};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -42,6 +43,12 @@ const DRAG_SLOP: f32 = 0.08;
 /// Slower than this at the end, in short screen sides per second, content just stops.
 const FLING_FROM: f32 = 0.5;
 const FLING_MAX: f32 = 6.0;
+/// Screen distance, in short sides, per palm length the scrolling finger moves.
+const WHEEL_GAIN: f32 = 0.9;
+/// Each stroke rolls on at least this fast, so it always turns a page and never clicks.
+const WHEEL_FLING_FROM: f32 = 1.5;
+/// The virtual finger starts at least this far from the edge it moves to.
+const WHEEL_ROOM: f32 = 0.45;
 /// How quickly the measured speed of a drag follows the hand.
 const SPEED_MEMORY: f64 = 0.05;
 /// The hand may disappear this long before the cursor hides and touches end.
@@ -79,6 +86,15 @@ struct Touch {
     scrolling: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Scroll {
+    wheel: WheelDetector,
+    /// Where the current stroke began.
+    start: Vec2,
+    finger: Vec2,
+    down: bool,
+}
+
 pub struct Engine {
     settings: Settings,
     /// Screen width divided by the shorter side, and height likewise.
@@ -90,7 +106,7 @@ pub struct Engine {
     history: [Past; HISTORY],
     history_next: usize,
     touch: Option<Touch>,
-    middle_held: bool,
+    scroll: Option<Scroll>,
     cursor: Vec2,
     /// Distance between the shown cursor and the finger, fading after a lock.
     offset: Vec2,
@@ -117,7 +133,7 @@ impl Engine {
             }; HISTORY],
             history_next: 0,
             touch: None,
-            middle_held: false,
+            scroll: None,
             cursor: Vec2::new(0.5, 0.5),
             offset: Vec2::default(),
             frozen: false,
@@ -188,7 +204,6 @@ impl Engine {
             self.pointer.reset();
             self.holds.reset();
             self.pinch = PinchDetector::default();
-            self.middle_held = false;
             self.offset = Vec2::default();
             self.frozen = false;
             // A drag ends where it is. A press must not click by accident.
@@ -203,6 +218,9 @@ impl Engine {
     }
 
     fn end_touch(&mut self, finish_drag: bool) -> Event {
+        if self.scroll.take().is_some_and(|s| s.down) {
+            return Event::Cancel;
+        }
         match self.touch.take() {
             Some(t) if t.down && t.dragging && finish_drag => Event::Up,
             Some(t) if t.down => Event::Cancel,
@@ -221,7 +239,7 @@ impl Engine {
 
         // In a fist the thumb touches other fingers, which must not interrupt it as a pinch.
         let held = self.holds.held();
-        let shows = |h: Hold| h.pose().is_some_and(|p| hand.still_shows(p));
+        let shows = |h: Hold| hand.still_shows(h.pose());
         let is_fist = !self.pinch.is_held()
             && (hand.pose() == Some(Pose::Fist) || (held == Some(Hold::Fist) && shows(Hold::Fist)));
         let finger = if is_fist {
@@ -241,11 +259,6 @@ impl Engine {
         let holding = self.holds.update(hand, wanted, time);
 
         let mut event = Event::None;
-        if finger == Some(Finger::Middle) && !self.middle_held && self.is_active(Hold::MiddlePinch)
-        {
-            event = self.trigger(Hold::MiddlePinch);
-        }
-        self.middle_held = finger == Some(Finger::Middle);
         if let Some(h) = holding.filter(|h| h.fired) {
             event = self.trigger(h.hold);
         }
@@ -261,6 +274,15 @@ impl Engine {
             if event == Event::Up {
                 fling = before.map_or(fling, |t| self.fling(&t));
             }
+        }
+
+        let mut scrolled = None;
+        if self.paused {
+            self.scroll = None;
+        } else if finger == Some(Finger::Middle) {
+            (event, scrolled, fling) = self.wheel(hand, time);
+        } else if let Some(s) = self.scroll.take().filter(|s| s.down) {
+            (event, scrolled) = (Event::Cancel, Some(s.finger));
         }
 
         // `event` covers the frame that ends a touch: it has to end where it was.
@@ -288,17 +310,67 @@ impl Engine {
         let open = self.settings.pinch * 2.5;
         let closing = (open - hand.index_pinch()) / (open - self.settings.pinch);
         Output {
-            pinch: if finger == Some(Finger::Index) {
+            pinch: if finger.is_some() {
                 1.0
             } else {
                 closing.clamp(0.0, 1.0)
             },
             hold: holding.map(|h| h.hold),
             hold_progress: holding.map_or(0.0, |h| h.progress),
-            touch: self.touch.or(before).map_or(self.cursor, |t| t.finger),
+            touch: scrolled
+                .or(self.touch.or(before).map(|t| t.finger))
+                .unwrap_or(self.cursor),
             fling,
             ..self.output(event)
         }
+    }
+
+    /// Thumb and middle finger are together: the index finger is a mouse wheel.
+    fn wheel(&mut self, hand: &Hand, time: f64) -> (Event, Option<Vec2>, Vec2) {
+        let lift = hand.index_lift();
+        let mut s = self.scroll.unwrap_or(Scroll {
+            wheel: WheelDetector::new(lift, time),
+            start: self.cursor,
+            finger: self.cursor,
+            down: false,
+        });
+        // Further down in the content means that the finger on the glass moves up.
+        let direction = if self.settings.reverse_scroll {
+            1.0
+        } else {
+            -1.0
+        };
+        let on_screen = |v: f32| Vec2::new(0.0, v * direction * WHEEL_GAIN / self.screen.y);
+        let mut fling = Vec2::default();
+        let event = match s.wheel.update(lift, time) {
+            Wheel::Still => Event::None,
+            Wheel::Start(curls) => {
+                let up = curls != self.settings.reverse_scroll;
+                let y = if up {
+                    self.cursor.y.clamp(WHEEL_ROOM, 0.9)
+                } else {
+                    self.cursor.y.clamp(0.1, 1.0 - WHEEL_ROOM)
+                };
+                // The very edges belong to system gestures.
+                s.start = Vec2::new(self.cursor.x.clamp(0.1, 0.9), y);
+                s.finger = s.start;
+                s.down = true;
+                Event::Down
+            }
+            Wheel::Travel(distance) => {
+                s.finger = clamp_unit(s.start + on_screen(distance));
+                Event::Move
+            }
+            Wheel::End(speed) => {
+                let from = WHEEL_FLING_FROM / WHEEL_GAIN;
+                let size = speed.abs().clamp(from, FLING_MAX / WHEEL_GAIN);
+                fling = on_screen(size.copysign(speed));
+                s.down = false;
+                Event::Up
+            }
+        };
+        self.scroll = Some(s);
+        (event, Some(s.finger), fling)
     }
 
     /// While paused, only the gesture that resumes is listened to.

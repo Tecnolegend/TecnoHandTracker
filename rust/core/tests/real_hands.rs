@@ -15,7 +15,7 @@ struct Photo {
 
 #[rustfmt::skip]
 const PHOTOS: [Photo; 6] = [
-    Photo { name: "thumb_up", size: (382.0, 406.0), pose: None, points: [
+    Photo { name: "thumb_up", size: (382.0, 406.0), pose: Some(Pose::ThumbUp), points: [
         (0.6384, 0.6720), (0.6343, 0.5364), (0.5742, 0.4125), (0.4987, 0.3256), (0.4740, 0.2513), (0.4076, 0.4718), (0.3372, 0.4679), (0.4416, 0.5101), (0.4804, 0.5190), (0.3926, 0.5499), (0.3404, 0.5567), (0.4613, 0.5834), (0.4705, 0.5643), (0.3927, 0.6188), (0.3431, 0.6281), (0.4498, 0.6429), (0.4639, 0.6219), (0.3920, 0.6817), (0.3582, 0.6984), (0.4272, 0.6988), (0.4446, 0.6872),
     ] },
     Photo { name: "victory", size: (342.0, 362.0), pose: Some(Pose::Victory), points: [
@@ -50,11 +50,79 @@ fn real_hands_are_classified_correctly() {
 /// None of these people is pinching, whatever their thumb happens to touch.
 #[test]
 fn real_hands_that_do_not_pinch_never_click_or_go_back() {
-    for photo in &PHOTOS {
+    for photo in PHOTOS.iter().filter(|p| p.pose != Some(Pose::ThumbUp)) {
         let mut engine = Engine::new(Settings::default(), 1080.0, 2400.0);
         for i in 0..20 {
             let out = engine.process(Some(&hand(photo)), f64::from(i) / 30.0);
             assert_eq!(out.event, Event::None, "{} frame {i}", photo.name);
         }
     }
+}
+
+/// The owner showing how scrolling should feel, filmed at 30 frames per second: thumb and middle
+/// finger together, index finger moving like on a mouse wheel.
+fn play(recording: &str, settings: Settings) -> Vec<(f64, tht_core::Output)> {
+    let mut engine = Engine::new(settings, 1080.0, 2400.0);
+    let mut log = vec![];
+    for (i, line) in recording.lines().enumerate() {
+        let v: Vec<f32> = line.split(' ').filter_map(|n| n.parse().ok()).collect();
+        let hand = (v.len() == COUNT * 5).then(|| {
+            let raw = std::array::from_fn(|i| Vec2::new(v[i * 2], v[i * 2 + 1]) * 0.001);
+            let space = std::array::from_fn(|i| {
+                std::array::from_fn(|c| v[COUNT * 2 + i * 3 + c] / 10_000.0)
+            });
+            Hand::from_camera(&raw, 720.0, 1280.0, Rotation::Deg0, false).with_space(&space)
+        });
+        let time = i as f64 / 30.0;
+        log.push((time, engine.process(hand.as_ref(), time)));
+    }
+    log
+}
+
+const CURL: &str = include_str!("data/wheel_curl.txt");
+const TILT: &str = include_str!("data/wheel_tilt.txt");
+
+#[test]
+fn every_filmed_finger_stroke_scrolls_once_and_only_down() {
+    for (name, recording, strokes) in [("curl", CURL, 3..=4), ("tilt", TILT, 4..=5)] {
+        let log = play(recording, Settings::default());
+        let at = |event| {
+            let of = log.iter().filter(move |(_, o)| o.event == event);
+            of.map(|(t, _)| (t * 100.0).round() / 100.0)
+                .collect::<Vec<_>>()
+        };
+        let (down, up) = (at(Event::Down), at(Event::Up));
+        println!("{name}: down {down:?} up {up:?}");
+        assert!(strokes.contains(&down.len()), "{name}: {down:?}");
+        assert_eq!(down.len(), up.len(), "{name}");
+        for (_, o) in &log {
+            use Event::{Down, Move, None, Up};
+            assert!(matches!(o.event, None | Down | Move | Up), "{name}: {o:?}");
+            assert!(o.fling.y <= 0.0, "{name}: never back up");
+            if o.event == Up {
+                assert!(o.fling.y * 2400.0 < -1500.0, "{name}: {:?}", o.fling);
+            }
+        }
+        // Once scrolling has begun, the cursor stays where it is.
+        let first = log
+            .iter()
+            .position(|(_, o)| o.event == Event::Down)
+            .unwrap();
+        let still = log[first].1.cursor;
+        assert!(
+            log[first..].iter().all(|(_, o)| o.cursor == still),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn scrolling_can_be_reversed() {
+    let settings = Settings {
+        reverse_scroll: true,
+        ..Settings::default()
+    };
+    let log = play(CURL, settings);
+    assert!(log.iter().any(|(_, o)| o.fling.y > 0.0));
+    assert!(log.iter().all(|(_, o)| o.fling.y >= 0.0));
 }

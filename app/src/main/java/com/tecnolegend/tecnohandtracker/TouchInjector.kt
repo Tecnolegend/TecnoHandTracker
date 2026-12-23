@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.accessibilityservice.GestureDescription.StrokeDescription
 import android.graphics.Path
 import android.os.Handler
+import android.os.SystemClock
 import android.util.Log
 
 /**
@@ -24,6 +25,8 @@ class TouchInjector(
     private var y = 0f
     private var targetX = 0f
     private var targetY = 0f
+    private var movedAt = 0L
+    private var moveMs = SEGMENT_MS
     private var flingX = 0f
     private var flingY = 0f
 
@@ -70,6 +73,10 @@ class TouchInjector(
         if (!isDown || ending) return
         targetX = newX.coerceAtLeast(0f)
         targetY = newY.coerceAtLeast(0f)
+        // Fills the time until the next camera picture, or content would move in short jerks.
+        val now = SystemClock.uptimeMillis()
+        moveMs = (now - movedAt).coerceIn(SEGMENT_MS, LONGEST_SEGMENT_MS)
+        movedAt = now
         if (!playing) advance()
     }
 
@@ -105,7 +112,7 @@ class TouchInjector(
             finish(last.continueStroke(path, 0, SEGMENT_MS, false))
         } else if (targetX != x || targetY != y) {
             setPosition(targetX, targetY)
-            play(last.continueStroke(path, 0, SEGMENT_MS, true))
+            play(last.continueStroke(path, 0, moveMs, true))
         } // Otherwise it stays down until something changes.
     }
 
@@ -154,6 +161,7 @@ class TouchInjector(
 
         /** Shorter follows faster, but each segment costs a round trip to the system. */
         const val SEGMENT_MS = 16L
+        const val LONGEST_SEGMENT_MS = 40L
         const val FLING_MS = 80L
         const val STALLED_MS = 800L
 
