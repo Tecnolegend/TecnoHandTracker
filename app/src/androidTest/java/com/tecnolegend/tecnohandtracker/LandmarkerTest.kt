@@ -63,7 +63,7 @@ class LandmarkerTest {
 
     /** The cursor must land in the same place however the sensor is mounted. */
     @Test
-    fun rotatedCamerasGiveTheSameFingertip() = landmarker().use { landmarker ->
+    fun rotatedCamerasGiveTheSameFingertip() {
         val upright = photo("pointing_up.jpg")
         val engine = NativeCore.create(input, output, "")
         var time = 0L
@@ -71,9 +71,9 @@ class LandmarkerTest {
             val turn = Matrix().apply { postRotate(-rotation.toFloat()) }
             val sensor = Bitmap.createBitmap(upright, 0, 0, upright.width, upright.height, turn, true)
                 .copy(Bitmap.Config.ARGB_8888, false)
-            // The tracker first looks where the hand was. No real hand jumps like this between two
-            // pictures, so it may need a second one to search everywhere.
-            repeat(2) { landmarker.detect(sensor, rotation) }
+            // A new one each time: it looks for the hand near its last place, and no camera turns
+            // between two pictures.
+            landmarker().use { it.detect(sensor, rotation) }
             assertTrue("No hand at $rotation", found)
             time += 33_333_333L
             NativeCore.process(engine, true, time, sensor.width, sensor.height, rotation)

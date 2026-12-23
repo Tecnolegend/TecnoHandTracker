@@ -113,6 +113,18 @@ class LifecycleTest {
         }
     }
 
+    /** Android may start the app again before it has closed the old one. */
+    @Test
+    fun reopeningAtOnceDoesNotHang() {
+        repeat(5) {
+            device.closeTasks()
+            device.open()
+            device.control("Start")
+        }
+        device.press("Guide")
+        device.text("Move the cursor")
+    }
+
     private fun uiPid(): Int = device.shell("pidof ${device.packageName}:ui").toInt()
 
     private fun assertInsideBars() {

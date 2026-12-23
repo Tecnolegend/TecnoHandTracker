@@ -62,6 +62,10 @@ class MainActivity : GameActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { reportPermissions() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Reopened before Android closed the last one: egui cannot start twice in one process, and
+        // the app would hang on a black screen.
+        if (processUsed) RestartActivity.restart(this)
+        processUsed = true
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         super.onCreate(savedInstanceState)
@@ -183,6 +187,7 @@ class MainActivity : GameActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
+        var processUsed = false
 
         init {
             // GameActivity needs the library before onCreate.
