@@ -163,3 +163,10 @@ Each one compiles, passes its tests, runs, and then waits for your go-ahead.
 | Manufacturer battery limits kill the service | Detect it, notify you, and give steps for your phone. |
 | Accidental gestures | Thresholds tuned on recordings, plus calibration. |
 | Heat and battery | Lower rate when no hand is visible, plus battery mode. |
+
+## 12. Changes made while building
+
+- egui draws with OpenGL instead of wgpu, which crashed on the Android 11 emulator.
+- MediaPipe's usage statistics are disabled at build time, and its Play and data transport libraries are left out.
+- The build fails on any permission that is not on a fixed list.
+- Only the four gestures that trigger an action can be remapped. Pinching with the index finger always acts as a finger.

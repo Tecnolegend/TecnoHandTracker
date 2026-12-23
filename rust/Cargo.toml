@@ -12,6 +12,8 @@ publish = false
 tht-core = { path = "core" }
 jni = "=0.22.5"
 log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -1,0 +1,271 @@
+package com.tecnolegend.tecnohandtracker
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata
+import android.hardware.camera2.CaptureRequest
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
+import android.util.Range
+import android.util.Size
+import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
+import androidx.lifecycle.LifecycleOwner
+import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.util.concurrent.Executors
+
+/**
+ * Front camera to cursor: CameraX frame, MediaPipe landmarks, Rust engine.
+ * Public functions are for the main thread; frames are handled on one camera thread.
+ */
+class HandTracker(
+    private val context: Context,
+    private val owner: LifecycleOwner,
+    settings: SettingsStore,
+    private val listener: Listener,
+) {
+    interface Listener {
+        /** Runs on a background thread. [frame] is laid out as in [Frame] and reused. */
+        fun onFrame(frame: FloatBuffer, sensorNs: Long)
+
+        /** Main thread. */
+        fun onCameraReady()
+
+        /** Any thread. */
+        fun onCameraError(message: String)
+    }
+
+    val stats = Stats()
+    val delegateName: String get() = landmarker.delegate?.name ?: "-"
+
+    private val inputBytes = directBuffer(Frame.INPUT_FLOATS)
+    private val outputBytes = directBuffer(Frame.OUTPUT_FLOATS)
+    private val input = inputBytes.asFloatBuffer()
+    private val output = outputBytes.asFloatBuffer()
+    private val engine = NativeCore.create(inputBytes, outputBytes, settings.json)
+
+    private val executor = Executors.newSingleThreadExecutor { work ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+            work.run()
+        }, "camera-frames")
+    }
+    private val landmarker = Landmarker(context, onResult = ::onLandmarks)
+
+    private var provider: ProcessCameraProvider? = null
+    private var analysis: ImageAnalysis? = null
+    private var wanted = false
+    private var closed = false
+    private var displayRotation = 0
+
+    // Camera thread.
+    private var bitmap: Bitmap? = null
+    private var rowCopy: ByteBuffer? = null
+    private var frameTimeNs = 0L
+    private var frameWidth = 0
+    private var frameHeight = 0
+    private var frameRotation = 0
+    private var lastHandNs = 0L
+    private var lastRunNs = 0L
+
+    @Volatile private var batterySaver = settings.values.batterySaver
+    @Volatile private var paused = false
+
+    /** Added to camera timestamps to get [SystemClock.elapsedRealtimeNanos]. */
+    @Volatile private var clockOffsetNs = 0L
+
+    fun configure(settings: SettingsStore) {
+        batterySaver = settings.values.batterySaver
+        NativeCore.configure(engine, settings.json)
+    }
+
+    fun setScreen(width: Int, height: Int, rotation: Int) {
+        NativeCore.setScreen(engine, width.toFloat(), height.toFloat())
+        displayRotation = rotation
+        analysis?.targetRotation = rotation
+    }
+
+    /** Returns the event that ends a touch in progress. */
+    fun setPaused(paused: Boolean): Int = NativeCore.setPaused(engine, paused)
+
+    fun start() {
+        wanted = true
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            if (!wanted || closed) return@addListener
+            try {
+                bind(future.get())
+                listener.onCameraReady()
+            } catch (e: Exception) { // Camera missing, blocked by policy, or in use.
+                Log.e(TAG, "The front camera could not be opened", e)
+                listener.onCameraError(e.cause?.message ?: e.message ?: "Unknown camera error")
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    /** Turns the camera off. The model stays loaded, so [start] is quick. */
+    fun stop() {
+        wanted = false
+        analysis?.let { provider?.unbind(it) }
+        analysis = null
+        stats.clear()
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        stop()
+        // After the last frame, because that frame may still be running.
+        executor.execute {
+            landmarker.close()
+            NativeCore.destroy(engine)
+        }
+        executor.shutdown()
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun bind(provider: ProcessCameraProvider) {
+        this.provider = provider
+        analysis?.let(provider::unbind)
+        val selector = CameraSelector.DEFAULT_FRONT_CAMERA
+        val camera = Camera2CameraInfo.from(provider.getCameraInfo(selector))
+
+        val realtime = camera.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) ==
+            CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+        // Without that guarantee cameras use the clock that stops during deep sleep.
+        clockOffsetNs = if (realtime) 0L else SystemClock.elapsedRealtimeNanos() - System.nanoTime()
+
+        val resolution = ResolutionSelector.Builder()
+            .setResolutionStrategy(
+                ResolutionStrategy(
+                    Size(640, 480),
+                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                ),
+            )
+            .build()
+        val builder = ImageAnalysis.Builder()
+            .setResolutionSelector(resolution)
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+            .setTargetRotation(displayRotation)
+        val ranges = camera.getCameraCharacteristic(
+            CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES,
+        )
+        pickFrameRate(ranges.orEmpty())?.let {
+            Camera2Interop.Extender(builder)
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it)
+        }
+        val useCase = builder.build()
+        useCase.setAnalyzer(executor, ::analyze)
+        provider.bindToLifecycle(owner, selector, useCase)
+        analysis = useCase
+    }
+
+    private fun analyze(image: ImageProxy) {
+        try {
+            image.use {
+                if (closed || !isDue()) return
+                copy(it)
+                frameTimeNs = it.imageInfo.timestamp + clockOffsetNs
+                frameWidth = it.width
+                frameHeight = it.height
+                frameRotation = it.imageInfo.rotationDegrees
+            }
+            landmarker.detect(checkNotNull(bitmap), frameRotation)
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Hand detection failed", e)
+            listener.onCameraError(e.message ?: "Hand detection failed")
+        }
+    }
+
+    /** Skips frames to save power when full speed has no use. */
+    private fun isDue(): Boolean {
+        val now = System.nanoTime()
+        val idle = now - lastHandNs > IDLE_AFTER_NS
+        val interval = when {
+            paused || idle -> IDLE_INTERVAL_NS
+            batterySaver -> SAVER_INTERVAL_NS
+            else -> 0L
+        }
+        if (now - lastRunNs < interval) return false
+        lastRunNs = now
+        return true
+    }
+
+    private fun copy(image: ImageProxy) {
+        val plane = image.planes[0]
+        val width = image.width
+        val height = image.height
+        val target = bitmap?.takeIf { it.width == width && it.height == height }
+            ?: createBitmap(width, height).also { bitmap = it }
+        val source = plane.buffer
+        source.rewind()
+        val rowBytes = width * 4
+        if (plane.rowStride == rowBytes) {
+            target.copyPixelsFromBuffer(source)
+            return
+        }
+        // Rows are padded; pack them.
+        val packed = rowCopy?.takeIf { it.capacity() == rowBytes * height }
+            ?: ByteBuffer.allocateDirect(rowBytes * height).also { rowCopy = it }
+        packed.clear()
+        for (row in 0 until height) {
+            source.limit(row * plane.rowStride + rowBytes)
+            source.position(row * plane.rowStride)
+            packed.put(source)
+        }
+        packed.rewind()
+        target.copyPixelsFromBuffer(packed)
+    }
+
+    private fun onLandmarks(result: HandLandmarkerResult?, inferenceNs: Long) {
+        stats.frame(frameTimeNs, inferenceNs)
+        if (result != null) {
+            lastHandNs = System.nanoTime()
+            val points = result.landmarks()[0]
+            for (i in 0 until Frame.LANDMARK_COUNT) {
+                input.put(i * 2, points[i].x())
+                input.put(i * 2 + 1, points[i].y())
+            }
+        }
+        NativeCore.process(engine, result != null, frameTimeNs, frameWidth, frameHeight, frameRotation)
+        paused = output.get(Frame.PAUSED) != 0f
+        listener.onFrame(output, frameTimeNs)
+    }
+
+    companion object {
+        private const val TAG = "HandTracker"
+        private const val IDLE_AFTER_NS = 10_000_000_000L
+        private const val IDLE_INTERVAL_NS = 120_000_000L
+        private const val SAVER_INTERVAL_NS = 62_000_000L
+
+        private fun directBuffer(floats: Int): ByteBuffer =
+            ByteBuffer.allocateDirect(floats * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
+
+        /**
+         * Highest rate up to 60 fps. Between ranges with the same top, prefers the one that may
+         * drop lowest but not under 30, which keeps the image bright enough indoors.
+         */
+        fun pickFrameRate(ranges: Array<out Range<Int>>): Range<Int>? {
+            val top = ranges.filter { it.upper <= 60 }.maxOfOrNull { it.upper } ?: return null
+            val best = ranges.filter { it.upper == top }
+            return best.filter { it.lower >= minOf(30, top) }.minByOrNull { it.lower }
+                ?: best.maxByOrNull { it.lower }
+        }
+    }
+}

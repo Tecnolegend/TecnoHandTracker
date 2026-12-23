@@ -1,5 +1,13 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
 import javax.inject.Inject
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 
 plugins {
     alias(libs.plugins.android.application)
@@ -43,8 +51,19 @@ android {
 
 dependencies {
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.core)
     implementation(libs.androidx.games.activity)
+    implementation(libs.androidx.lifecycle.service)
+    implementation(libs.mediapipe.vision) {
+        // Usage statistics and the network permission they bring. See NoTelemetry.
+        exclude(group = "com.google.android.datatransport")
+        // Downloads models from Google Play. Ours is in the APK.
+        exclude(group = "com.google.android.play")
+        // A 22 MB language model runtime that hand tracking does not use.
+        exclude(group = "com.google.ai.edge.litertlm")
+    }
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
@@ -96,11 +115,49 @@ abstract class CargoNdkBuild @Inject constructor(private val exec: ExecOperation
     }
 }
 
-/** The app must never be able to reach the network, whatever a dependency asks for. */
+/**
+ * MediaPipe reports usage statistics to Google and has no switch for it. This makes its factory
+ * return the logger that does nothing, which MediaPipe also contains.
+ */
+abstract class NoTelemetry : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData) = classData.className == FACTORY
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
+        object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+            override fun visitMethod(
+                access: Int,
+                name: String,
+                descriptor: String,
+                signature: String?,
+                exceptions: Array<out String>?,
+            ): MethodVisitor = object : MethodVisitor(
+                Opcodes.ASM9,
+                super.visitMethod(access, name, descriptor, signature, exceptions),
+            ) {
+                override fun visitMethodInsn(op: Int, owner: String, method: String, desc: String, isInterface: Boolean) =
+                    super.visitMethodInsn(
+                        op,
+                        owner.replace("TasksStatsProtoLogger", "TasksStatsDummyLogger"),
+                        method,
+                        desc.replace("TasksStatsProtoLogger", "TasksStatsDummyLogger"),
+                        isInterface,
+                    )
+            }
+        }
+
+    private companion object {
+        const val FACTORY = "com.google.mediapipe.tasks.core.logging.TasksStatsLoggerFactory"
+    }
+}
+
+/** Only these permissions, whatever a dependency asks for. Above all, no network access. */
 abstract class CheckManifest : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val manifest: RegularFileProperty
+
+    @get:Input
+    abstract val allowed: SetProperty<String>
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -110,9 +167,8 @@ abstract class CheckManifest : DefaultTask() {
         val text = manifest.get().asFile.readText()
         val permissions = Regex("""<uses-permission[^>]*android:name="([^"]+)"""")
             .findAll(text).map { it.groupValues[1] }.toList()
-        val forbidden = setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE")
-        val found = permissions.filter { it in forbidden }
-        if (found.isNotEmpty()) throw GradleException("Merged manifest requests network access: $found")
+        val unexpected = permissions - allowed.get()
+        if (unexpected.isNotEmpty()) throw GradleException("Unexpected permissions: $unexpected")
         report.get().asFile.writeText(permissions.joinToString("\n", postfix = "\n"))
     }
 }
@@ -132,11 +188,20 @@ val cargoNdkBuild = tasks.register<CargoNdkBuild>("cargoNdkBuild") {
 }
 
 androidComponents.onVariants { variant ->
+    variant.instrumentation.transformClassesWith(NoTelemetry::class.java, InstrumentationScope.ALL) {}
     variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdkBuild, CargoNdkBuild::output)
 
     val name = variant.name.replaceFirstChar(Char::uppercase)
-    val check = tasks.register<CheckManifest>("check${name}NoNetwork") {
+    val check = tasks.register<CheckManifest>("check${name}Permissions") {
         manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        allowed = setOf(
+            "android.permission.CAMERA",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_CAMERA",
+            "android.permission.POST_NOTIFICATIONS",
+            // Private to this app, added by androidx.core.
+            "com.tecnolegend.tecnohandtracker.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        )
         report = layout.buildDirectory.file("reports/permissions-${variant.name}.txt")
     }
     tasks.matching { it.name == "assemble$name" || it.name == "check" }.configureEach { dependsOn(check) }

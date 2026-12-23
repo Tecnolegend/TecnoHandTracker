@@ -1,16 +1,114 @@
-//! Runs the real screen headless and checks what it draws and exposes.
+//! Runs every screen headless and checks what it draws, exposes and asks for.
 
-use egui::{Pos2, RawInput, Rect, Shape, Vec2};
-use tht_ui::{CoreStatus, InsetsPx, Screen, apply_theme};
+use egui::{Pos2, RawInput, Rect, Shape, Vec2, accesskit};
+use tht_core::Settings;
+use tht_ui::{App, Command, InsetsPx, Model, Page, Permissions, RunState, apply_theme};
 
 const PPP: f32 = 2.75;
+const PORTRAIT: Vec2 = Vec2::new(392.0, 800.0);
+const LANDSCAPE: Vec2 = Vec2::new(800.0, 392.0);
+const BARS: InsetsPx = InsetsPx {
+    left: 0,
+    top: 132,
+    right: 0,
+    bottom: 132,
+};
 
-fn input(insets: InsetsPx, size: Vec2, events: Vec<egui::Event>) -> RawInput {
-    RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
-        safe_area_insets: Some(insets.to_safe_area(PPP)),
-        events,
-        ..Default::default()
+struct Harness {
+    ctx: egui::Context,
+    app: App,
+    model: Model,
+    size: Vec2,
+    time: f64,
+    commands: Vec<Command>,
+    nodes: Vec<(accesskit::NodeId, accesskit::Node)>,
+    texts: Vec<(String, Rect)>,
+}
+
+impl Harness {
+    fn new(size: Vec2, onboarded: bool) -> Self {
+        let ctx = egui::Context::default();
+        apply_theme(&ctx);
+        ctx.enable_accesskit();
+        let mut h = Self {
+            ctx,
+            app: App::default(),
+            model: Model {
+                settings: Some(Settings {
+                    onboarded,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            size,
+            time: 0.0,
+            commands: Vec::new(),
+            nodes: Vec::new(),
+            texts: Vec::new(),
+        };
+        h.frame(vec![]);
+        h
+    }
+
+    fn frame(&mut self, events: Vec<egui::Event>) {
+        self.time += 1.0 / 60.0;
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+            safe_area_insets: Some(BARS.to_safe_area(PPP)),
+            time: Some(self.time),
+            events,
+            ..Default::default()
+        };
+        let (app, model, commands) = (&mut self.app, &self.model, &mut self.commands);
+        let mut output = self.ctx.run_ui(raw, |ui| app.show(ui, model, commands));
+        self.nodes = output
+            .platform_output
+            .accesskit_update
+            .take()
+            .unwrap()
+            .nodes;
+        self.texts.clear();
+        for s in &output.shapes {
+            text_rects(&s.shape, &mut self.texts);
+        }
+        output.drop_without_applying_deltas();
+    }
+
+    fn open(&mut self, page: Page) {
+        self.app.open(page, &mut self.commands);
+        self.frame(vec![]);
+        self.frame(vec![]);
+    }
+
+    /// Taps a control by the name a screen reader would say.
+    fn tap(&mut self, label: &str) {
+        let find = |h: &Self| {
+            h.nodes
+                .iter()
+                .find(|(_, n)| n.label() == Some(label) && n.role() != accesskit::Role::Label)
+                .map(|(_, n)| n.bounds().unwrap())
+        };
+        let Some(b) = find(self) else {
+            panic!("no control {label:?} in {:?}", self.texts)
+        };
+        let pos = Pos2::new((b.x0 + b.x1) as f32 / 2.0, (b.y0 + b.y1) as f32 / 2.0);
+        for pressed in [true, false] {
+            self.frame(vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                },
+            ]);
+        }
+        self.frame(vec![egui::Event::PointerGone]);
+        self.frame(vec![]);
+    }
+
+    fn shows(&self, text: &str) -> bool {
+        self.texts.iter().any(|(t, _)| t.contains(text))
     }
 }
 
@@ -25,98 +123,119 @@ fn text_rects(shape: &Shape, out: &mut Vec<(String, Rect)>) {
     }
 }
 
-struct Harness {
-    ctx: egui::Context,
-    screen: Screen,
-    insets: InsetsPx,
-    size: Vec2,
-}
+const PAGES: [Page; 5] = [
+    Page::Home,
+    Page::Onboarding,
+    Page::Guide,
+    Page::Calibration,
+    Page::Settings,
+];
 
-impl Harness {
-    fn new(insets: InsetsPx, size: Vec2) -> Self {
-        let ctx = egui::Context::default();
-        apply_theme(&ctx);
-        Self {
-            ctx,
-            screen: Screen::default(),
-            insets,
-            size,
+#[test]
+fn text_fits_and_stays_out_of_the_status_bar_on_every_page() {
+    for size in [PORTRAIT, Vec2::new(320.0, 560.0), LANDSCAPE] {
+        for page in PAGES {
+            let mut h = Harness::new(size, true);
+            h.open(page);
+            assert!(!h.texts.is_empty(), "{page:?} is empty");
+            for (text, rect) in &h.texts {
+                assert!(
+                    rect.top() >= 48.0,
+                    "{page:?}: {text:?} under the status bar"
+                );
+                assert!(
+                    rect.left() >= 0.0 && rect.right() <= size.x + 0.5,
+                    "{page:?}: {text:?} is cut off at {size:?}: {rect:?}"
+                );
+            }
         }
     }
-
-    fn frame(
-        &mut self,
-        events: Vec<egui::Event>,
-        core: Option<&CoreStatus>,
-    ) -> Vec<(String, Rect)> {
-        let raw = input(self.insets, self.size, events);
-        let screen = &mut self.screen;
-        let output = self.ctx.run_ui(raw, |ui| screen.show(ui, core));
-        let mut texts = Vec::new();
-        output
-            .shapes
-            .iter()
-            .for_each(|s| text_rects(&s.shape, &mut texts));
-        output.drop_without_applying_deltas();
-        texts
-    }
 }
 
-fn find<'a>(texts: &'a [(String, Rect)], needle: &str) -> &'a (String, Rect) {
-    texts
-        .iter()
-        .find(|(t, _)| t.contains(needle))
-        .unwrap_or_else(|| panic!("no text {needle:?} in {texts:?}"))
-}
-
+/// Android hides a node without a size, and everything in it, from TalkBack.
 #[test]
-fn content_stays_out_of_system_bars() {
-    // Landscape-like insets with a cutout on the left.
-    let insets = InsetsPx {
-        left: 132,
-        top: 84,
-        right: 66,
-        bottom: 126,
-    };
-    let size = Vec2::new(392.0, 850.0);
-    let mut h = Harness::new(insets, size);
-    h.frame(vec![], None);
-    let texts = h.frame(vec![], None);
-    let safe = Rect::from_min_size(Pos2::ZERO, size) - insets.to_safe_area(PPP);
-    assert!(texts.len() >= 5);
-    for (text, rect) in &texts {
-        assert!(
-            safe.expand(0.5).contains_rect(*rect),
-            "{text:?} at {rect:?} leaves {safe:?}"
-        );
+fn every_accessible_node_has_a_size_and_controls_have_names() {
+    for page in PAGES {
+        let mut h = Harness::new(PORTRAIT, true);
+        h.open(page);
+        for (_, node) in &h.nodes {
+            let b = node
+                .bounds()
+                .unwrap_or_else(|| panic!("{page:?}: {node:?} has no size"));
+            assert!(b.x1 > b.x0 && b.y1 > b.y0, "{page:?}: {node:?} is empty");
+            if node.role() == accesskit::Role::Button {
+                assert!(node.label().is_some(), "{page:?}: {node:?} has no name");
+                assert!(b.y1 - b.y0 >= 48.0, "{page:?}: {node:?} is too small");
+            }
+        }
     }
 }
 
 #[test]
-fn shows_core_status_once_connected() {
-    let mut h = Harness::new(InsetsPx::default(), Vec2::new(392.0, 850.0));
-    find(&h.frame(vec![], None), "Connecting to tracking core");
-    let core = CoreStatus {
-        version: "9.9.9".into(),
-        pid: 4242,
+fn onboarding_asks_one_thing_at_a_time_and_explains_accessibility_first() {
+    let mut h = Harness::new(PORTRAIT, false);
+    assert_eq!(h.app.page(), Page::Onboarding);
+    h.tap("Continue");
+    h.tap("Allow camera");
+    assert_eq!(h.commands, [Command::AskCamera]);
+    h.model.permissions = Permissions {
+        camera: true,
+        ..Default::default()
     };
-    let texts = h.frame(vec![], Some(&core));
-    find(&texts, "Tracking core 9.9.9 connected");
-    find(&texts, "4242");
+    h.frame(vec![]);
+    h.tap("Continue");
+    h.tap("Continue without");
+    assert!(h.shows("uses Android's AccessibilityService"));
+    assert!(h.shows("Reads your screen"));
+    assert!(!h.commands.contains(&Command::OpenAccessibility));
+    h.tap("I agree, open settings");
+    assert_eq!(h.commands.last(), Some(&Command::OpenAccessibility));
+    h.model.permissions.accessibility = true;
+    h.frame(vec![]);
+    h.tap("Continue");
+    h.tap("Skip");
+    assert_eq!(h.app.page(), Page::Home);
+    assert!(matches!(h.commands.last(), Some(Command::SaveSettings(s)) if s.onboarded));
 }
 
 #[test]
-fn tapping_the_button_counts() {
-    let mut h = Harness::new(InsetsPx::default(), Vec2::new(392.0, 850.0));
-    h.frame(vec![], None);
-    let pos = find(&h.frame(vec![], None), "Test tap").1.center();
-    let press = |pressed| egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
+fn start_and_stop() {
+    let mut h = Harness::new(PORTRAIT, true);
+    h.tap("Start");
+    assert_eq!(h.commands, [Command::AskCamera], "no camera permission yet");
+    h.model.permissions.camera = true;
+    h.frame(vec![]);
+    h.tap("Start");
+    assert_eq!(h.commands.last(), Some(&Command::Start));
+    h.model.status.state = RunState::Running;
+    h.frame(vec![]);
+    h.tap("Stop");
+    assert_eq!(h.commands.last(), Some(&Command::Stop));
+}
+
+#[test]
+fn practice_ends_with_the_page() {
+    let mut h = Harness::new(PORTRAIT, true);
+    h.model.status.state = RunState::Running;
+    h.open(Page::Guide);
+    h.tap("Practise with your hand");
+    assert_eq!(h.commands, [Command::Practice(true)]);
+    h.tap("Back");
+    assert_eq!(h.app.page(), Page::Home);
+    assert_eq!(h.commands.last(), Some(&Command::Practice(false)));
+}
+
+#[test]
+fn a_change_is_saved_and_not_undone_by_an_old_echo() {
+    let mut h = Harness::new(PORTRAIT, true);
+    h.open(Page::Settings);
+    h.tap("Left");
+    let Some(Command::SaveSettings(saved)) = h.commands.last().cloned() else {
+        panic!("not saved: {:?}", h.commands);
     };
-    h.frame(vec![egui::Event::PointerMoved(pos), press(true)], None);
-    h.frame(vec![press(false)], None);
-    find(&h.frame(vec![], None), "Taps: 1");
+    assert_eq!(saved.handedness, tht_core::Handedness::Left);
+    // The tracking process still reports the old value for a moment.
+    h.frame(vec![]);
+    h.tap("Left");
+    assert_eq!(h.commands.len(), 1, "the choice jumped back");
 }

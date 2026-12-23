@@ -1,0 +1,202 @@
+package com.tecnolegend.tecnohandtracker
+
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import java.nio.FloatBuffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The accessibility service on a real system: feeds it frames like the camera thread does and
+ * checks what arrives in another window.
+ */
+@RunWith(AndroidJUnit4::class)
+class ControlTest {
+    private val device = Device()
+    private lateinit var scenario: ActivityScenario<TouchLogActivity>
+    private lateinit var log: TouchLogActivity
+    private val frame = FloatBuffer.allocate(Frame.OUTPUT_FLOATS)
+    private val screen = device.context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+
+    @Before
+    fun setUp() {
+        device.ui.wakeUp()
+        device.setControlService(true)
+        scenario = ActivityScenario.launch(TouchLogActivity::class.java)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        scenario.onActivity { log = it }
+        device.waitUntil("window ready") { log.hasWindowFocus() }
+        SystemClock.sleep(1000)
+    }
+
+    @After
+    fun tearDown() {
+        scenario.close()
+        device.setControlService(false)
+    }
+
+    private fun send(event: Int, x: Float, y: Float, action: Int = 0) {
+        frame.put(Frame.X, x)
+        frame.put(Frame.Y, y)
+        frame.put(Frame.VISIBLE, 1f)
+        frame.put(Frame.EVENT, event.toFloat())
+        frame.put(Frame.ACTION, action.toFloat())
+        Tracker.control!!.onFrame(frame, SystemClock.elapsedRealtimeNanos())
+        SystemClock.sleep(33)
+    }
+
+    private fun actions() = log.touches.toList().map { it.action }
+
+    @Test
+    fun tapLandsWhereTheCursorIs() {
+        send(Frame.NONE, 0.5f, 0.6f)
+        send(Frame.TAP, 0.5f, 0.6f)
+        device.waitUntil("tap") { MotionEvent.ACTION_UP in actions() }
+        val down = log.touches.first()
+        assertEquals(screen.width() * 0.5f, down.x, 2f)
+        assertEquals(screen.height() * 0.6f, down.y, 2f)
+        device.waitUntil("click") { log.clicks == 1 }
+        device.screenshot("cursor")
+    }
+
+    @Test
+    fun holdingStillIsALongPress() {
+        send(Frame.DOWN, 0.5f, 0.5f)
+        repeat(60) { send(Frame.NONE, 0.5f, 0.5f) }
+        send(Frame.UP, 0.5f, 0.5f)
+        device.waitUntil("up") { MotionEvent.ACTION_UP in actions() }
+        device.waitUntil("long press") { log.longClicks == 1 }
+        assertEquals(0, log.clicks)
+        assertEquals(1, log.touches.count { it.action == MotionEvent.ACTION_DOWN })
+    }
+
+    @Test
+    fun draggingIsOneContinuousTouch() {
+        send(Frame.DOWN, 0.5f, 0.7f)
+        for (i in 1..20) send(Frame.MOVE, 0.5f, 0.7f - i * 0.02f)
+        send(Frame.UP, 0.5f, 0.3f)
+        device.waitUntil("up") { MotionEvent.ACTION_UP in actions() }
+        assertEquals("${actions()}", 1, log.touches.count { it.action == MotionEvent.ACTION_DOWN })
+        assertTrue("${actions()}", MotionEvent.ACTION_CANCEL !in actions())
+        assertEquals(screen.height() * 0.3f, log.touches.last().y, 4f)
+        assertEquals("A drag must not click", 0, log.clicks)
+    }
+
+    @Test
+    fun cancelDoesNotClick() {
+        send(Frame.DOWN, 0.5f, 0.5f)
+        send(Frame.CANCEL, 0.5f, 0.5f)
+        device.waitUntil("end") { actions().any { it == MotionEvent.ACTION_UP || it == MotionEvent.ACTION_CANCEL } }
+        SystemClock.sleep(300)
+        assertEquals(0, log.clicks)
+        assertEquals(0, log.longClicks)
+    }
+
+    @Test
+    fun trackingStoppedLiftsTheFinger() {
+        send(Frame.DOWN, 0.5f, 0.5f)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { Tracker.control!!.onTrackingStopped() }
+        device.waitUntil("up") { actions().any { it == MotionEvent.ACTION_UP || it == MotionEvent.ACTION_CANCEL } }
+    }
+
+    @Test
+    fun aRealFingerStillWorksAndWins() {
+        send(Frame.NONE, 0.5f, 0.5f)
+        device.ui.click(screen.width() / 2, screen.height() / 2)
+        device.waitUntil("real tap") { log.clicks == 1 }
+        send(Frame.TAP, 0.5f, 0.5f) // Right after a real touch: ignored.
+        SystemClock.sleep(400)
+        assertEquals(1, log.clicks)
+        SystemClock.sleep(600)
+        send(Frame.TAP, 0.5f, 0.5f)
+        device.waitUntil("hand tap") { log.clicks == 2 }
+    }
+
+    @Test
+    fun homeLeavesTheApp() {
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.HOME)
+        device.assertGone()
+    }
+
+    /** Ten times slower, so screenshots catch the wave on its way. */
+    private fun withSlowAnimations(test: () -> Unit) {
+        device.shell("settings put global animator_duration_scale 10")
+        try {
+            SystemClock.sleep(500)
+            test()
+        } finally {
+            device.shell("settings put global animator_duration_scale 1")
+            device.setSettings("""{"onboarded":true}""")
+        }
+    }
+
+    private fun assertWave(name: String) {
+        device.waitUntil("$name wave") { device.redShare() > WAVE_SHARE }
+        device.screenshot(name)
+        device.waitUntil("$name wave gone") { device.redShare() < WAVE_SHARE }
+    }
+
+    @Test
+    fun homePlaysTheClosingWave() = withSlowAnimations {
+        send(Frame.TRIGGER, 0.5f, 0.4f, Frame.HOME)
+        assertWave("closing")
+        device.assertGone()
+    }
+
+    @Test
+    fun openingAnAppPlaysTheOpeningWave() = withSlowAnimations {
+        send(Frame.NONE, 0.5f, 0.4f)
+        device.ui.pressHome()
+        device.assertGone()
+        SystemClock.sleep(1000)
+        device.instrument { Tracker.setState(Tracker.State.RUNNING) }
+        try {
+            device.shell("am start -a android.settings.SETTINGS")
+            assertWave("opening")
+        } finally {
+            device.instrument { Tracker.setState(Tracker.State.STOPPED) }
+        }
+    }
+
+    @Test
+    fun reducedMotionPlaysNoWave() = withSlowAnimations {
+        device.setSettings("""{"onboarded":true,"reduce_motion":true}""")
+        SystemClock.sleep(300)
+        send(Frame.TRIGGER, 0.5f, 0.4f, Frame.HOME)
+        val end = SystemClock.uptimeMillis() + 3000
+        while (SystemClock.uptimeMillis() < end) assertTrue(device.redShare() < WAVE_SHARE)
+        device.assertGone()
+    }
+
+    @Test
+    fun backArrives() {
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.BACK)
+        device.waitUntil("back") { log.backs == 1 }
+    }
+
+    @Test
+    fun recentsAndNotificationsOpen() {
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.NOTIFICATIONS)
+        val shade = Until.hasObject(By.res("com.android.systemui", "notification_stack_scroller"))
+        assertTrue(device.ui.wait(shade, Device.TIMEOUT))
+        device.ui.pressBack()
+        device.waitUntil("shade closed") { log.hasWindowFocus() }
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.RECENTS)
+        device.waitUntil("recents") { !log.hasWindowFocus() }
+    }
+
+    private companion object {
+        const val WAVE_SHARE = 1f
+    }
+}

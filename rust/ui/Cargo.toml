@@ -11,9 +11,13 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 tht-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 egui = { version = "=0.38.1", default-features = false, features = ["default_fonts"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
+# egui does not turn on the Android part itself. Without it TalkBack sees an empty window.
+accesskit_winit = { version = "=0.34.3", default-features = false, features = ["accesskit_android"] }
 android_logger = "0.15"
 eframe = { version = "=0.38.1", default-features = false, features = ["accesskit", "android-game-activity", "default_fonts", "glow"] }
 jni.workspace = true

@@ -1,0 +1,424 @@
+use egui::{Rect, Sense, Ui, Vec2};
+use tht_core::landmark::{COUNT, INDEX_TIP, MIDDLE_TIP, THUMB_TIP};
+use tht_core::pose::{Shape, blend, points};
+use tht_core::{Action, Handedness, Hold};
+
+use crate::app::{Context, Page};
+use crate::art::{self, HandArt};
+use crate::state::{Command, LiveFrame};
+use crate::theme::{self, ACCENT, RAISED, TEXT};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lesson {
+    Move,
+    Tap,
+    LongPress,
+    Drag,
+    MiddlePinch,
+    Palm,
+    Victory,
+    Fist,
+}
+
+const LESSONS: [Lesson; 8] = [
+    Lesson::Move,
+    Lesson::Tap,
+    Lesson::LongPress,
+    Lesson::Drag,
+    Lesson::MiddlePinch,
+    Lesson::Palm,
+    Lesson::Victory,
+    Lesson::Fist,
+];
+
+#[derive(Default)]
+pub struct Guide {
+    index: usize,
+    practising: bool,
+    done: [bool; LESSONS.len()],
+    practice: Practice,
+}
+
+/// What the hand did since the lesson was opened.
+#[derive(Default)]
+struct Practice {
+    travel: f32,
+    last: Option<tht_core::Vec2>,
+    down_at: Option<f64>,
+    dragged: f32,
+    hold: f32,
+    visible: bool,
+}
+
+impl Guide {
+    pub fn is_practising(&self) -> bool {
+        self.practising
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, cx: &mut Context) {
+        let lesson = LESSONS[self.index];
+        let now = ui.input(|i| i.time);
+        if self.practising {
+            for frame in &cx.model.frames {
+                if self.practice.update(lesson, frame, now) {
+                    self.done[self.index] = true;
+                }
+            }
+        }
+        super::scroll(ui, ("guide", self.index), |ui| {
+            if theme::page_header(ui, "Guide") {
+                cx.next = Some(Page::Home);
+            }
+            self.dots(ui);
+            let height = (ui.ctx().content_rect().height() * 0.34).clamp(150.0, 300.0);
+            let size = Vec2::new(ui.available_width(), height);
+            let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+            let left_handed = cx.settings.handedness == Handedness::Left;
+            draw(ui, rect, lesson, now, left_handed);
+            ui.ctx().request_repaint(); // Endless animation, only on this page.
+
+            let action = lesson.hold().map(|h| cx.settings.mapping.action(h));
+            theme::title(ui, lesson.title(action));
+            theme::body(ui, lesson.text());
+            if action == Some(Action::None) {
+                theme::note(ui, "This gesture is turned off in Settings.");
+            } else {
+                self.practice_controls(ui, cx, lesson);
+            }
+            ui.add_space(4.0);
+            let last = self.index + 1 == LESSONS.len();
+            if last {
+                if theme::primary(ui, "Finish") {
+                    cx.next = Some(Page::Home);
+                }
+            } else if theme::primary(ui, "Next gesture") {
+                self.go(self.index + 1);
+            }
+            if self.index > 0 && theme::secondary(ui, "Previous") {
+                self.go(self.index - 1);
+            }
+        });
+    }
+
+    fn go(&mut self, index: usize) {
+        self.index = index;
+        self.practice = Practice::default();
+    }
+
+    fn practice_controls(&mut self, ui: &mut Ui, cx: &mut Context, lesson: Lesson) {
+        if !cx.is_tracking() {
+            if self.practising {
+                self.practising = false;
+                cx.send(Command::Practice(false));
+            }
+            if theme::secondary(ui, "Turn on tracking to practise") {
+                let ready = cx.model.permissions.camera;
+                cx.send(if ready {
+                    Command::Start
+                } else {
+                    Command::AskCamera
+                });
+            }
+            return;
+        }
+        if !self.practising {
+            if theme::secondary(ui, "Practise with your hand") {
+                self.practising = true;
+                self.practice = Practice::default();
+                cx.send(Command::Practice(true));
+            }
+            return;
+        }
+        theme::card(ui, |ui| {
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(48.0), Sense::hover());
+                if self.done[self.index] {
+                    art::check_mark(ui.painter(), rect.center(), 18.0);
+                } else {
+                    art::progress_ring(ui.painter(), rect.center(), 18.0, 1.0, RAISED);
+                    let progress = self.practice.progress(lesson, ui.input(|i| i.time));
+                    art::progress_ring(ui.painter(), rect.center(), 18.0, progress, ACCENT);
+                }
+                ui.vertical(|ui| {
+                    if self.done[self.index] {
+                        theme::body(ui, "That's it!");
+                    } else if self.practice.visible {
+                        theme::body(ui, "I see your hand. Try it now.");
+                    } else {
+                        theme::body(ui, "Hold your hand in front of the camera.");
+                    }
+                });
+            });
+            theme::note(ui, "While you practise, gestures do not control the phone.");
+        });
+        if theme::secondary(ui, "Stop practising") {
+            self.practising = false;
+            cx.send(Command::Practice(false));
+        }
+    }
+
+    fn dots(&self, ui: &mut Ui) {
+        let size = Vec2::new(ui.available_width(), 12.0);
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        let gap = 6.0;
+        let count = LESSONS.len() as f32;
+        let width = (rect.width() - gap * (count - 1.0)) / count;
+        for i in 0..LESSONS.len() {
+            let left = rect.left() + (width + gap) * i as f32;
+            let bar = Rect::from_min_size(
+                egui::pos2(left, rect.center().y - 2.0),
+                Vec2::new(width, 4.0),
+            );
+            let color = if self.done[i] {
+                ACCENT
+            } else if i == self.index {
+                TEXT
+            } else {
+                RAISED
+            };
+            ui.painter().rect_filled(bar, 2, color);
+        }
+    }
+}
+
+const LONG_PRESS_S: f64 = 0.5;
+const TRAVEL: f32 = 1.0;
+const DRAG: f32 = 0.12;
+
+impl Practice {
+    /// Returns true when the gesture of the lesson was made.
+    fn update(&mut self, lesson: Lesson, frame: &LiveFrame, now: f64) -> bool {
+        self.visible = frame.visible;
+        self.hold = if lesson.hold().is_some_and(|h| h as u8 == frame.hold) {
+            frame.hold_progress
+        } else {
+            0.0
+        };
+        let step = match (self.last, frame.visible) {
+            (Some(last), true) => last.distance(frame.cursor),
+            _ => 0.0,
+        };
+        self.last = frame.visible.then_some(frame.cursor);
+        let held = self.down_at.map_or(0.0, |t| now - t);
+        match frame.event {
+            LiveFrame::DOWN => {
+                self.down_at = Some(now);
+                self.dragged = 0.0;
+            }
+            LiveFrame::MOVE => self.dragged += step,
+            LiveFrame::NONE => self.travel += step,
+            _ => {}
+        }
+        let made = match lesson {
+            Lesson::Move => self.travel >= TRAVEL,
+            Lesson::Tap => frame.event == LiveFrame::TAP,
+            Lesson::LongPress => held >= LONG_PRESS_S && self.dragged == 0.0,
+            Lesson::Drag => self.dragged >= DRAG,
+            // The engine reports this pinch without a hold.
+            Lesson::MiddlePinch => frame.event == LiveFrame::TRIGGER && frame.hold == 0,
+            Lesson::Palm | Lesson::Victory | Lesson::Fist => {
+                frame.event == LiveFrame::TRIGGER
+                    && lesson.hold().is_some_and(|h| h as u8 == frame.hold)
+            }
+        };
+        if matches!(frame.event, LiveFrame::UP | LiveFrame::CANCEL) || !frame.visible {
+            self.down_at = None;
+        }
+        made
+    }
+
+    fn progress(&self, lesson: Lesson, now: f64) -> f32 {
+        match lesson {
+            Lesson::Move => self.travel / TRAVEL,
+            Lesson::LongPress => self
+                .down_at
+                .map_or(0.0, |t| ((now - t) / LONG_PRESS_S) as f32),
+            Lesson::Drag => self.dragged / DRAG,
+            _ => self.hold,
+        }
+    }
+}
+
+impl Lesson {
+    fn hold(self) -> Option<Hold> {
+        match self {
+            Self::MiddlePinch => Some(Hold::MiddlePinch),
+            Self::Palm => Some(Hold::Palm),
+            Self::Victory => Some(Hold::Victory),
+            Self::Fist => Some(Hold::Fist),
+            _ => None,
+        }
+    }
+
+    fn title(self, action: Option<Action>) -> &'static str {
+        match self {
+            Self::Move => "Move the cursor",
+            Self::Tap => "Tap",
+            Self::LongPress => "Long press",
+            Self::Drag => "Scroll and drag",
+            _ => action.map_or("", super::settings::action_name),
+        }
+    }
+
+    fn text(self) -> &'static str {
+        match self {
+            Self::Move => "Point with your index finger. Keep the other fingers closed.",
+            Self::Tap => "Touch your thumb with your index finger, then let go.",
+            Self::LongPress => "Touch thumb and index finger and stay still.",
+            Self::Drag => {
+                "Keep thumb and index finger together and move your hand. Let go to drop."
+            }
+            Self::MiddlePinch => "Touch your thumb with your middle finger.",
+            Self::Palm => "Show your open palm with spread fingers for 1 second.",
+            Self::Victory => "Hold up index and middle finger for 1 second.",
+            Self::Fist => "Make a fist for 2 seconds. Do the same to continue.",
+        }
+    }
+}
+
+/// 0 to 1 and back, resting at both ends.
+fn swing(t: f64, period: f64) -> f32 {
+    let x = (t / period).fract() as f32;
+    let tri = 1.0 - (x * 2.0 - 1.0).abs();
+    let t = (tri * 2.0 - 0.5).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool) {
+    let mut shift = Vec2::ZERO;
+    let mut ring = 0.0;
+    let mut pinch = 0.0;
+    let hand: [tht_core::Vec2; COUNT];
+    let mut active: &'static [usize] = &[INDEX_TIP];
+    // Goes from a relaxed pointing hand into the pose, then fills the ring.
+    let mut pose = |shape, seconds: f64| {
+        let t = now % (seconds + 1.6);
+        let into = (t / 0.4).min((seconds + 1.4 - t) / 0.4).clamp(0.0, 1.0) as f32;
+        ring = if into >= 1.0 {
+            ((t - 0.4) / seconds).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
+        blend(Shape::Point, shape, into)
+    };
+    match lesson {
+        Lesson::Move => {
+            let a = now * 1.6;
+            shift = Vec2::new(a.cos() as f32 * 0.35, (a * 2.0).sin() as f32 * 0.12);
+            hand = points(Shape::Point);
+        }
+        Lesson::Tap => {
+            pinch = swing(now, 1.6);
+            hand = blend(Shape::Point, Shape::IndexPinch, pinch);
+            active = &[THUMB_TIP, INDEX_TIP];
+        }
+        Lesson::LongPress => {
+            hand = pose(Shape::IndexPinch, 0.8);
+            pinch = if ring > 0.0 { 1.0 } else { 0.0 };
+            active = &[THUMB_TIP, INDEX_TIP];
+        }
+        Lesson::Drag => {
+            shift = Vec2::new(0.0, 0.3 - 0.6 * swing(now, 2.4));
+            pinch = 1.0;
+            hand = points(Shape::IndexPinch);
+            active = &[THUMB_TIP, INDEX_TIP];
+        }
+        Lesson::MiddlePinch => {
+            hand = blend(Shape::Point, Shape::MiddlePinch, swing(now, 1.6));
+            active = &[THUMB_TIP, MIDDLE_TIP];
+        }
+        Lesson::Palm => {
+            hand = pose(Shape::Palm, 1.0);
+            active = &[];
+        }
+        Lesson::Victory => {
+            hand = pose(Shape::Victory, 1.0);
+            active = &[];
+        }
+        Lesson::Fist => {
+            hand = pose(Shape::Fist, 2.0);
+            active = &[];
+        }
+    }
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let drawn = HandArt {
+        points: hand,
+        shift,
+        left_handed,
+        active,
+    }
+    .draw(&painter, rect);
+    let side = if left_handed { -1.0 } else { 1.0 };
+    let beside = egui::pos2(
+        rect.center().x + side * (rect.height() * 0.52).min(rect.width() / 2.0 - 40.0),
+        rect.top() + rect.height() * 0.3,
+    );
+    match lesson {
+        Lesson::Move | Lesson::Tap | Lesson::Drag => {
+            let lift = Vec2::new(0.0, -rect.height() * 0.11);
+            let at = if lesson == Lesson::Move {
+                drawn[INDEX_TIP] + lift
+            } else {
+                beside + Vec2::new(0.0, shift.y * rect.height() * 0.3)
+            };
+            art::cursor(&painter, at, 1.6, pinch);
+        }
+        Lesson::MiddlePinch => {}
+        _ => {
+            art::cursor(&painter, beside, 1.6, pinch);
+            art::progress_ring(&painter, beside, 34.0, ring, TEXT);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(event: u8, hold: u8, x: f32) -> LiveFrame {
+        LiveFrame {
+            event,
+            hold,
+            visible: true,
+            cursor: tht_core::Vec2::new(x, 0.5),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn each_lesson_accepts_only_its_own_gesture() {
+        let made = |lesson, f| Practice::default().update(lesson, &f, 1.0);
+        assert!(made(Lesson::Tap, frame(LiveFrame::TAP, 0, 0.5)));
+        assert!(!made(Lesson::Tap, frame(LiveFrame::DOWN, 0, 0.5)));
+        assert!(made(
+            Lesson::Palm,
+            frame(LiveFrame::TRIGGER, Hold::Palm as u8, 0.5)
+        ));
+        assert!(!made(
+            Lesson::Palm,
+            frame(LiveFrame::TRIGGER, Hold::Fist as u8, 0.5)
+        ));
+        assert!(made(Lesson::MiddlePinch, frame(LiveFrame::TRIGGER, 0, 0.5)));
+    }
+
+    #[test]
+    fn long_press_needs_time_without_dragging() {
+        let mut p = Practice::default();
+        assert!(!p.update(Lesson::LongPress, &frame(LiveFrame::DOWN, 0, 0.5), 1.0));
+        assert!(!p.update(Lesson::LongPress, &frame(0, 0, 0.5), 1.2));
+        assert!(p.update(Lesson::LongPress, &frame(0, 0, 0.5), 1.6));
+        let mut p = Practice::default();
+        p.update(Lesson::LongPress, &frame(LiveFrame::DOWN, 0, 0.5), 1.0);
+        p.update(Lesson::LongPress, &frame(LiveFrame::MOVE, 0, 0.6), 1.2);
+        assert!(!p.update(Lesson::LongPress, &frame(0, 0, 0.6), 1.6));
+    }
+
+    #[test]
+    fn drag_counts_distance_while_pressed() {
+        let mut p = Practice::default();
+        p.update(Lesson::Drag, &frame(0, 0, 0.1), 0.9);
+        p.update(Lesson::Drag, &frame(LiveFrame::DOWN, 0, 0.5), 1.0);
+        assert!(!p.update(Lesson::Drag, &frame(LiveFrame::MOVE, 0, 0.55), 1.1));
+        assert!(p.update(Lesson::Drag, &frame(LiveFrame::MOVE, 0, 0.65), 1.2));
+    }
+}

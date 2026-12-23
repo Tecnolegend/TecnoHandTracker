@@ -1,11 +1,37 @@
 package com.tecnolegend.tecnohandtracker
 
+import java.nio.ByteBuffer
+
 /** Rust tracking core. Only used in the main process. */
 object NativeCore {
     init {
         System.loadLibrary("tht_core")
     }
 
+    @JvmStatic external fun version(): String
+
+    /** Returns valid settings, whatever was passed in. */
+    @JvmStatic external fun sanitizeSettings(json: String): String
+
+    /** The buffers must stay reachable until [destroy]. */
+    @JvmStatic external fun create(input: ByteBuffer, output: ByteBuffer, settings: String): Long
+
+    @JvmStatic external fun destroy(handle: Long)
+
+    @JvmStatic external fun configure(handle: Long, settings: String)
+
+    @JvmStatic external fun setScreen(handle: Long, width: Float, height: Float)
+
+    /** Returns the [Frame] event that ends a touch in progress, or [Frame.NONE]. */
+    @JvmStatic external fun setPaused(handle: Long, paused: Boolean): Int
+
     @JvmStatic
-    external fun version(): String
+    external fun process(
+        handle: Long,
+        hasHand: Boolean,
+        timeNs: Long,
+        width: Int,
+        height: Int,
+        rotation: Int,
+    )
 }

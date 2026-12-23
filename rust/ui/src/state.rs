@@ -1,6 +1,8 @@
 //! Data that Kotlin hands to the UI.
 
 use egui::{SafeAreaInsets, epaint::MarginF32};
+use serde::Deserialize;
+use tht_core::{Settings, Vec2};
 
 /// System bar and cutout sizes in physical pixels, as Android reports them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -29,11 +31,124 @@ impl InsetsPx {
     }
 }
 
-/// What the tracking process reported about itself.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CoreStatus {
-    pub version: String,
-    pub pid: i32,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Permissions {
+    pub camera: bool,
+    pub notifications: bool,
+    pub accessibility: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunState {
+    #[default]
+    Stopped,
+    Starting,
+    Running,
+    /// By gesture. The camera stays on.
+    Paused,
+    CameraOff,
+    Locked,
+    Error,
+}
+
+/// Written by `Tracker.statusJson()` in Kotlin.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Status {
+    pub state: RunState,
+    pub error: String,
+    /// The accessibility service is connected, not only switched on.
+    pub accessibility: bool,
+    pub delegate: String,
+    pub fps: f32,
+    pub inference_ms: f32,
+    pub total_ms: f32,
+}
+
+/// One camera result while practising. See `Frame.kt` for the layout.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LiveFrame {
+    pub cursor: Vec2,
+    pub visible: bool,
+    pub hold: u8,
+    pub hold_progress: f32,
+    pub event: u8,
+    /// `None` without a hand in view.
+    pub pinch_distance: Option<f32>,
+    pub tip: Vec2,
+}
+
+impl LiveFrame {
+    pub const NONE: u8 = 0;
+    pub const TAP: u8 = 1;
+    pub const DOWN: u8 = 2;
+    pub const MOVE: u8 = 3;
+    pub const UP: u8 = 4;
+    pub const CANCEL: u8 = 5;
+    pub const TRIGGER: u8 = 6;
+
+    pub fn from_slice(f: &[f32]) -> Option<Self> {
+        let f = f.get(..12)?;
+        Some(Self {
+            cursor: Vec2::new(f[0], f[1]),
+            visible: f[2] != 0.0,
+            hold: f[4] as u8,
+            hold_progress: f[5],
+            event: f[6] as u8,
+            pinch_distance: (f[9] >= 0.0).then_some(f[9]),
+            tip: Vec2::new(f[10], f[11]),
+        })
+    }
+}
+
+/// Everything the screens show. Kotlin fills it in.
+#[derive(Clone, Debug, Default)]
+pub struct Model {
+    /// Empty until the tracking process answers.
+    pub core_version: String,
+    pub status: Status,
+    /// `None` until loaded.
+    pub settings: Option<Settings>,
+    pub permissions: Permissions,
+    /// Results since the last pass, oldest first.
+    pub frames: Vec<LiveFrame>,
+}
+
+/// What the screens ask Kotlin to do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    Start,
+    Stop,
+    Pause,
+    Resume,
+    SaveSettings(Box<Settings>),
+    /// While on, gestures are reported but do not control the phone.
+    Practice(bool),
+    AskCamera,
+    AskNotifications,
+    OpenAccessibility,
+    OpenAppInfo,
+}
+
+impl Command {
+    /// Name and argument for `MainActivity.onUiCommand`.
+    pub fn encode(&self) -> (&'static str, String) {
+        let name = match self {
+            Self::Start => "start",
+            Self::Stop => "stop",
+            Self::Pause => "pause",
+            Self::Resume => "resume",
+            Self::SaveSettings(s) => return ("save_settings", s.to_json()),
+            Self::Practice(true) => "practice_on",
+            Self::Practice(false) => "practice_off",
+            Self::AskCamera => "ask_camera",
+            Self::AskNotifications => "ask_notifications",
+            Self::OpenAccessibility => "open_accessibility",
+            Self::OpenAppInfo => "open_app_info",
+        };
+        (name, String::new())
+    }
 }
 
 #[cfg(test)]
@@ -62,5 +177,21 @@ mod tests {
         };
         let SafeAreaInsets(m) = px.to_safe_area(0.0);
         assert_eq!((m.left, m.top), (0.0, 10.0));
+    }
+
+    #[test]
+    fn status_from_kotlin_is_understood() {
+        let json = r#"{"state":"camera_off","error":"","accessibility":true}"#;
+        let status: Status = serde_json::from_str(json).unwrap();
+        assert_eq!(status.state, RunState::CameraOff);
+        assert!(status.accessibility);
+    }
+
+    #[test]
+    fn short_frames_are_ignored() {
+        assert_eq!(LiveFrame::from_slice(&[0.0; 5]), None);
+        let mut f = [0.0; 54];
+        f[9] = -1.0;
+        assert_eq!(LiveFrame::from_slice(&f).unwrap().pinch_distance, None);
     }
 }

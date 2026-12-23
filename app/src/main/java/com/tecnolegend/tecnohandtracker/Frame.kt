@@ -1,0 +1,41 @@
+package com.tecnolegend.tecnohandtracker
+
+/** Layout of the native output buffer. Must match `rust/jni/src/lib.rs`. */
+object Frame {
+    const val X = 0
+    const val Y = 1
+    const val VISIBLE = 2
+    const val PINCH = 3
+    const val HOLD = 4
+    const val HOLD_PROGRESS = 5
+    const val EVENT = 6
+    const val ACTION = 7
+    const val PAUSED = 8
+
+    /** Thumb to index distance in palm lengths, or -1 without a hand. */
+    const val PINCH_DISTANCE = 9
+    const val TIP_X = 10
+    const val TIP_Y = 11
+    const val LANDMARKS = 12
+
+    const val LANDMARK_COUNT = 21
+    const val INPUT_FLOATS = LANDMARK_COUNT * 2
+    const val OUTPUT_FLOATS = LANDMARKS + LANDMARK_COUNT * 2
+
+    // Values of EVENT.
+    const val NONE = 0
+    const val TAP = 1
+    const val DOWN = 2
+    const val MOVE = 3
+    const val UP = 4
+    const val CANCEL = 5
+    const val TRIGGER = 6
+
+    // Values of ACTION.
+    const val BACK = 1
+    const val HOME = 2
+    const val RECENTS = 3
+    const val PAUSE_RESUME = 4
+    const val NOTIFICATIONS = 5
+    const val QUICK_SETTINGS = 6
+}

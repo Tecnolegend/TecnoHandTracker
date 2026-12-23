@@ -1,8 +1,94 @@
-//! Thin JNI bridge for the tracking process.
+//! JNI bridge for the tracking process.
+//!
+//! Per camera frame there is one call and no allocation: landmarks and results
+//! travel through two direct buffers that Kotlin owns and keeps alive.
 
-use jni::EnvUnowned;
+use std::sync::{Mutex, PoisonError};
+
 use jni::errors::ThrowRuntimeExAndDefault;
-use jni::objects::{JClass, JString};
+use jni::objects::{JByteBuffer, JClass, JString};
+use jni::sys::{jboolean, jfloat, jint, jlong};
+use jni::{Env, EnvUnowned};
+use tht_core::landmark::{COUNT, INDEX_TIP};
+use tht_core::{Engine, Event, Hand, Output, Rotation, Settings, Vec2};
+
+/// x and y of every landmark, in camera image coordinates.
+const INPUT_FLOATS: usize = COUNT * 2;
+/// See `Frame.kt` for the matching names.
+const RESULT_FLOATS: usize = 12;
+/// Results, then x and y of every landmark, upright and mirrored.
+const OUTPUT_FLOATS: usize = RESULT_FLOATS + COUNT * 2;
+
+struct Bridge {
+    engine: Engine,
+    input: *const [f32; INPUT_FLOATS],
+    output: *mut [f32; OUTPUT_FLOATS],
+}
+
+// SAFETY: the pointers are only used while the surrounding mutex is locked.
+unsafe impl Send for Bridge {}
+
+type Handle = Mutex<Bridge>;
+
+fn with_bridge<T>(handle: jlong, f: impl FnOnce(&mut Bridge) -> T) -> T {
+    // SAFETY: Kotlin passes the value `create` returned and never uses it after `destroy`.
+    let bridge = unsafe { &*(handle as *const Handle) };
+    f(&mut bridge.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+fn buffer<const N: usize>(env: &Env, buffer: &JByteBuffer) -> jni::errors::Result<*mut [f32; N]> {
+    let address = env.get_direct_buffer_address(buffer)?;
+    let capacity = env.get_direct_buffer_capacity(buffer)?;
+    if capacity < N * size_of::<f32>() || !(address as usize).is_multiple_of(align_of::<f32>()) {
+        return Err(jni::errors::Error::JniCall(
+            jni::errors::JniError::InvalidArguments,
+        ));
+    }
+    Ok(address.cast())
+}
+
+fn event_code(event: Event) -> (f32, f32) {
+    match event {
+        Event::None => (0.0, 0.0),
+        Event::Tap => (1.0, 0.0),
+        Event::Down => (2.0, 0.0),
+        Event::Move => (3.0, 0.0),
+        Event::Up => (4.0, 0.0),
+        Event::Cancel => (5.0, 0.0),
+        Event::Trigger(action) => (6.0, action as u8 as f32),
+    }
+}
+
+fn write(out: &mut [f32; OUTPUT_FLOATS], result: &Output, hand: Option<&Hand>) {
+    let flag = |b: bool| if b { 1.0 } else { 0.0 };
+    let (event, action) = event_code(result.event);
+    let tip = hand.map_or(Vec2::default(), |h| h.point(INDEX_TIP));
+    out[..RESULT_FLOATS].copy_from_slice(&[
+        result.cursor.x,
+        result.cursor.y,
+        flag(result.visible),
+        result.pinch,
+        result.hold.map_or(0.0, |h| h as u8 as f32),
+        result.hold_progress,
+        event,
+        action,
+        flag(result.paused),
+        hand.map_or(-1.0, Hand::index_pinch),
+        tip.x,
+        tip.y,
+    ]);
+    if let Some(hand) = hand {
+        for (i, xy) in out[RESULT_FLOATS..]
+            .as_chunks_mut::<2>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
+            let p = hand.point(i);
+            *xy = [p.x, p.y];
+        }
+    }
+}
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_version<'l>(
@@ -11,4 +97,118 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_version<
 ) -> JString<'l> {
     env.with_env(|env| env.new_string(tht_core::VERSION))
         .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Corrects anything invalid, so Kotlin only ever stores and reads valid settings.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_sanitizeSettings<'l>(
+    mut env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    json: JString<'l>,
+) -> JString<'l> {
+    env.with_env(|env| {
+        let json = json.try_to_string(env)?;
+        env.new_string(Settings::from_json(&json).to_json())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_create<'l>(
+    mut env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    input: JByteBuffer<'l>,
+    output: JByteBuffer<'l>,
+    settings: JString<'l>,
+) -> jlong {
+    env.with_env(|env| -> jni::errors::Result<jlong> {
+        let settings = Settings::from_json(&settings.try_to_string(env)?);
+        let bridge = Bridge {
+            engine: Engine::new(settings, 1.0, 1.0),
+            input: buffer::<INPUT_FLOATS>(env, &input)?,
+            output: buffer::<OUTPUT_FLOATS>(env, &output)?,
+        };
+        Ok(Box::into_raw(Box::new(Mutex::new(bridge))) as jlong)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_destroy<'l>(
+    _env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+) {
+    // SAFETY: Kotlin calls this once per `create` and forgets the handle.
+    drop(unsafe { Box::from_raw(handle as *mut Handle) });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_configure<'l>(
+    mut env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    settings: JString<'l>,
+) {
+    env.with_env(|env| -> jni::errors::Result<()> {
+        let settings = Settings::from_json(&settings.try_to_string(env)?);
+        with_bridge(handle, |b| b.engine.set_settings(settings));
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setScreen<'l>(
+    _env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    width: jfloat,
+    height: jfloat,
+) {
+    with_bridge(handle, |b| b.engine.set_screen(width, height));
+}
+
+/// Returns the code of the event that ends a touch in progress, or 0.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setPaused<'l>(
+    _env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    paused: jboolean,
+) -> jint {
+    with_bridge(handle, |b| {
+        event_code(b.engine.set_paused(paused)).0 as jint
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_process<'l>(
+    _env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    has_hand: jboolean,
+    time_ns: jlong,
+    width: jint,
+    height: jint,
+    rotation: jint,
+) {
+    with_bridge(handle, |b| {
+        // SAFETY: both buffers were size-checked in `create`, Kotlin keeps them alive, and
+        // Kotlin does not touch them during this call.
+        let (input, output) = unsafe { (&*b.input, &mut *b.output) };
+        let hand = has_hand.then(|| {
+            let points = std::array::from_fn(|i| Vec2::new(input[i * 2], input[i * 2 + 1]));
+            Hand::from_camera(
+                &points,
+                width as f32,
+                height as f32,
+                Rotation::from_degrees(rotation),
+                true,
+            )
+        });
+        let hand = hand.filter(Hand::is_valid);
+        let result = b.engine.process(hand.as_ref(), time_ns as f64 / 1e9);
+        write(output, &result, hand.as_ref());
+    });
 }
