@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+build/
+target/
+.idea/
+*.iml
+local.properties
+# Secrets: never commit
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+.env
+.claude/settings.local.json
