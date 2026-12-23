@@ -1,0 +1,111 @@
+//! Reference hand shapes. Used by the tests and by the animated guide.
+//!
+//! Coordinates: wrist at the origin, y up is negative, one unit is the distance
+//! from the wrist to the middle knuckle. Drawn as a mirrored right hand.
+
+use crate::Vec2;
+use crate::hand::{Hand, landmark::COUNT};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    Point,
+    IndexPinch,
+    MiddlePinch,
+    Palm,
+    Victory,
+    Fist,
+}
+
+type Finger = [(f32, f32); 4];
+
+const THUMB_OUT: Finger = [
+    (-0.30, -0.20),
+    (-0.52, -0.42),
+    (-0.70, -0.62),
+    (-0.86, -0.80),
+];
+const THUMB_IN: Finger = [
+    (-0.28, -0.22),
+    (-0.42, -0.50),
+    (-0.30, -0.72),
+    (-0.08, -0.72),
+];
+const INDEX_OUT: Finger = [
+    (-0.28, -0.95),
+    (-0.36, -1.40),
+    (-0.40, -1.66),
+    (-0.43, -1.90),
+];
+const INDEX_IN: Finger = [
+    (-0.28, -0.95),
+    (-0.30, -1.25),
+    (-0.26, -1.00),
+    (-0.24, -0.78),
+];
+const MIDDLE_OUT: Finger = [(0.0, -1.0), (0.0, -1.50), (0.0, -1.79), (0.0, -2.05)];
+const MIDDLE_IN: Finger = [(0.0, -1.0), (0.0, -1.30), (0.0, -1.02), (0.0, -0.80)];
+const RING_OUT: Finger = [(0.24, -0.93), (0.30, -1.38), (0.34, -1.65), (0.37, -1.88)];
+const RING_IN: Finger = [(0.24, -0.93), (0.26, -1.22), (0.24, -0.97), (0.22, -0.76)];
+const PINKY_OUT: Finger = [(0.45, -0.80), (0.57, -1.13), (0.64, -1.33), (0.70, -1.52)];
+const PINKY_IN: Finger = [(0.45, -0.80), (0.49, -1.04), (0.44, -0.85), (0.40, -0.68)];
+
+const THUMB_TO_INDEX: Finger = [
+    (-0.30, -0.20),
+    (-0.55, -0.45),
+    (-0.70, -0.75),
+    (-0.72, -1.05),
+];
+const INDEX_TO_THUMB: Finger = [
+    (-0.28, -0.95),
+    (-0.46, -1.32),
+    (-0.62, -1.32),
+    (-0.72, -1.15),
+];
+const THUMB_TO_MIDDLE: Finger = [
+    (-0.28, -0.22),
+    (-0.48, -0.50),
+    (-0.52, -0.80),
+    (-0.42, -1.06),
+];
+const MIDDLE_TO_THUMB: Finger = [(0.0, -1.0), (-0.14, -1.36), (-0.32, -1.34), (-0.42, -1.16)];
+
+/// The 21 landmarks of a shape.
+pub fn points(shape: Shape) -> [Vec2; COUNT] {
+    let fingers = match shape {
+        Shape::Point => [THUMB_OUT, INDEX_OUT, MIDDLE_IN, RING_IN, PINKY_IN],
+        Shape::IndexPinch => [THUMB_TO_INDEX, INDEX_TO_THUMB, MIDDLE_IN, RING_IN, PINKY_IN],
+        Shape::MiddlePinch => [
+            THUMB_TO_MIDDLE,
+            INDEX_OUT,
+            MIDDLE_TO_THUMB,
+            RING_IN,
+            PINKY_IN,
+        ],
+        Shape::Palm => [THUMB_OUT, INDEX_OUT, MIDDLE_OUT, RING_OUT, PINKY_OUT],
+        Shape::Victory => [THUMB_IN, INDEX_OUT, MIDDLE_OUT, RING_IN, PINKY_IN],
+        Shape::Fist => [THUMB_IN, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
+    };
+    let mut out = [Vec2::default(); COUNT];
+    for (f, finger) in fingers.iter().enumerate() {
+        for (j, &(x, y)) in finger.iter().enumerate() {
+            out[1 + f * 4 + j] = Vec2::new(x, y);
+        }
+    }
+    out
+}
+
+/// A shape part way between two others, for animation and for tests.
+pub fn blend(from: Shape, to: Shape, t: f32) -> [Vec2; COUNT] {
+    let (a, b) = (points(from), points(to));
+    std::array::from_fn(|i| a[i].lerp(b[i], t.clamp(0.0, 1.0)))
+}
+
+/// Places landmarks in a square image, with the wrist at `wrist`.
+pub fn place(points: &[Vec2; COUNT], wrist: Vec2, palm: f32) -> Hand {
+    let raw = points.map(|p| wrist + p * palm);
+    Hand::from_camera(&raw, 1.0, 1.0, Default::default(), false)
+}
+
+pub fn hand(shape: Shape, wrist: Vec2, palm: f32) -> Hand {
+    place(&points(shape), wrist, palm)
+}

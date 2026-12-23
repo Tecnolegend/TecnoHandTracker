@@ -1,0 +1,399 @@
+//! Plays landmark sequences through the engine, the way the camera would.
+
+use tht_core::pose::{self, Shape};
+use tht_core::{Action, Engine, Event, Hand, Hold, Output, Settings, Vec2};
+
+const FPS: f64 = 30.0;
+const PALM: f32 = 0.15;
+
+struct Player {
+    engine: Engine,
+    time: f64,
+    log: Vec<Output>,
+}
+
+/// Wrist position that puts the pointing fingertip in the middle of the default area.
+const CENTER: Vec2 = Vec2::new(0.6145, 0.66);
+
+impl Player {
+    fn new() -> Self {
+        Self::with(Settings::default())
+    }
+
+    fn with(settings: Settings) -> Self {
+        Self {
+            engine: Engine::new(settings, 1080.0, 2400.0),
+            time: 10.0,
+            log: vec![],
+        }
+    }
+
+    fn feed(&mut self, hand: Option<&Hand>) -> Output {
+        self.time += 1.0 / FPS;
+        let out = self.engine.process(hand, self.time);
+        self.log.push(out);
+        out
+    }
+
+    fn hold(&mut self, shape: Shape, at: Vec2, seconds: f64) -> Output {
+        let hand = pose::hand(shape, at, PALM);
+        let mut out = Output::default();
+        for _ in 0..(seconds * FPS).round() as usize {
+            out = self.feed(Some(&hand));
+        }
+        out
+    }
+
+    fn morph(&mut self, from: Shape, to: Shape, at: Vec2, frames: usize) {
+        for i in 1..=frames {
+            let points = pose::blend(from, to, i as f32 / frames as f32);
+            self.feed(Some(&pose::place(&points, at, PALM)));
+        }
+    }
+
+    fn slide(&mut self, shape: Shape, from: Vec2, to: Vec2, frames: usize) {
+        for i in 1..=frames {
+            let at = from.lerp(to, i as f32 / frames as f32);
+            self.feed(Some(&pose::hand(shape, at, PALM)));
+        }
+    }
+
+    fn lose(&mut self, seconds: f64) {
+        for _ in 0..(seconds * FPS).round() as usize {
+            self.feed(None);
+        }
+    }
+
+    fn events(&self) -> Vec<Event> {
+        self.log
+            .iter()
+            .map(|o| o.event)
+            .filter(|e| *e != Event::None)
+            .collect()
+    }
+
+    /// Events with repeated moves folded into one.
+    fn story(&self) -> Vec<Event> {
+        let mut events = self.events();
+        events.dedup();
+        events
+    }
+}
+
+fn point(p: &mut Player) {
+    p.hold(Shape::Point, CENTER, 0.5);
+}
+
+#[test]
+fn pointing_moves_the_cursor_and_triggers_nothing() {
+    let mut p = Player::new();
+    point(&mut p);
+    let start = p.log.last().unwrap().cursor;
+    assert!(start.distance(Vec2::new(0.5, 0.5)) < 0.02, "{start:?}");
+    p.slide(Shape::Point, CENTER, CENTER + Vec2::new(0.1, 0.0), 10);
+    let end = p
+        .hold(Shape::Point, CENTER + Vec2::new(0.1, 0.0), 0.5)
+        .cursor;
+    assert!(
+        (end.x - 0.7).abs() < 0.02 && (end.y - 0.5).abs() < 0.02,
+        "{end:?}"
+    );
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn every_corner_is_reachable() {
+    for (dx, dy, corner) in [
+        (-0.3, -0.3, (0.0, 0.0)),
+        (0.3, -0.3, (1.0, 0.0)),
+        (0.3, 0.3, (1.0, 1.0)),
+        (-0.3, 0.3, (0.0, 1.0)),
+    ] {
+        let mut p = Player::new();
+        let c = p.hold(Shape::Point, CENTER + Vec2::new(dx, dy), 1.0).cursor;
+        assert_eq!((c.x, c.y), corner);
+    }
+}
+
+#[test]
+fn quick_pinch_is_one_tap_where_the_cursor_was() {
+    let mut p = Player::new();
+    point(&mut p);
+    let aimed = p.log.last().unwrap().cursor;
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 0.1);
+    p.morph(Shape::IndexPinch, Shape::Point, CENTER, 3);
+    p.hold(Shape::Point, CENTER, 0.5);
+    assert_eq!(p.events(), [Event::Tap]);
+    let tap = p.log.iter().find(|o| o.event == Event::Tap).unwrap();
+    // 0.05 of the width is about half an app icon.
+    assert!(
+        tap.cursor.distance(aimed) < 0.05,
+        "aimed {aimed:?}, tapped {:?}",
+        tap.cursor
+    );
+}
+
+#[test]
+fn held_pinch_presses_and_releases_in_place() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 1.0);
+    p.morph(Shape::IndexPinch, Shape::Point, CENTER, 3);
+    p.hold(Shape::Point, CENTER, 0.3);
+    assert_eq!(p.events(), [Event::Down, Event::Up]);
+    let at: Vec<_> = p
+        .log
+        .iter()
+        .filter(|o| o.event != Event::None)
+        .map(|o| o.cursor)
+        .collect();
+    assert_eq!(at[0], at[1]);
+}
+
+#[test]
+fn pinch_and_move_drags() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    let to = CENTER + Vec2::new(0.0, -0.12);
+    p.slide(Shape::IndexPinch, CENTER, to, 12);
+    p.hold(Shape::IndexPinch, to, 0.3);
+    p.morph(Shape::IndexPinch, Shape::Point, to, 3);
+    assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
+    let down = p
+        .log
+        .iter()
+        .find(|o| o.event == Event::Down)
+        .unwrap()
+        .cursor;
+    let up = p.log.iter().find(|o| o.event == Event::Up).unwrap().cursor;
+    // 0.12 of the image is 0.27 of the area height.
+    assert!((down.y - up.y - 0.267).abs() < 0.03, "{down:?} to {up:?}");
+    assert!((down.x - up.x).abs() < 0.01);
+}
+
+#[test]
+fn trembling_while_pressing_is_not_a_drag() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    for i in 0..30 {
+        let d = if i % 2 == 0 { 0.003 } else { -0.003 };
+        p.feed(Some(&pose::hand(
+            Shape::IndexPinch,
+            CENTER + Vec2::new(d, d),
+            PALM,
+        )));
+    }
+    assert_eq!(p.events(), [Event::Down]);
+}
+
+#[test]
+fn single_frame_pinch_noise_is_ignored() {
+    let mut p = Player::new();
+    for _ in 0..5 {
+        point(&mut p);
+        p.feed(Some(&pose::hand(Shape::IndexPinch, CENTER, PALM)));
+    }
+    point(&mut p);
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn wobbling_near_the_threshold_does_not_double_click() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    for i in 0..20 {
+        // Distance swings between closed and slightly above the closing threshold.
+        let t = if i % 2 == 0 { 1.0 } else { 0.78 };
+        p.feed(Some(&pose::place(
+            &pose::blend(Shape::Point, Shape::IndexPinch, t),
+            CENTER,
+            PALM,
+        )));
+    }
+    p.morph(Shape::IndexPinch, Shape::Point, CENTER, 3);
+    p.hold(Shape::Point, CENTER, 0.3);
+    let downs = p
+        .events()
+        .iter()
+        .filter(|e| matches!(e, Event::Down | Event::Tap))
+        .count();
+    assert_eq!(downs, 1, "{:?}", p.events());
+}
+
+#[test]
+fn middle_pinch_goes_back_once() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
+    p.hold(Shape::MiddlePinch, CENTER, 1.5);
+    p.morph(Shape::MiddlePinch, Shape::Point, CENTER, 4);
+    p.hold(Shape::Point, CENTER, 0.3);
+    assert_eq!(p.events(), [Event::Trigger(Action::Back)]);
+}
+
+#[test]
+fn held_shapes_fire_once_after_their_time() {
+    for (shape, seconds, action) in [
+        (Shape::Palm, 1.0, Action::Home),
+        (Shape::Victory, 1.0, Action::Recents),
+    ] {
+        let mut p = Player::new();
+        point(&mut p);
+        p.hold(shape, CENTER, seconds - 0.1);
+        assert_eq!(p.events(), [], "{shape:?} too early");
+        let mid = p.log.last().unwrap();
+        assert!(mid.hold.is_some() && mid.hold_progress > 0.8 && mid.hold_progress < 1.0);
+        p.hold(shape, CENTER, 2.5);
+        assert_eq!(p.events(), [Event::Trigger(action)], "{shape:?}");
+        point(&mut p);
+        p.hold(shape, CENTER, seconds + 0.2);
+        assert_eq!(p.events().len(), 2, "{shape:?} works again after release");
+    }
+}
+
+#[test]
+fn a_moving_open_hand_does_not_go_home() {
+    let mut p = Player::new();
+    point(&mut p);
+    for i in 0..60 {
+        let x = if (i / 10) % 2 == 0 {
+            i % 10
+        } else {
+            10 - i % 10
+        };
+        p.feed(Some(&pose::hand(
+            Shape::Palm,
+            CENTER + Vec2::new(x as f32 * 0.02, 0.0),
+            PALM,
+        )));
+    }
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn a_flicker_does_not_restart_a_hold() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.hold(Shape::Palm, CENTER, 0.5);
+    p.hold(Shape::Point, CENTER, 0.07);
+    p.hold(Shape::Palm, CENTER, 0.5);
+    assert_eq!(p.events(), [Event::Trigger(Action::Home)]);
+}
+
+#[test]
+fn fist_pauses_and_resumes_and_nothing_else_works_in_between() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::Fist, CENTER, 5);
+    p.hold(Shape::Fist, CENTER, 2.2);
+    assert_eq!(p.events(), [Event::Trigger(Action::PauseResume)]);
+    assert!(p.log.last().unwrap().paused && !p.log.last().unwrap().visible);
+
+    p.hold(Shape::Point, CENTER, 0.5);
+    p.hold(Shape::IndexPinch, CENTER, 0.5);
+    p.hold(Shape::MiddlePinch, CENTER, 0.5);
+    p.hold(Shape::Palm, CENTER, 1.5);
+    assert_eq!(p.events().len(), 1);
+
+    p.hold(Shape::Fist, CENTER, 2.2);
+    assert_eq!(p.events().len(), 2);
+    assert!(!p.log.last().unwrap().paused);
+}
+
+#[test]
+fn closing_to_a_fist_from_a_pinch_does_not_click() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 3);
+    p.hold(Shape::IndexPinch, CENTER, 0.07);
+    p.hold(Shape::Fist, CENTER, 0.5);
+    assert!(!p.events().contains(&Event::Tap), "{:?}", p.events());
+}
+
+#[test]
+fn losing_the_hand_ends_a_drag_but_cancels_a_press() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.slide(Shape::IndexPinch, CENTER, CENTER + Vec2::new(0.1, 0.0), 10);
+    p.lose(0.5);
+    assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
+    assert!(!p.log.last().unwrap().visible);
+
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 0.5);
+    p.lose(0.5);
+    assert_eq!(p.events(), [Event::Down, Event::Cancel]);
+}
+
+#[test]
+fn a_short_dropout_changes_nothing() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.slide(Shape::IndexPinch, CENTER, CENTER + Vec2::new(0.1, 0.0), 10);
+    p.lose(0.1);
+    p.hold(Shape::IndexPinch, CENTER + Vec2::new(0.1, 0.0), 0.2);
+    assert_eq!(p.story(), [Event::Down, Event::Move]);
+}
+
+#[test]
+fn pausing_from_the_notification_cancels_a_press() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 0.5);
+    assert_eq!(p.engine.set_paused(true), Event::Cancel);
+    assert_eq!(p.engine.set_paused(true), Event::None);
+}
+
+#[test]
+fn cursor_glides_after_a_click_instead_of_jumping() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    let to = CENTER + Vec2::new(0.1, 0.0);
+    p.slide(Shape::IndexPinch, CENTER, to, 10);
+    p.hold(Shape::IndexPinch, to, 0.2);
+    let start = p.log.len();
+    p.hold(Shape::Point, to, 1.0);
+    let biggest = p.log[start - 1..]
+        .windows(2)
+        .map(|w| w[0].cursor.distance(w[1].cursor))
+        .fold(0.0, f32::max);
+    assert!(biggest < 0.08, "jumped {biggest}");
+}
+
+#[test]
+fn remapped_and_disabled_gestures() {
+    let mut s = Settings::default();
+    s.mapping.palm = Action::Notifications;
+    s.mapping.victory = Action::None;
+    let mut p = Player::with(s);
+    point(&mut p);
+    let out = p.hold(Shape::Victory, CENTER, 1.5);
+    assert_eq!(out.hold, None::<Hold>);
+    p.hold(Shape::Palm, CENTER, 1.3);
+    assert_eq!(p.events(), [Event::Trigger(Action::Notifications)]);
+}
+
+#[test]
+fn repeated_or_reordered_timestamps_are_harmless() {
+    let mut p = Player::new();
+    point(&mut p);
+    let hand = pose::hand(Shape::Palm, CENTER, PALM);
+    for _ in 0..100 {
+        assert_eq!(p.engine.process(Some(&hand), p.time).event, Event::None);
+        assert_eq!(
+            p.engine.process(Some(&hand), p.time - 1.0).event,
+            Event::None
+        );
+    }
+}

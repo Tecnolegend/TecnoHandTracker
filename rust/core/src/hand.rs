@@ -1,0 +1,242 @@
+//! One detected hand and what its shape means.
+
+use crate::Vec2;
+
+/// MediaPipe landmark numbers.
+pub mod landmark {
+    pub const COUNT: usize = 21;
+    pub const WRIST: usize = 0;
+    pub const THUMB_TIP: usize = 4;
+    pub const INDEX_MCP: usize = 5;
+    pub const INDEX_PIP: usize = 6;
+    pub const INDEX_TIP: usize = 8;
+    pub const MIDDLE_MCP: usize = 9;
+    pub const MIDDLE_PIP: usize = 10;
+    pub const MIDDLE_TIP: usize = 12;
+    pub const RING_PIP: usize = 14;
+    pub const RING_TIP: usize = 16;
+    pub const PINKY_MCP: usize = 17;
+    pub const PINKY_PIP: usize = 18;
+    pub const PINKY_TIP: usize = 20;
+}
+use landmark::*;
+
+/// Clockwise turn that makes the camera image upright.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Rotation {
+    #[default]
+    Deg0,
+    Deg90,
+    Deg180,
+    Deg270,
+}
+
+impl Rotation {
+    pub fn from_degrees(degrees: i32) -> Self {
+        match degrees.rem_euclid(360) {
+            90 => Self::Deg90,
+            180 => Self::Deg180,
+            270 => Self::Deg270,
+            _ => Self::Deg0,
+        }
+    }
+
+    fn apply(self, p: Vec2) -> Vec2 {
+        match self {
+            Self::Deg0 => p,
+            Self::Deg90 => Vec2::new(1.0 - p.y, p.x),
+            Self::Deg180 => Vec2::new(1.0 - p.x, 1.0 - p.y),
+            Self::Deg270 => Vec2::new(p.y, 1.0 - p.x),
+        }
+    }
+
+    fn swaps_axes(self) -> bool {
+        matches!(self, Self::Deg90 | Self::Deg270)
+    }
+}
+
+/// Static hand shapes that can be held to trigger an action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pose {
+    Palm,
+    Victory,
+    Fist,
+}
+
+/// Landmarks in upright, mirrored image coordinates, 0 to 1 on both axes.
+#[derive(Clone, Copy, Debug)]
+pub struct Hand {
+    points: [Vec2; COUNT],
+    /// Image width divided by height.
+    aspect: f32,
+}
+
+/// A fingertip this much farther from the wrist than its middle joint is straight.
+const EXTENDED: f32 = 1.12;
+/// Below this the finger is curled in.
+const CURLED: f32 = 0.92;
+/// An open palm keeps the thumb at least this far from the index tip, in palm lengths.
+const PALM_THUMB_GAP: f32 = 0.6;
+
+impl Hand {
+    /// `raw` is in camera image coordinates; `width` and `height` describe that image.
+    pub fn from_camera(
+        raw: &[Vec2; COUNT],
+        width: f32,
+        height: f32,
+        rotation: Rotation,
+        mirror: bool,
+    ) -> Self {
+        let mut points = *raw;
+        for p in &mut points {
+            *p = rotation.apply(*p);
+            if mirror {
+                p.x = 1.0 - p.x;
+            }
+        }
+        let aspect = if rotation.swaps_axes() {
+            height / width
+        } else {
+            width / height
+        };
+        Self { points, aspect }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.aspect.is_finite()
+            && self.aspect > 0.0
+            && self
+                .points
+                .iter()
+                .all(|p| p.x.is_finite() && p.y.is_finite())
+            && self.palm_size() > 0.01
+    }
+
+    pub fn point(&self, index: usize) -> Vec2 {
+        self.points[index]
+    }
+
+    /// Distance in units of image height, so it is the same in every direction.
+    fn distance(&self, a: usize, b: usize) -> f32 {
+        let d = self.points[a] - self.points[b];
+        (d.x * self.aspect).hypot(d.y)
+    }
+
+    /// Stays usable when the hand tilts, because one of the two spans remains visible.
+    pub fn palm_size(&self) -> f32 {
+        self.distance(WRIST, MIDDLE_MCP)
+            .max(self.distance(INDEX_MCP, PINKY_MCP) * 1.3)
+    }
+
+    /// Thumb to index fingertip, in palm lengths.
+    pub fn index_pinch(&self) -> f32 {
+        self.distance(THUMB_TIP, INDEX_TIP) / self.palm_size()
+    }
+
+    /// Thumb to middle fingertip, in palm lengths.
+    pub fn middle_pinch(&self) -> f32 {
+        self.distance(THUMB_TIP, MIDDLE_TIP) / self.palm_size()
+    }
+
+    /// Hand displacement since `origin`, in palm lengths.
+    pub fn moved_from(&self, origin: Vec2) -> f32 {
+        let d = self.center() - origin;
+        (d.x * self.aspect).hypot(d.y) / self.palm_size()
+    }
+
+    pub fn center(&self) -> Vec2 {
+        self.points[WRIST].lerp(self.points[MIDDLE_MCP], 0.5)
+    }
+
+    fn straightness(&self, tip: usize, pip: usize) -> f32 {
+        self.distance(tip, WRIST) / self.distance(pip, WRIST).max(1e-6)
+    }
+
+    pub fn pose(&self) -> Option<Pose> {
+        let fingers = [
+            self.straightness(INDEX_TIP, INDEX_PIP),
+            self.straightness(MIDDLE_TIP, MIDDLE_PIP),
+            self.straightness(RING_TIP, RING_PIP),
+            self.straightness(PINKY_TIP, PINKY_PIP),
+        ];
+        let open = fingers.map(|f| f > EXTENDED);
+        let curled = fingers.map(|f| f < CURLED);
+        if curled == [true; 4] {
+            Some(Pose::Fist)
+        } else if open == [true; 4] && self.index_pinch() > PALM_THUMB_GAP {
+            Some(Pose::Palm)
+        } else if open[0] && open[1] && curled[2] && curled[3] {
+            Some(Pose::Victory)
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pose::{self, Shape};
+
+    fn close(a: Vec2, b: Vec2) -> bool {
+        a.distance(b) < 1e-4
+    }
+
+    #[test]
+    fn shapes_are_told_apart() {
+        let at = Vec2::new(0.5, 0.7);
+        for (shape, expected) in [
+            (Shape::Point, None),
+            (Shape::IndexPinch, None),
+            (Shape::MiddlePinch, None),
+            (Shape::Palm, Some(Pose::Palm)),
+            (Shape::Victory, Some(Pose::Victory)),
+            (Shape::Fist, Some(Pose::Fist)),
+        ] {
+            assert_eq!(pose::hand(shape, at, 0.15).pose(), expected, "{shape:?}");
+        }
+    }
+
+    #[test]
+    fn pinch_distance_does_not_depend_on_distance_from_camera() {
+        let at = Vec2::new(0.5, 0.7);
+        let near = pose::hand(Shape::IndexPinch, at, 0.25).index_pinch();
+        let far = pose::hand(Shape::IndexPinch, at, 0.08).index_pinch();
+        assert!((near - far).abs() < 1e-3);
+        assert!(near < 0.2);
+        assert!(pose::hand(Shape::Point, at, 0.15).index_pinch() > 0.6);
+    }
+
+    #[test]
+    fn every_camera_rotation_gives_the_same_upright_hand() {
+        // The same physical corner of the scene, as each sensor orientation reports it.
+        let upright = Vec2::new(0.2, 0.1);
+        for (rotation, raw) in [
+            (Rotation::Deg0, Vec2::new(0.2, 0.1)),
+            (Rotation::Deg90, Vec2::new(0.1, 0.8)),
+            (Rotation::Deg180, Vec2::new(0.8, 0.9)),
+            (Rotation::Deg270, Vec2::new(0.9, 0.2)),
+        ] {
+            let hand = Hand::from_camera(&[raw; COUNT], 640.0, 480.0, rotation, false);
+            assert!(
+                close(hand.point(8), upright),
+                "{rotation:?}: {:?}",
+                hand.point(8)
+            );
+            let mirrored = Hand::from_camera(&[raw; COUNT], 640.0, 480.0, rotation, true);
+            assert!(
+                close(mirrored.point(8), Vec2::new(0.8, 0.1)),
+                "{rotation:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn collapsed_or_broken_landmarks_are_rejected() {
+        let same = [Vec2::new(0.5, 0.5); COUNT];
+        assert!(!Hand::from_camera(&same, 640.0, 480.0, Rotation::Deg0, true).is_valid());
+        let mut nan = same;
+        nan[3].x = f32::NAN;
+        assert!(!Hand::from_camera(&nan, 640.0, 480.0, Rotation::Deg0, true).is_valid());
+    }
+}
