@@ -237,11 +237,7 @@ class HandTracker(
         stats.frame(frameTimeNs, inferenceNs)
         if (result != null) {
             lastHandNs = System.nanoTime()
-            val points = result.landmarks()[0]
-            for (i in 0 until Frame.LANDMARK_COUNT) {
-                input.put(i * 2, points[i].x())
-                input.put(i * 2 + 1, points[i].y())
-            }
+            Frame.putHand(input, result)
         }
         NativeCore.process(engine, result != null, frameTimeNs, frameWidth, frameHeight, frameRotation)
         paused = output.get(Frame.PAUSED) != 0f

@@ -53,50 +53,103 @@ pub enum Event {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Finger {
-    Index,
-    Middle,
+    Index = 0,
+    Middle = 1,
 }
 
-/// Opening needs clearly more distance than closing, so noise cannot flicker.
-const RELEASE_RATIO: f32 = 1.5;
-/// Consecutive frames before a pinch counts.
-const CLOSE_FRAMES: u8 = 2;
+/// Consecutive frames before a pinch counts, or ends.
+const FRAMES: u8 = 2;
+/// Opening this much, in palm lengths, ends a pinch, however tight it was. A fixed distance
+/// would keep dragging until the fingers are far apart.
+const OPENED_BY: f32 = 0.17;
+/// A pinch always ends at this multiple of the closing distance.
+const RELEASE_RATIO: f32 = 1.3;
+/// At this multiple there is no doubt, so it ends at once.
+const WIDE_OPEN: f32 = 1.8;
+/// From here the fingers are probably opening, so a drag should stop following.
+const OPENING_BY: f32 = 0.07;
+/// Fingers have to close this much again before the next pinch, so noise cannot double-click.
+const CLOSED_BY: f32 = 0.08;
+/// How quickly the tightest distance is forgotten, per frame. Grip changes during a long drag.
+const FORGET: f32 = 0.05;
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
+struct Pinch {
+    finger: Finger,
+    tightest: f32,
+    distance: f32,
+    opened: u8,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct PinchDetector {
-    held: Option<Finger>,
-    closing: u8,
+    held: Option<Pinch>,
+    closed: u8,
+    /// Widest index and middle distance since the last pinch.
+    widest: [f32; 2],
+}
+
+impl Default for PinchDetector {
+    fn default() -> Self {
+        Self {
+            held: None,
+            closed: 0,
+            widest: [f32::INFINITY; 2],
+        }
+    }
 }
 
 impl PinchDetector {
     pub fn update(&mut self, hand: &Hand, threshold: f32) -> Option<Finger> {
-        let (index, middle) = (hand.index_pinch(), hand.middle_pinch());
-        let index_closed = index < threshold && hand.index_can_pinch();
-        let middle_closed = middle < threshold && hand.middle_can_pinch();
-        match self.held {
-            Some(finger) => {
-                let distance = if finger == Finger::Index {
-                    index
-                } else {
-                    middle
+        let distances = [hand.index_pinch(), hand.middle_pinch()];
+        if let Some(p) = &mut self.held {
+            p.distance = distances[p.finger as usize];
+            p.tightest = p
+                .distance
+                .min(p.tightest + (p.distance - p.tightest) * FORGET);
+            let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY);
+            p.opened = if p.distance > limit { p.opened + 1 } else { 0 };
+            if p.opened >= FRAMES || p.distance > threshold * WIDE_OPEN {
+                *self = Self {
+                    widest: distances,
+                    ..Self::default()
                 };
-                if distance > threshold * RELEASE_RATIO {
-                    *self = Self::default();
-                }
             }
-            None if !index_closed && !middle_closed => self.closing = 0,
-            None => {
-                self.closing += 1;
-                if self.closing >= CLOSE_FRAMES {
-                    self.held = Some(if index_closed && (index <= middle || !middle_closed) {
-                        Finger::Index
-                    } else {
-                        Finger::Middle
-                    });
-                }
-            }
+            return self.held.map(|p| p.finger);
         }
+        for (widest, distance) in self.widest.iter_mut().zip(distances) {
+            *widest = widest.max(distance);
+        }
+        let closed = |i: usize| distances[i] < threshold.min(self.widest[i] - CLOSED_BY);
+        let index = closed(0) && hand.index_can_pinch();
+        let middle = closed(1) && hand.middle_can_pinch();
+        if !index && !middle {
+            self.closed = 0;
+            return None;
+        }
+        self.closed += 1;
+        if self.closed < FRAMES {
+            return None;
+        }
+        let finger = if index && (distances[0] <= distances[1] || !middle) {
+            Finger::Index
+        } else {
+            Finger::Middle
+        };
+        let distance = distances[finger as usize];
+        self.held = Some(Pinch {
+            finger,
+            tightest: distance,
+            distance,
+            opened: 0,
+        });
+        Some(finger)
+    }
+
+    /// The fingers have started to let go.
+    pub fn is_opening(&self) -> bool {
         self.held
+            .is_some_and(|p| p.distance > p.tightest + OPENING_BY)
     }
 }
 

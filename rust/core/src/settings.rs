@@ -158,7 +158,7 @@ impl Settings {
         // Geometric, so each step feels equally large: 4 Hz down to 0.5 Hz.
         (
             4.0 * 0.125f32.powf(self.smoothing),
-            6.0 - 4.0 * self.smoothing,
+            20.0 - 16.0 * self.smoothing,
         )
     }
 }

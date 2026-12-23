@@ -1,6 +1,9 @@
 package com.tecnolegend.tecnohandtracker
 
-/** Layout of the native output buffer. Must match `rust/jni/src/lib.rs`. */
+import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
+import java.nio.FloatBuffer
+
+/** Layout of the native buffers. Must match `rust/jni/src/lib.rs`. */
 object Frame {
     const val X = 0
     const val Y = 1
@@ -19,7 +22,8 @@ object Frame {
     const val LANDMARKS = 12
 
     const val LANDMARK_COUNT = 21
-    const val INPUT_FLOATS = LANDMARK_COUNT * 2
+    /** Input: x and y of every landmark, then x, y and z of every world landmark. */
+    const val INPUT_FLOATS = LANDMARK_COUNT * 5
     const val OUTPUT_FLOATS = LANDMARKS + LANDMARK_COUNT * 2
 
     // Values of EVENT.
@@ -38,4 +42,17 @@ object Frame {
     const val PAUSE_RESUME = 4
     const val NOTIFICATIONS = 5
     const val QUICK_SETTINGS = 6
+
+    fun putHand(input: FloatBuffer, result: HandLandmarkerResult) {
+        val points = result.landmarks()[0]
+        val world = result.worldLandmarks()[0]
+        for (i in 0 until LANDMARK_COUNT) {
+            input.put(i * 2, points[i].x())
+            input.put(i * 2 + 1, points[i].y())
+            val at = LANDMARK_COUNT * 2 + i * 3
+            input.put(at, world[i].x())
+            input.put(at + 1, world[i].y())
+            input.put(at + 2, world[i].z())
+        }
+    }
 }

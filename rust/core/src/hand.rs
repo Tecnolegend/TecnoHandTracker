@@ -69,6 +69,8 @@ pub struct Hand {
     points: [Vec2; COUNT],
     /// Image width divided by height.
     aspect: f32,
+    /// The same points in space, for judging the shape of a hand that points at the camera.
+    space: Option<[[f32; 3]; COUNT]>,
 }
 
 /// A fingertip this much farther from the wrist than its middle joint is straight.
@@ -76,11 +78,18 @@ const EXTENDED: f32 = 1.12;
 /// Below this the finger is curled in.
 const CURLED: f32 = 0.92;
 /// Thumb to index tip, in palm lengths: farther on an open palm, nearer on a fist.
-/// Without it a thumbs-up would count as a fist.
+/// Without them a thumbs-up would count as a fist.
 const THUMB_GAP: f32 = 0.4;
+const PALM_THUMB_GAP: f32 = 0.3;
+/// Depth is less exact than the image: touching fingertips measure up to this much apart.
+const DEPTH_ERROR: f32 = 0.12;
 /// A finger curled tighter than this cannot be pinching. When pointing, the thumb often
 /// rests on the curled middle finger, which must not count.
 const CAN_PINCH: f32 = 0.78;
+
+fn length(a: [f32; 3], b: [f32; 3]) -> f32 {
+    (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
+}
 
 impl Hand {
     /// `raw` is in camera image coordinates; `width` and `height` describe that image.
@@ -103,7 +112,20 @@ impl Hand {
         } else {
             width / height
         };
-        Self { points, aspect }
+        Self {
+            points,
+            aspect,
+            space: None,
+        }
+    }
+
+    /// Adds MediaPipe's world landmarks. Any unit and orientation will do.
+    pub fn with_space(mut self, space: &[[f32; 3]; COUNT]) -> Self {
+        let usable = space.iter().flatten().all(|v| v.is_finite());
+        self.space = usable
+            .then_some(*space)
+            .filter(|s| length(s[WRIST], s[MIDDLE_MCP]) > 1e-4);
+        self
     }
 
     pub fn is_valid(&self) -> bool {
@@ -134,12 +156,23 @@ impl Hand {
 
     /// Thumb to index fingertip, in palm lengths.
     pub fn index_pinch(&self) -> f32 {
-        self.distance(THUMB_TIP, INDEX_TIP) / self.palm_size()
+        self.gap(INDEX_TIP)
     }
 
     /// Thumb to middle fingertip, in palm lengths.
     pub fn middle_pinch(&self) -> f32 {
-        self.distance(THUMB_TIP, MIDDLE_TIP) / self.palm_size()
+        self.gap(MIDDLE_TIP)
+    }
+
+    /// Touching fingers are close in the image and in space. The image alone is fooled when one
+    /// fingertip is in front of the other; space alone is not exact enough.
+    fn gap(&self, tip: usize) -> f32 {
+        let flat = self.distance(THUMB_TIP, tip) / self.palm_size();
+        self.space.map_or(flat, |s| {
+            let palm =
+                length(s[WRIST], s[MIDDLE_MCP]).max(length(s[INDEX_MCP], s[PINKY_MCP]) * 1.3);
+            flat.max(length(s[THUMB_TIP], s[tip]) / palm - DEPTH_ERROR)
+        })
     }
 
     /// Hand displacement since `origin`, in palm lengths.
@@ -161,7 +194,10 @@ impl Hand {
     }
 
     fn straightness(&self, tip: usize, pip: usize) -> f32 {
-        self.distance(tip, WRIST) / self.distance(pip, WRIST).max(1e-6)
+        match &self.space {
+            Some(s) => length(s[tip], s[WRIST]) / length(s[pip], s[WRIST]).max(1e-6),
+            None => self.distance(tip, WRIST) / self.distance(pip, WRIST).max(1e-6),
+        }
     }
 
     pub fn pose(&self) -> Option<Pose> {
@@ -175,7 +211,7 @@ impl Hand {
         let curled = fingers.map(|f| f < CURLED);
         if curled == [true; 4] && self.index_pinch() < THUMB_GAP {
             Some(Pose::Fist)
-        } else if open == [true; 4] && self.index_pinch() > THUMB_GAP {
+        } else if open == [true; 4] && self.index_pinch() > PALM_THUMB_GAP {
             Some(Pose::Palm)
         } else if open[0] && open[1] && curled[2] && curled[3] {
             Some(Pose::Victory)

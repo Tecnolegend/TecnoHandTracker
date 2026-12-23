@@ -17,7 +17,7 @@ struct State {
     time: f64,
 }
 
-const SPEED_CUTOFF: f32 = 1.0;
+const SPEED_CUTOFF: f32 = 3.0;
 /// Longer gaps mean the hand was lost, so old values say nothing.
 const MAX_GAP: f64 = 0.5;
 

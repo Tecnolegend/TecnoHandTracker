@@ -1,7 +1,7 @@
 //! Ties everything together: one camera frame in, cursor and event out.
 
 use crate::gesture::{Event, Finger, Hold, HoldDetector, PinchDetector};
-use crate::hand::landmark::{INDEX_TIP, THUMB_TIP};
+use crate::hand::landmark::{INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use crate::mapping::clamp_unit;
 use crate::{Action, Hand, OneEuro, Settings, Vec2};
 
@@ -24,11 +24,15 @@ pub struct Output {
 const LOOK_BACK: f64 = 0.35;
 /// Fingers count as not yet closing above this share of their widest recent distance.
 const STILL_OPEN: f32 = 0.9;
-/// Released sooner than this is a tap. After it the finger goes down for real, and
-/// Android's own long-press timer (about 0.4 s) starts, which gives about 0.55 s in total.
-const PRESS_AFTER: f64 = 0.15;
+/// Fingers closed by this much, in palm lengths, are on their way to a pinch.
+const CLOSING_BY: f32 = 0.12;
+/// Released sooner than this is a tap. After it the finger goes down for real, and Android's own
+/// long-press timer (about 0.4 s) starts. Pinching takes people longer than tapping glass.
+const PRESS_AFTER: f64 = 0.4;
+/// The hand still moves from closing the fingers this long. That is not a drag.
+const SETTLE: f64 = 0.1;
 /// Movement that turns a press into a drag, as a share of the shorter screen side.
-const DRAG_SLOP: f32 = 0.03;
+const DRAG_SLOP: f32 = 0.08;
 /// The hand may disappear this long before the cursor hides and touches end.
 const LOST_AFTER: f64 = 0.25;
 /// How quickly the cursor catches up with the finger after being locked.
@@ -36,7 +40,8 @@ const CATCH_UP: f64 = 0.12;
 /// Hold progress from which the cursor stands still.
 const FREEZE_AT: f32 = 0.15;
 
-const HISTORY: usize = 16;
+/// Enough for `LOOK_BACK` at 60 frames per second.
+const HISTORY: usize = 32;
 
 #[derive(Clone, Copy, Debug)]
 struct Past {
@@ -186,8 +191,9 @@ impl Engine {
         let area = self.settings.active_area();
         let map = |p| area.map(p, self.settings.sensitivity);
         let pointer = self.pointer.filter(map(hand.point(INDEX_TIP)), time);
-        // Between the two fingertips, so opening or closing them does not move it.
-        let grip_raw = map(hand.point(INDEX_TIP).lerp(hand.point(THUMB_TIP), 0.5));
+        // Half fingertips, half knuckle, so opening or closing the fingers hardly moves it.
+        let fingertips = hand.point(INDEX_TIP).lerp(hand.point(THUMB_TIP), 0.5);
+        let grip_raw = map(fingertips.lerp(hand.point(INDEX_MCP), 0.5));
 
         let finger = self.pinch.update(hand, self.settings.pinch);
         let wanted = match finger {
@@ -218,6 +224,7 @@ impl Engine {
         let frozen = self.touch.is_some()
             || event != Event::None
             || finger.is_some()
+            || self.is_closing(hand, time)
             || holding.is_some_and(|h| h.progress >= FREEZE_AT);
         if frozen {
             self.frozen = true;
@@ -281,10 +288,18 @@ impl Engine {
             });
             return Event::None;
         };
-        let moved = self.grip.filter(grip_raw, time) - touch.grab;
+        let grip = self.grip.filter(grip_raw, time);
+        if !touch.dragging && time - touch.since < SETTLE {
+            touch.grab = grip;
+        }
+        let moved = grip - touch.grab;
         let distance = Vec2::new(moved.x * self.screen.x, moved.y * self.screen.y).length();
         let starts_drag = !touch.dragging && distance > DRAG_SLOP;
-        touch.dragging |= starts_drag;
+        if starts_drag {
+            touch.dragging = true;
+            // Starts from here, or the content would jump.
+            touch.grab = grip;
+        }
         let event = if !touch.down {
             if touch.dragging || time - touch.since >= PRESS_AFTER {
                 // Always lands on the locked point; movement follows on the next frame.
@@ -293,7 +308,7 @@ impl Engine {
             } else {
                 Event::None
             }
-        } else if touch.dragging {
+        } else if touch.dragging && !starts_drag && !self.pinch.is_opening() {
             self.cursor = clamp_unit(touch.lock + moved);
             Event::Move
         } else {
@@ -317,11 +332,27 @@ impl Engine {
         }
     }
 
+    /// The fingers are closing, which moves the fingertip although the person aims at one spot.
+    fn is_closing(&self, hand: &Hand, time: f64) -> bool {
+        let widest = self
+            .recent(time)
+            .map(|p| p.pinch)
+            .fold(0.0, f32::max)
+            // Farther apart than this they are just moving.
+            .min(self.settings.pinch * 3.0);
+        widest - hand.index_pinch() > CLOSING_BY
+    }
+
+    fn recent(&self, time: f64) -> impl Iterator<Item = &Past> {
+        self.history
+            .iter()
+            .filter(move |p| time - p.time <= LOOK_BACK)
+    }
+
     /// Cursor position on the last frame before the fingers started to close.
     fn cursor_before_pinch(&self, time: f64) -> Vec2 {
-        let recent = || self.history.iter().filter(|p| time - p.time <= LOOK_BACK);
-        let widest = recent().map(|p| p.pinch).fold(0.0, f32::max);
-        recent()
+        let widest = self.recent(time).map(|p| p.pinch).fold(0.0, f32::max);
+        self.recent(time)
             .filter(|p| p.pinch >= widest * STILL_OPEN)
             .max_by(|a, b| a.time.total_cmp(&b.time))
             .map_or(self.cursor, |p| p.cursor)

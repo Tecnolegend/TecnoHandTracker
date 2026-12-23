@@ -157,6 +157,7 @@ fn pinch_and_move_drags() {
     let mut p = Player::new();
     point(&mut p);
     p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 0.15);
     let to = CENTER + Vec2::new(0.0, -0.12);
     p.slide(Shape::IndexPinch, CENTER, to, 12);
     p.hold(Shape::IndexPinch, to, 0.3);
@@ -169,8 +170,8 @@ fn pinch_and_move_drags() {
         .unwrap()
         .cursor;
     let up = p.log.iter().find(|o| o.event == Event::Up).unwrap().cursor;
-    // 0.12 of the image is 0.27 of the area height.
-    assert!((down.y - up.y - 0.267).abs() < 0.03, "{down:?} to {up:?}");
+    // 0.12 of the image is 0.27 of the area height, less the movement that starts the drag.
+    assert!((down.y - up.y - 0.22).abs() < 0.03, "{down:?} to {up:?}");
     assert!((down.x - up.x).abs() < 0.01);
 }
 
@@ -396,4 +397,85 @@ fn repeated_or_reordered_timestamps_are_harmless() {
             Event::None
         );
     }
+}
+
+/// People pinch for about 0.3 s, and the hand moves a little while they do.
+#[test]
+fn an_unsteady_slow_click_is_still_a_tap() {
+    let mut p = Player::new();
+    point(&mut p);
+    let aimed = p.log.last().unwrap().cursor;
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 5);
+    let drift = CENTER + Vec2::new(0.012, 0.015);
+    p.slide(Shape::IndexPinch, CENTER, drift, 8);
+    p.morph(Shape::IndexPinch, Shape::Point, drift, 5);
+    p.hold(Shape::Point, drift, 0.3);
+    assert_eq!(p.events(), [Event::Tap]);
+    let tap = p.log.iter().find(|o| o.event == Event::Tap).unwrap();
+    assert!(tap.cursor.distance(aimed) < 0.01, "{:?}", tap.cursor);
+}
+
+/// Opening the fingers a little has to end scrolling at once and without a jump.
+#[test]
+fn a_small_opening_ends_a_drag() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    let to = CENTER + Vec2::new(0.0, -0.12);
+    p.slide(Shape::IndexPinch, CENTER, to, 12);
+    let end = p.hold(Shape::IndexPinch, to, 0.4).cursor;
+    let slightly = pose::blend(Shape::IndexPinch, Shape::Point, 0.27);
+    assert!(pose::place(&slightly, to, PALM).index_pinch() < 0.4);
+    for _ in 0..3 {
+        p.feed(Some(&pose::place(&slightly, to, PALM)));
+    }
+    assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
+    let up = p.log.iter().find(|o| o.event == Event::Up).unwrap();
+    assert!(up.cursor.distance(end) < 0.005, "{end:?} {:?}", up.cursor);
+    // Moving on with half-open fingers does not scroll.
+    for i in 0..20 {
+        let at = to + Vec2::new(0.0, i as f32 * 0.005);
+        p.feed(Some(&pose::place(&slightly, at, PALM)));
+    }
+    assert_eq!(p.story().len(), 3, "{:?}", p.story());
+}
+
+/// A shape turned towards the camera, as the camera sees it and as it is in space.
+fn tilted(shape: Shape, degrees: f32) -> Hand {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let points = pose::points(shape);
+    let flat = points.map(|p| Vec2::new(p.x, p.y * cos));
+    let space = points.map(|p| [p.x, p.y * cos, p.y * sin]);
+    pose::place(&flat, CENTER, PALM).with_space(&space)
+}
+
+#[test]
+fn shapes_are_recognized_when_the_hand_points_at_the_camera() {
+    for degrees in [0.0, 30.0, 50.0, 65.0] {
+        for (shape, action) in [
+            (Shape::Palm, Action::Home),
+            (Shape::Victory, Action::Recents),
+            (Shape::MiddlePinch, Action::Back),
+        ] {
+            let mut p = Player::new();
+            for _ in 0..45 {
+                p.feed(Some(&tilted(shape, degrees)));
+            }
+            assert_eq!(p.events(), [Event::Trigger(action)], "{shape:?} {degrees}");
+        }
+    }
+}
+
+/// From the front, one fingertip can hide the other although they are far apart.
+#[test]
+fn fingertips_in_front_of_each_other_are_not_a_pinch() {
+    let points = pose::points(Shape::IndexPinch);
+    let mut space = points.map(|p| [p.x, p.y, 0.0]);
+    space[4][2] = 0.6;
+    let hand = pose::place(&points, CENTER, PALM).with_space(&space);
+    let mut p = Player::new();
+    for _ in 0..30 {
+        p.feed(Some(&hand));
+    }
+    assert_eq!(p.events(), []);
 }

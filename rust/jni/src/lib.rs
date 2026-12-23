@@ -12,8 +12,8 @@ use jni::{Env, EnvUnowned};
 use tht_core::landmark::{COUNT, INDEX_TIP};
 use tht_core::{Engine, Event, Hand, Output, Rotation, Settings, Vec2};
 
-/// x and y of every landmark, in camera image coordinates.
-const INPUT_FLOATS: usize = COUNT * 2;
+/// x and y of every landmark in camera image coordinates, then x, y and z of every world landmark.
+const INPUT_FLOATS: usize = COUNT * 5;
 /// See `Frame.kt` for the matching names.
 const RESULT_FLOATS: usize = 12;
 /// Results, then x and y of every landmark, upright and mirrored.
@@ -206,6 +206,9 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_process<
                 Rotation::from_degrees(rotation),
                 true,
             )
+            .with_space(&std::array::from_fn(|i| {
+                std::array::from_fn(|axis| input[COUNT * 2 + i * 3 + axis])
+            }))
         });
         let hand = hand.filter(Hand::is_valid);
         let result = b.engine.process(hand.as_ref(), time_ns as f64 / 1e9);
