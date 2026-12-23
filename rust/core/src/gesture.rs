@@ -71,6 +71,8 @@ pub struct PinchDetector {
 impl PinchDetector {
     pub fn update(&mut self, hand: &Hand, threshold: f32) -> Option<Finger> {
         let (index, middle) = (hand.index_pinch(), hand.middle_pinch());
+        let index_closed = index < threshold && hand.index_can_pinch();
+        let middle_closed = middle < threshold && hand.middle_can_pinch();
         match self.held {
             Some(finger) => {
                 let distance = if finger == Finger::Index {
@@ -82,13 +84,11 @@ impl PinchDetector {
                     *self = Self::default();
                 }
             }
-            None if hand.pose() == Some(Pose::Fist) || index.min(middle) >= threshold => {
-                self.closing = 0;
-            }
+            None if !index_closed && !middle_closed => self.closing = 0,
             None => {
                 self.closing += 1;
                 if self.closing >= CLOSE_FRAMES {
-                    self.held = Some(if index <= middle {
+                    self.held = Some(if index_closed && (index <= middle || !middle_closed) {
                         Finger::Index
                     } else {
                         Finger::Middle

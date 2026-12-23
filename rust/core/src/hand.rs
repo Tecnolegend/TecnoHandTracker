@@ -75,8 +75,12 @@ pub struct Hand {
 const EXTENDED: f32 = 1.12;
 /// Below this the finger is curled in.
 const CURLED: f32 = 0.92;
-/// An open palm keeps the thumb at least this far from the index tip, in palm lengths.
-const PALM_THUMB_GAP: f32 = 0.6;
+/// Thumb to index tip, in palm lengths: farther on an open palm, nearer on a fist.
+/// Without it a thumbs-up would count as a fist.
+const THUMB_GAP: f32 = 0.4;
+/// A finger curled tighter than this cannot be pinching. When pointing, the thumb often
+/// rests on the curled middle finger, which must not count.
+const CAN_PINCH: f32 = 0.78;
 
 impl Hand {
     /// `raw` is in camera image coordinates; `width` and `height` describe that image.
@@ -148,6 +152,14 @@ impl Hand {
         self.points[WRIST].lerp(self.points[MIDDLE_MCP], 0.5)
     }
 
+    pub fn index_can_pinch(&self) -> bool {
+        self.straightness(INDEX_TIP, INDEX_PIP) > CAN_PINCH
+    }
+
+    pub fn middle_can_pinch(&self) -> bool {
+        self.straightness(MIDDLE_TIP, MIDDLE_PIP) > CAN_PINCH
+    }
+
     fn straightness(&self, tip: usize, pip: usize) -> f32 {
         self.distance(tip, WRIST) / self.distance(pip, WRIST).max(1e-6)
     }
@@ -161,9 +173,9 @@ impl Hand {
         ];
         let open = fingers.map(|f| f > EXTENDED);
         let curled = fingers.map(|f| f < CURLED);
-        if curled == [true; 4] {
+        if curled == [true; 4] && self.index_pinch() < THUMB_GAP {
             Some(Pose::Fist)
-        } else if open == [true; 4] && self.index_pinch() > PALM_THUMB_GAP {
+        } else if open == [true; 4] && self.index_pinch() > THUMB_GAP {
             Some(Pose::Palm)
         } else if open[0] && open[1] && curled[2] && curled[3] {
             Some(Pose::Victory)

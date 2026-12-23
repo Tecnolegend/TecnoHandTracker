@@ -147,9 +147,9 @@ class LifecycleTest {
         device.takeScreenshot(File(outputDir(), "$name-api${android.os.Build.VERSION.SDK_INT}.png"))
     }
 
-    private fun outputDir(): File = context.getExternalFilesDir("test")!!
+    private fun outputDir(): File = File(context.filesDir, "test").apply { mkdirs() }
 
     private companion object {
-        const val TIMEOUT = 20_000L
+        const val TIMEOUT = 60_000L // Software-rendered emulators are slow.
     }
 }
