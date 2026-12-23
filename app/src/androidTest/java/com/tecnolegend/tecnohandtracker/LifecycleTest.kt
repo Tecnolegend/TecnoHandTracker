@@ -44,7 +44,7 @@ class LifecycleTest {
             "Calibrate" to "It takes about 20 seconds",
             "Settings" to "Sensitivity",
         )) {
-            device.control(link).click()
+            device.press(link)
             device.text(text)
             device.screenshot("page-$link")
             device.ui.pressBack()
@@ -54,8 +54,8 @@ class LifecycleTest {
 
     @Test
     fun aSettingReachesTheTrackingProcess() {
-        device.control("Settings").click()
-        device.control("Left").click()
+        device.press("Settings")
+        device.press("Left")
         val settings = Tracker.settings(device.context)
         device.waitUntil("saved") { "\"left\"" in settings.json }
     }
@@ -65,7 +65,7 @@ class LifecycleTest {
 
     @Test
     fun rotationKeepsPageAndLayout() {
-        device.control("Guide").click()
+        device.press("Guide")
         device.text("Move the cursor")
         val pid = uiPid()
         device.ui.setOrientationLandscape()
@@ -78,7 +78,7 @@ class LifecycleTest {
 
     @Test
     fun backgroundAndReturnKeepsPage() {
-        device.control("Settings").click()
+        device.press("Settings")
         device.text("Sensitivity")
         val pid = uiPid()
         repeat(5) {

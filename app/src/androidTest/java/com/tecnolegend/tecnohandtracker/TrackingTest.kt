@@ -39,7 +39,7 @@ class TrackingTest {
         device.setSettings("""{"onboarded":true}""")
         device.ui.pressHome()
         device.open()
-        device.control("Start").click()
+        device.press("Start")
         device.waitUntil("running, is ${Tracker.state} ${Tracker.error}") { Tracker.state == State.RUNNING }
         device.waitUntil("camera on") { inUse.isNotEmpty() }
     }

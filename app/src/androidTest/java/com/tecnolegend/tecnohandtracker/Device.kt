@@ -16,6 +16,7 @@ import androidx.test.uiautomator.Until
 import java.io.File
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 
 /** Shared helpers. The screens run in ":ui", so they are only reachable through accessibility. */
 class Device {
@@ -78,6 +79,18 @@ class Device {
 
     /** Buttons and switches expose their name as a description. */
     fun control(name: String) = find("control $name", By.pkg(packageName).desc(name))
+
+    /** Scrolls first when needed: a click on something behind the navigation bar would hit that bar. */
+    fun press(name: String) {
+        repeat(5) {
+            val button = control(name)
+            if (button.visibleBounds.bottom < ui.displayHeight * 0.9) return button.click()
+            val x = ui.displayWidth / 2
+            ui.swipe(x, ui.displayHeight * 7 / 10, x, ui.displayHeight * 4 / 10, 20)
+            ui.waitForIdle()
+        }
+        fail("$name cannot be scrolled into view")
+    }
 
     private fun find(what: String, selector: androidx.test.uiautomator.BySelector): UiObject2 {
         val node = ui.wait(Until.findObject(selector), TIMEOUT)

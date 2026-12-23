@@ -1,5 +1,6 @@
 package com.tecnolegend.tecnohandtracker
 
+import android.content.Intent
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -162,7 +163,10 @@ class ControlTest {
         SystemClock.sleep(1000)
         device.instrument { Tracker.setState(Tracker.State.RUNNING) }
         try {
-            device.shell("am start -a android.settings.SETTINGS")
+            // A dark window: the wave is translucent, so over a white one it would not count as red.
+            device.context.startActivity(
+                Intent(device.context, TouchLogActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
             assertWave("opening")
         } finally {
             device.instrument { Tracker.setState(Tracker.State.STOPPED) }

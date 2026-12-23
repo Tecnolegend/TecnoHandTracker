@@ -36,10 +36,7 @@ class LandmarkerTest {
     private fun landmarker() = Landmarker(context, timeoutSeconds = 120) { result, ns ->
         Log.i("LandmarkerTest", "Inference ${ns / 1_000_000} ms")
         found = result != null
-        result?.landmarks()?.get(0)?.forEachIndexed { i, p ->
-            inFloats.put(i * 2, p.x())
-            inFloats.put(i * 2 + 1, p.y())
-        }
+        result?.let { Frame.putHand(inFloats, it) }
     }
 
     @Test
