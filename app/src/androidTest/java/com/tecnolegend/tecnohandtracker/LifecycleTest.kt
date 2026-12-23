@@ -29,6 +29,7 @@ class LifecycleTest {
         device.ui.setOrientationNatural()
         device.ui.unfreezeRotation()
         device.closeTasks()
+        device.assertGone() // Or the next test would find the buttons of the closing window.
     }
 
     @Test
