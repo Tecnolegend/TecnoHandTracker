@@ -30,7 +30,10 @@ class TouchInjector(
     private var flingX = 0f
     private var flingY = 0f
 
-    /** Android has always answered within a few milliseconds. If it does not, start over. */
+    /**
+     * If Android never answers, the finger would stay down forever. The limit is generous, because
+     * a phone that is only busy must not cut off a long press.
+     */
     private val stalled = Runnable {
         Log.w(TAG, "No answer to a touch, lifting the finger")
         cancel()
@@ -107,7 +110,9 @@ class TouchInjector(
         if (ending && (flingX != 0f || flingY != 0f)) {
             // Apps measure the speed at the end, so the finger has to leave while moving.
             val seconds = FLING_MS / 1000f
-            finish(last.continueStroke(line(x, y, x + flingX * seconds, y + flingY * seconds), 0, FLING_MS, false))
+            // Starts from what is already sent, so movement that is still waiting is not lost.
+            val end = line(x, y, targetX + flingX * seconds, targetY + flingY * seconds)
+            finish(last.continueStroke(end, 0, FLING_MS, false))
         } else if (ending) {
             finish(last.continueStroke(path, 0, SEGMENT_MS, false))
         } else if (targetX != x || targetY != y) {
@@ -163,7 +168,7 @@ class TouchInjector(
         const val SEGMENT_MS = 16L
         const val LONGEST_SEGMENT_MS = 40L
         const val FLING_MS = 80L
-        const val STALLED_MS = 800L
+        const val STALLED_MS = 3000L
 
         /** Far outside every display. */
         const val OFF_SCREEN = 20_000f

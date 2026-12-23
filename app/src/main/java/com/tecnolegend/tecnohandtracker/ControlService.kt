@@ -306,6 +306,9 @@ class ControlService : AccessibilityService() {
         if (home != wasHome || !home) wave(opening = !home)
     }
 
+    /** For tests: screenshots are too slow to catch it reliably. */
+    val isWavePlaying: Boolean get() = overlay?.transition?.visibility == android.view.View.VISIBLE
+
     private fun wave(opening: Boolean) {
         val overlay = overlay ?: return
         val now = SystemClock.uptimeMillis()

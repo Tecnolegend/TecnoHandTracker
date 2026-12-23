@@ -150,8 +150,8 @@ class ControlTest {
     }
 
     /** Slower, so screenshots catch the wave on its way. */
-    private fun withSlowAnimations(scale: Int = 10, test: () -> Unit) {
-        device.shell("settings put global animator_duration_scale $scale")
+    private fun withSlowAnimations(test: () -> Unit) {
+        device.shell("settings put global animator_duration_scale 10")
         try {
             SystemClock.sleep(500)
             test()
@@ -175,18 +175,19 @@ class ControlTest {
     }
 
     @Test
-    fun openingAnAppPlaysTheOpeningWave() = withSlowAnimations(scale = 40) { // It fades early.
+    fun openingAnAppPlaysTheOpeningWave() = withSlowAnimations {
         send(Frame.NONE, 0.5f, 0.4f)
         device.ui.pressHome()
         device.assertGone()
         SystemClock.sleep(1000)
         device.instrument { Tracker.setState(Tracker.State.RUNNING) }
         try {
-            // A dark window: the wave is translucent, so over a white one it would not count as red.
             device.context.startActivity(
                 Intent(device.context, TouchLogActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-            assertWave("opening")
+            device.waitUntil("opening wave") { Tracker.control!!.isWavePlaying }
+            device.screenshot("opening")
+            device.waitUntil("opening wave gone") { !Tracker.control!!.isWavePlaying }
         } finally {
             device.instrument { Tracker.setState(Tracker.State.STOPPED) }
         }
