@@ -20,6 +20,8 @@ class FrameMailbox {
         val actions = IntArray(CAPACITY)
         val eventX = FloatArray(CAPACITY)
         val eventY = FloatArray(CAPACITY)
+        val flingX = FloatArray(CAPACITY)
+        val flingY = FloatArray(CAPACITY)
     }
 
     private var filling = Slot()
@@ -38,13 +40,13 @@ class FrameMailbox {
         s.paused = frame.get(Frame.PAUSED) != 0f
         s.sensorNs = sensorNs
         val event = frame.get(Frame.EVENT).toInt()
-        if (event != Frame.NONE) add(s, event, frame.get(Frame.ACTION).toInt())
+        if (event != Frame.NONE) add(s, event, frame)
         val notify = !waiting
         waiting = true
         return notify
     }
 
-    private fun add(s: Slot, event: Int, action: Int) {
+    private fun add(s: Slot, event: Int, frame: FloatBuffer) {
         val last = s.eventCount - 1
         val replaces = event == Frame.MOVE && last >= 0 && s.events[last] == Frame.MOVE
         val i = when {
@@ -54,9 +56,11 @@ class FrameMailbox {
             else -> last // Main thread stuck for seconds: the newest event matters most.
         }
         s.events[i] = event
-        s.actions[i] = action
-        s.eventX[i] = s.x
-        s.eventY[i] = s.y
+        s.actions[i] = frame.get(Frame.ACTION).toInt()
+        s.eventX[i] = frame.get(Frame.TOUCH_X)
+        s.eventY[i] = frame.get(Frame.TOUCH_Y)
+        s.flingX[i] = frame.get(Frame.FLING_X)
+        s.flingY[i] = frame.get(Frame.FLING_Y)
     }
 
     /** The result stays valid until the next call. */

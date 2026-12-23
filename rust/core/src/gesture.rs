@@ -24,6 +24,17 @@ impl Hold {
     }
 }
 
+impl Hold {
+    pub fn pose(self) -> Option<Pose> {
+        match self {
+            Self::MiddlePinch => None,
+            Self::Palm => Some(Pose::Palm),
+            Self::Victory => Some(Pose::Victory),
+            Self::Fist => Some(Pose::Fist),
+        }
+    }
+}
+
 impl From<Pose> for Hold {
     fn from(pose: Pose) -> Self {
         match pose {
@@ -146,6 +157,10 @@ impl PinchDetector {
         Some(finger)
     }
 
+    pub fn is_held(&self) -> bool {
+        self.held.is_some()
+    }
+
     /// The fingers have started to let go.
     pub fn is_opening(&self) -> bool {
         self.held
@@ -153,18 +168,22 @@ impl PinchDetector {
     }
 }
 
-/// A flicker shorter than this does not restart a hold.
-const GRACE: f64 = 0.15;
+/// A flicker shorter than this does not restart a hold. While paused only about 20 pictures per
+/// second are checked, so this has to cover several missed ones.
+const GRACE: f64 = 0.35;
 /// The shape has to be gone this long before the same hold can fire again.
 const REARM: f64 = 0.25;
-/// Moving farther than this, in palm lengths, means the hand is not being held still.
-const MAX_DRIFT: f32 = 0.5;
+/// Farther than this from its recent place, in palm lengths, a hand is moving, not held still.
+const MAX_DRIFT: f32 = 0.22;
+/// How quickly the recent place follows, in seconds. Slow drift is normal and must not count.
+const DRIFT_MEMORY: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug)]
 struct Active {
     hold: Hold,
     since: f64,
     last_seen: f64,
+    updated: f64,
     origin: Vec2,
     fired: bool,
 }
@@ -188,6 +207,11 @@ impl HoldDetector {
         self.active = None;
     }
 
+    /// The shape being held, whether or not it has fired.
+    pub fn held(&self) -> Option<Hold> {
+        self.active.map(|a| a.hold)
+    }
+
     pub fn update(&mut self, hand: &Hand, wanted: Option<Hold>, time: f64) -> Option<Holding> {
         if let (Some(a), true) = (&self.active, self.active.map(|a| a.hold) != wanted) {
             let patience = if a.fired { REARM } else { GRACE };
@@ -201,15 +225,20 @@ impl HoldDetector {
                 hold,
                 since: time,
                 last_seen: time,
+                updated: time,
                 origin: hand.center(),
                 fired: false,
             });
         }
         let a = self.active.as_mut()?;
+        let follow = 1.0 - (-(time - a.updated) / DRIFT_MEMORY).exp();
+        a.origin = a.origin.lerp(hand.center(), follow as f32);
+        a.updated = time;
         if wanted == Some(a.hold) {
             a.last_seen = time;
         }
-        if !a.fired && hand.moved_from(a.origin) > MAX_DRIFT {
+        // An open hand may just be moving the cursor. A fist never is.
+        if !a.fired && a.hold != Hold::Fist && hand.moved_from(a.origin) > MAX_DRIFT {
             a.origin = hand.center();
             a.since = time;
         }

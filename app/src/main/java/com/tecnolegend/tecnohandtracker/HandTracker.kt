@@ -198,7 +198,9 @@ class HandTracker(
         val now = System.nanoTime()
         val idle = now - lastHandNs > IDLE_AFTER_NS
         val interval = when {
-            paused || idle -> IDLE_INTERVAL_NS
+            idle -> IDLE_INTERVAL_NS
+            // Often enough to follow the gesture that resumes.
+            paused -> PAUSED_INTERVAL_NS
             batterySaver -> SAVER_INTERVAL_NS
             else -> 0L
         }
@@ -248,6 +250,7 @@ class HandTracker(
         private const val TAG = "HandTracker"
         private const val IDLE_AFTER_NS = 10_000_000_000L
         private const val IDLE_INTERVAL_NS = 120_000_000L
+        private const val PAUSED_INTERVAL_NS = 45_000_000L
         private const val SAVER_INTERVAL_NS = 62_000_000L
 
         private fun directBuffer(floats: Int): ByteBuffer =

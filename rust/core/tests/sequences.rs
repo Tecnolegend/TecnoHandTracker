@@ -163,13 +163,8 @@ fn pinch_and_move_drags() {
     p.hold(Shape::IndexPinch, to, 0.3);
     p.morph(Shape::IndexPinch, Shape::Point, to, 3);
     assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
-    let down = p
-        .log
-        .iter()
-        .find(|o| o.event == Event::Down)
-        .unwrap()
-        .cursor;
-    let up = p.log.iter().find(|o| o.event == Event::Up).unwrap().cursor;
+    let down = p.log.iter().find(|o| o.event == Event::Down).unwrap().touch;
+    let up = p.log.iter().find(|o| o.event == Event::Up).unwrap().touch;
     // 0.12 of the image is 0.27 of the area height, less the movement that starts the drag.
     assert!((down.y - up.y - 0.22).abs() < 0.03, "{down:?} to {up:?}");
     assert!((down.x - up.x).abs() < 0.01);
@@ -423,7 +418,7 @@ fn a_small_opening_ends_a_drag() {
     p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
     let to = CENTER + Vec2::new(0.0, -0.12);
     p.slide(Shape::IndexPinch, CENTER, to, 12);
-    let end = p.hold(Shape::IndexPinch, to, 0.4).cursor;
+    let end = p.hold(Shape::IndexPinch, to, 0.4).touch;
     let slightly = pose::blend(Shape::IndexPinch, Shape::Point, 0.27);
     assert!(pose::place(&slightly, to, PALM).index_pinch() < 0.4);
     for _ in 0..3 {
@@ -431,7 +426,7 @@ fn a_small_opening_ends_a_drag() {
     }
     assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
     let up = p.log.iter().find(|o| o.event == Event::Up).unwrap();
-    assert!(up.cursor.distance(end) < 0.005, "{end:?} {:?}", up.cursor);
+    assert!(up.touch.distance(end) < 0.005, "{end:?} {:?}", up.touch);
     // Moving on with half-open fingers does not scroll.
     for i in 0..20 {
         let at = to + Vec2::new(0.0, i as f32 * 0.005);
@@ -478,4 +473,122 @@ fn fingertips_in_front_of_each_other_are_not_a_pinch() {
         p.feed(Some(&hand));
     }
     assert_eq!(p.events(), []);
+}
+
+/// A fist wobbles, and while paused only 20 pictures per second are checked and some are missed.
+#[test]
+fn an_unsteady_fist_pauses_and_resumes() {
+    let mut p = Player::new();
+    point(&mut p);
+    let hand = |i: usize| {
+        // The index finger loosens now and then, and the whole hand drifts.
+        let loose = if i % 7 < 3 { 0.25 } else { 0.0 };
+        let at = CENTER + Vec2::new(i as f32 * 0.003, 0.0);
+        pose::place(&pose::blend(Shape::Fist, Shape::Point, loose), at, PALM)
+    };
+    for i in 0..66 {
+        p.feed((i % 9 != 0).then(|| hand(i)).as_ref());
+    }
+    assert_eq!(p.events(), [Event::Trigger(Action::PauseResume)]);
+    p.hold(Shape::Point, CENTER, 0.6);
+    for i in 0..50 {
+        p.time += 1.0 / 20.0 - 1.0 / FPS;
+        p.feed((i % 9 > 1).then(|| hand(i)).as_ref());
+    }
+    assert_eq!(p.events().len(), 2, "resumes");
+    assert!(!p.log.last().unwrap().paused);
+}
+
+/// An open hand that points must not stick because it looks like the start of "Home".
+#[test]
+fn the_cursor_never_sticks_when_pointing_with_an_open_hand() {
+    let mut p = Player::new();
+    p.hold(Shape::Palm, CENTER, 0.2);
+    let start = p.log.len();
+    p.slide(Shape::Palm, CENTER, CENTER + Vec2::new(0.2, 0.0), 40);
+    let stuck = p.log[start - 1..]
+        .windows(2)
+        .filter(|w| w[0].cursor.distance(w[1].cursor) < 0.001)
+        .count();
+    assert!(stuck <= 1, "{stuck} of 40 frames");
+    assert_eq!(p.events(), []);
+}
+
+/// Without a pinch near, the thumb may move without stopping the cursor.
+#[test]
+fn a_moving_thumb_does_not_stop_the_cursor() {
+    let mut p = Player::new();
+    point(&mut p);
+    let start = p.log.len();
+    for i in 1..=20 {
+        let t = i as f32 / 20.0;
+        let points = pose::blend(Shape::Point, Shape::IndexPinch, t * 0.4);
+        p.feed(Some(&pose::place(
+            &points,
+            CENTER + Vec2::new(t * 0.15, 0.0),
+            PALM,
+        )));
+    }
+    let stuck = p.log[start - 1..]
+        .windows(2)
+        .filter(|w| w[0].cursor.distance(w[1].cursor) < 0.001)
+        .count();
+    assert!(stuck <= 1, "{stuck} of 20 frames");
+}
+
+#[test]
+fn the_cursor_stays_still_while_scrolling_but_carries_after_a_long_press() {
+    let mut p = Player::new();
+    point(&mut p);
+    let aimed = p.log.last().unwrap().cursor;
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    let start = p.log.len();
+    p.slide(
+        Shape::IndexPinch,
+        CENTER,
+        CENTER + Vec2::new(0.0, -0.12),
+        12,
+    );
+    assert!(
+        p.log[start..]
+            .iter()
+            .all(|o| o.cursor.distance(aimed) < 0.02)
+    );
+    assert!(p.log.last().unwrap().touch.distance(aimed) > 0.1);
+
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 1.0);
+    p.slide(
+        Shape::IndexPinch,
+        CENTER,
+        CENTER + Vec2::new(0.0, -0.12),
+        12,
+    );
+    let last = p.log.last().unwrap();
+    assert!(last.cursor.distance(aimed) > 0.1 && last.cursor == last.touch);
+}
+
+/// One quick flick has to turn the page, as in short video apps. Stopping first must not.
+#[test]
+fn a_flick_keeps_its_speed_and_a_stop_does_not() {
+    let up = |p: &Player| *p.log.iter().find(|o| o.event == Event::Up).unwrap();
+    let to = CENTER + Vec2::new(0.0, -0.1);
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 3);
+    p.slide(Shape::IndexPinch, CENTER, to, 6);
+    p.morph(Shape::IndexPinch, Shape::Point, to, 3);
+    assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
+    let fling = up(&p).fling;
+    assert!(fling.y < -0.5 && fling.x.abs() < 0.1, "{fling:?}");
+
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 3);
+    p.slide(Shape::IndexPinch, CENTER, to, 6);
+    p.hold(Shape::IndexPinch, to, 0.4);
+    p.morph(Shape::IndexPinch, Shape::Point, to, 3);
+    assert_eq!(up(&p).fling, Vec2::default());
 }

@@ -19,7 +19,15 @@ object Frame {
     const val PINCH_DISTANCE = 9
     const val TIP_X = 10
     const val TIP_Y = 11
-    const val LANDMARKS = 12
+
+    /** Where the event happens. Differs from the cursor while scrolling. */
+    const val TOUCH_X = 12
+    const val TOUCH_Y = 13
+
+    /** With [UP]: speed of a flick in screens per second, or 0. */
+    const val FLING_X = 14
+    const val FLING_Y = 15
+    const val LANDMARKS = 16
 
     const val LANDMARK_COUNT = 21
     /** Input: x and y of every landmark, then x, y and z of every world landmark. */

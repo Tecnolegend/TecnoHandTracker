@@ -24,11 +24,20 @@ class TouchInjector(
     private var y = 0f
     private var targetX = 0f
     private var targetY = 0f
+    private var flingX = 0f
+    private var flingY = 0f
+
+    /** Android has always answered within a few milliseconds. If it does not, start over. */
+    private val stalled = Runnable {
+        Log.w(TAG, "No answer to a touch, lifting the finger")
+        cancel()
+    }
 
     val isDown: Boolean get() = stroke != null
 
     private val chain = object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(gesture: GestureDescription) {
+            main.removeCallbacks(stalled)
             playing = false
             advance()
         }
@@ -52,6 +61,8 @@ class TouchInjector(
         targetX = x
         targetY = y
         ending = false
+        flingX = 0f
+        flingY = 0f
         play(StrokeDescription(line(x, y, x, y), 0, SEGMENT_MS, true))
     }
 
@@ -60,6 +71,12 @@ class TouchInjector(
         targetX = newX.coerceAtLeast(0f)
         targetY = newY.coerceAtLeast(0f)
         if (!playing) advance()
+    }
+
+    /** Speed in pixels per second that the next [up] leaves the screen with. */
+    fun fling(speedX: Float, speedY: Float) {
+        flingX = speedX
+        flingY = speedY
     }
 
     fun up() {
@@ -80,7 +97,11 @@ class TouchInjector(
     private fun advance() {
         val last = stroke ?: return
         val path = line(x, y, targetX, targetY)
-        if (ending) {
+        if (ending && (flingX != 0f || flingY != 0f)) {
+            // Apps measure the speed at the end, so the finger has to leave while moving.
+            val seconds = FLING_MS / 1000f
+            finish(last.continueStroke(line(x, y, x + flingX * seconds, y + flingY * seconds), 0, FLING_MS, false))
+        } else if (ending) {
             finish(last.continueStroke(path, 0, SEGMENT_MS, false))
         } else if (targetX != x || targetY != y) {
             setPosition(targetX, targetY)
@@ -91,10 +112,12 @@ class TouchInjector(
     private fun play(next: StrokeDescription) {
         stroke = next
         playing = true
+        main.postDelayed(stalled, STALLED_MS)
         if (!service.dispatchGesture(gesture(next), chain, main)) interrupted()
     }
 
     private fun finish(last: StrokeDescription) {
+        main.removeCallbacks(stalled)
         stroke = null
         playing = false
         ending = false
@@ -104,6 +127,7 @@ class TouchInjector(
     /** A real touch, or the system, took over. Android has already lifted our finger. */
     private fun interrupted() {
         if (!isDown) return // Our own cancel().
+        main.removeCallbacks(stalled)
         stroke = null
         playing = false
         ending = false
@@ -118,7 +142,7 @@ class TouchInjector(
 
     private fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) = Path().apply {
         moveTo(fromX.coerceAtLeast(0f), fromY.coerceAtLeast(0f))
-        if (fromX != toX || fromY != toY) lineTo(toX, toY)
+        if (fromX != toX || fromY != toY) lineTo(toX.coerceAtLeast(0f), toY.coerceAtLeast(0f))
     }
 
     private fun gesture(stroke: StrokeDescription): GestureDescription =
@@ -130,6 +154,8 @@ class TouchInjector(
 
         /** Shorter follows faster, but each segment costs a round trip to the system. */
         const val SEGMENT_MS = 16L
+        const val FLING_MS = 80L
+        const val STALLED_MS = 800L
 
         /** Far outside every display. */
         const val OFF_SCREEN = 20_000f

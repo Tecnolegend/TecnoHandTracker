@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -173,12 +174,16 @@ class ControlService : AccessibilityService() {
         overlay.cursor.update(
             cursorX - overlay.offsetX(),
             cursorY - overlay.offsetY(),
+            frame.sensorNs,
             frame.visible,
             frame.pinch,
             frame.holdProgress,
             frame.paused,
         )
-        if (frame.visible) overlay.measureLatency(frame.sensorNs)
+        if (frame.visible) {
+            requestSmoothScreen(!transitions.batterySaver)
+            overlay.measureLatency(frame.sensorNs)
+        }
         if (LandmarkFeed.isPractice) {
             for (i in 0 until frame.eventCount) {
                 if (frame.events[i] == Frame.TAP || frame.events[i] == Frame.TRIGGER) overlay.cursor.ripple()
@@ -186,8 +191,26 @@ class ControlService : AccessibilityService() {
             return
         }
         for (i in 0 until frame.eventCount) {
+            if (frame.events[i] == Frame.UP) injector?.fling(frame.flingX[i] * width, frame.flingY[i] * height)
             handle(frame.events[i], frame.actions[i], frame.eventX[i] * width, frame.eventY[i] * height)
         }
+    }
+
+    private fun fastestRate(display: Display?): Float {
+        val current = display?.mode ?: return 0f
+        return display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxOf { it.refreshRate }
+    }
+
+    /** Many phones drop to 60 Hz when nobody touches the glass, which makes the cursor stutter. */
+    private fun requestSmoothScreen(on: Boolean) {
+        val overlay = overlay ?: return
+        val params = overlay.layoutParams as? WindowManager.LayoutParams ?: return
+        val rate = if (on) fastestRate(overlay.display) else 0f
+        if (params.preferredRefreshRate == rate) return
+        params.preferredRefreshRate = rate
+        getSystemService(WindowManager::class.java).updateViewLayout(overlay, params)
     }
 
     private fun handle(event: Int, action: Int, x: Float, y: Float) {
@@ -256,6 +279,7 @@ class ControlService : AccessibilityService() {
         main.removeCallbacks(apply)
         injector?.cancel()
         overlay?.cursor?.hide()
+        requestSmoothScreen(false)
         overlay?.hud?.visibility = android.view.View.GONE
     }
 

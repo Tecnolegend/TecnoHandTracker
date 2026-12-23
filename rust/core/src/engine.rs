@@ -3,7 +3,7 @@
 use crate::gesture::{Event, Finger, Hold, HoldDetector, PinchDetector};
 use crate::hand::landmark::{INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use crate::mapping::clamp_unit;
-use crate::{Action, Hand, OneEuro, Settings, Vec2};
+use crate::{Action, Hand, OneEuro, Pose, Settings, Vec2};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Output {
@@ -16,6 +16,10 @@ pub struct Output {
     pub hold: Option<Hold>,
     pub hold_progress: f32,
     pub event: Event,
+    /// Where `event` happens. Differs from the cursor while scrolling.
+    pub touch: Vec2,
+    /// With `Event::Up`: how fast the finger was, in screens per second, if it was a flick.
+    pub fling: Vec2,
     pub paused: bool,
 }
 
@@ -26,6 +30,8 @@ const LOOK_BACK: f64 = 0.35;
 const STILL_OPEN: f32 = 0.9;
 /// Fingers closed by this much, in palm lengths, are on their way to a pinch.
 const CLOSING_BY: f32 = 0.12;
+/// Only near a pinch, in multiples of the closing distance. The thumb may move freely before that.
+const CLOSING_FROM: f32 = 1.9;
 /// Released sooner than this is a tap. After it the finger goes down for real, and Android's own
 /// long-press timer (about 0.4 s) starts. Pinching takes people longer than tapping glass.
 const PRESS_AFTER: f64 = 0.4;
@@ -33,12 +39,18 @@ const PRESS_AFTER: f64 = 0.4;
 const SETTLE: f64 = 0.1;
 /// Movement that turns a press into a drag, as a share of the shorter screen side.
 const DRAG_SLOP: f32 = 0.08;
+/// Slower than this at the end, in short screen sides per second, content just stops.
+const FLING_FROM: f32 = 0.5;
+const FLING_MAX: f32 = 6.0;
+/// How quickly the measured speed of a drag follows the hand.
+const SPEED_MEMORY: f64 = 0.05;
 /// The hand may disappear this long before the cursor hides and touches end.
-const LOST_AFTER: f64 = 0.25;
+const LOST_AFTER: f64 = 0.35;
 /// How quickly the cursor catches up with the finger after being locked.
 const CATCH_UP: f64 = 0.12;
-/// Hold progress from which the cursor stands still.
-const FREEZE_AT: f32 = 0.15;
+/// Hold progress from which the cursor stands still. Pointing with an open hand looks like the
+/// start of a hold, so an early stop would make the cursor stick again and again.
+const FREEZE_AT: f32 = 0.6;
 
 /// Enough for `LOOK_BACK` at 60 frames per second.
 const HISTORY: usize = 32;
@@ -54,10 +66,17 @@ struct Past {
 struct Touch {
     since: f64,
     lock: Vec2,
-    /// Mapped finger position when the pinch began.
+    /// Mapped finger position when the pinch began, or when the drag did.
     grab: Vec2,
+    /// The very first position.
+    start: Vec2,
+    /// Where the virtual finger is.
+    finger: Vec2,
+    speed: Vec2,
     down: bool,
     dragging: bool,
+    /// Dragging without a long press first: the content moves and the cursor stays.
+    scrolling: bool,
 }
 
 pub struct Engine {
@@ -154,6 +173,7 @@ impl Engine {
             cursor: self.cursor,
             visible: self.last_seen.is_some() && !self.paused,
             event,
+            touch: self.touch.map_or(self.cursor, |t| t.finger),
             paused: self.paused,
             ..Default::default()
         }
@@ -163,6 +183,7 @@ impl Engine {
         if self.last_seen.is_some_and(|seen| time - seen <= LOST_AFTER) {
             return self.output(Event::None);
         }
+        let touch = self.touch.map(|t| t.finger);
         let event = if self.last_seen.take().is_some() {
             self.pointer.reset();
             self.holds.reset();
@@ -175,7 +196,10 @@ impl Engine {
         } else {
             Event::None
         };
-        self.output(event)
+        Output {
+            touch: touch.unwrap_or(self.cursor),
+            ..self.output(event)
+        }
     }
 
     fn end_touch(&mut self, finish_drag: bool) -> Event {
@@ -195,10 +219,24 @@ impl Engine {
         let fingertips = hand.point(INDEX_TIP).lerp(hand.point(THUMB_TIP), 0.5);
         let grip_raw = map(fingertips.lerp(hand.point(INDEX_MCP), 0.5));
 
-        let finger = self.pinch.update(hand, self.settings.pinch);
+        // In a fist the thumb touches other fingers, which must not interrupt it as a pinch.
+        let held = self.holds.held();
+        let shows = |h: Hold| h.pose().is_some_and(|p| hand.still_shows(p));
+        let is_fist = !self.pinch.is_held()
+            && (hand.pose() == Some(Pose::Fist) || (held == Some(Hold::Fist) && shows(Hold::Fist)));
+        let finger = if is_fist {
+            self.pinch = PinchDetector::default();
+            None
+        } else {
+            self.pinch.update(hand, self.settings.pinch)
+        };
         let wanted = match finger {
             Some(_) => None,
-            None => hand.pose().map(Hold::from).filter(|h| self.is_active(*h)),
+            None => hand
+                .pose()
+                .map(Hold::from)
+                .or(held.filter(|h| shows(*h)))
+                .filter(|h| self.is_active(*h)),
         };
         let holding = self.holds.update(hand, wanted, time);
 
@@ -212,12 +250,17 @@ impl Engine {
             event = self.trigger(h.hold);
         }
 
+        let before = self.touch;
+        let mut fling = Vec2::default();
         if self.paused {
             self.touch = None;
         } else if finger == Some(Finger::Index) {
-            event = self.press(grip_raw, time);
+            event = self.press(grip_raw, time, dt);
         } else if self.touch.is_some() {
             event = self.release(hand);
+            if event == Event::Up {
+                fling = before.map_or(fling, |t| self.fling(&t));
+            }
         }
 
         // `event` covers the frame that ends a touch: it has to end where it was.
@@ -252,6 +295,8 @@ impl Engine {
             },
             hold: holding.map(|h| h.hold),
             hold_progress: holding.map_or(0.0, |h| h.progress),
+            touch: self.touch.or(before).map_or(self.cursor, |t| t.finger),
+            fling,
             ..self.output(event)
         }
     }
@@ -273,7 +318,7 @@ impl Engine {
         Event::Trigger(action)
     }
 
-    fn press(&mut self, grip_raw: Vec2, time: f64) -> Event {
+    fn press(&mut self, grip_raw: Vec2, time: f64, dt: f64) -> Event {
         let Some(mut touch) = self.touch else {
             self.grip.reset();
             let grab = self.grip.filter(grip_raw, time);
@@ -283,23 +328,29 @@ impl Engine {
                 since: time,
                 lock,
                 grab,
+                start: grab,
+                finger: lock,
+                speed: Vec2::default(),
                 down: false,
                 dragging: false,
+                scrolling: false,
             });
             return Event::None;
         };
         let grip = self.grip.filter(grip_raw, time);
-        if !touch.dragging && time - touch.since < SETTLE {
+        let far = |v: Vec2| self.short_sides(v).length() > DRAG_SLOP;
+        // A quick flick is already far away by the time the fingers would have settled.
+        if !touch.dragging && time - touch.since < SETTLE && !far(grip - touch.start) {
             touch.grab = grip;
         }
-        let moved = grip - touch.grab;
-        let distance = Vec2::new(moved.x * self.screen.x, moved.y * self.screen.y).length();
-        let starts_drag = !touch.dragging && distance > DRAG_SLOP;
+        let starts_drag = !touch.dragging && (far(grip - touch.grab) || far(grip - touch.start));
         if starts_drag {
             touch.dragging = true;
+            touch.scrolling = !touch.down;
             // Starts from here, or the content would jump.
             touch.grab = grip;
         }
+        let moved = grip - touch.grab;
         let event = if !touch.down {
             if touch.dragging || time - touch.since >= PRESS_AFTER {
                 // Always lands on the locked point; movement follows on the next frame.
@@ -309,7 +360,15 @@ impl Engine {
                 Event::None
             }
         } else if touch.dragging && !starts_drag && !self.pinch.is_opening() {
-            self.cursor = clamp_unit(touch.lock + moved);
+            let next = clamp_unit(touch.lock + moved);
+            let speed = (next - touch.finger) * (1.0 / dt as f32);
+            touch.speed = touch
+                .speed
+                .lerp(speed, 1.0 - (-dt / SPEED_MEMORY).exp() as f32);
+            touch.finger = next;
+            if !touch.scrolling {
+                self.cursor = next;
+            }
             Event::Move
         } else {
             Event::None
@@ -318,12 +377,27 @@ impl Engine {
         event
     }
 
+    /// In units of the shorter screen side, so distances mean the same in every direction.
+    fn short_sides(&self, v: Vec2) -> Vec2 {
+        Vec2::new(v.x * self.screen.x, v.y * self.screen.y)
+    }
+
+    /// Letting go while moving keeps the content moving, and turns the page in apps that show
+    /// one video or picture at a time.
+    fn fling(&self, touch: &Touch) -> Vec2 {
+        let speed = self.short_sides(touch.speed).length();
+        if !touch.scrolling || speed < FLING_FROM {
+            return Vec2::default();
+        }
+        touch.speed * (FLING_MAX / speed).min(1.0)
+    }
+
     fn release(&mut self, hand: &Hand) -> Event {
         let Some(touch) = self.touch.take() else {
             return Event::None;
         };
         // Closing the hand to a fist passes through a pinch. That is not a click.
-        let fist = hand.pose() == Some(crate::Pose::Fist);
+        let fist = hand.pose() == Some(Pose::Fist);
         match (touch.down, fist && !touch.dragging) {
             (true, true) => Event::Cancel,
             (true, false) => Event::Up,
@@ -340,7 +414,8 @@ impl Engine {
             .fold(0.0, f32::max)
             // Farther apart than this they are just moving.
             .min(self.settings.pinch * 3.0);
-        widest - hand.index_pinch() > CLOSING_BY
+        let now = hand.index_pinch();
+        now < self.settings.pinch * CLOSING_FROM && widest - now > CLOSING_BY
     }
 
     fn recent(&self, time: f64) -> impl Iterator<Item = &Past> {

@@ -4,10 +4,15 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Build
+import android.view.Choreographer
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 
-/** Red ring with a white core. Moving it only changes translation, so it is never redrawn for that. */
+/**
+ * Red ring with a white core. Moves on every refresh of the screen, not only when a camera picture
+ * arrives. Moving only changes translation, so it is never redrawn for that.
+ */
 class CursorView(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
     private val radius = 13 * dp
@@ -37,6 +42,18 @@ class CursorView(context: Context) : View(context) {
         color = accent
     }
 
+    private val glide = Glide()
+    private var gliding = false
+    private val onRefresh = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            val moving = glide.advance(frameTimeNanos)
+            translationX = glide.x - width / 2f
+            translationY = glide.y - height / 2f
+            gliding = moving && isAttachedToWindow
+            if (gliding) Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
     private var pinch = 0f
     private var hold = 0f
     private var paused = false
@@ -54,6 +71,7 @@ class CursorView(context: Context) : View(context) {
 
     init {
         alpha = 0f
+        if (Build.VERSION.SDK_INT >= 35) requestedFrameRate = REQUESTED_FRAME_RATE_CATEGORY_HIGH
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
@@ -62,12 +80,16 @@ class CursorView(context: Context) : View(context) {
         setMeasuredDimension(size, size)
     }
 
-    /** [x] and [y] are the cursor position inside the parent. */
-    fun update(x: Float, y: Float, visible: Boolean, pinch: Float, hold: Float, paused: Boolean) {
+    /** [x] and [y] are the cursor position inside the parent, measured at [sensorNs]. */
+    fun update(x: Float, y: Float, sensorNs: Long, visible: Boolean, pinch: Float, hold: Float, paused: Boolean) {
         val show = visible || hold > 0f
         if (show) {
-            translationX = x - width / 2f
-            translationY = y - height / 2f
+            if (!shown) glide.reset()
+            glide.sample(x, y, sensorNs, System.nanoTime(), dp)
+            if (!gliding) {
+                gliding = true
+                Choreographer.getInstance().postFrameCallback(onRefresh)
+            }
         }
         if (show != shown) {
             shown = show
@@ -81,7 +103,7 @@ class CursorView(context: Context) : View(context) {
         }
     }
 
-    fun hide() = update(0f, 0f, visible = false, pinch = 0f, hold = 0f, paused = false)
+    fun hide() = update(0f, 0f, 0L, visible = false, pinch = 0f, hold = 0f, paused = false)
 
     fun ripple() {
         rippleAnimator.cancel()

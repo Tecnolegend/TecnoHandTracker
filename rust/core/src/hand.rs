@@ -77,6 +77,9 @@ pub struct Hand {
 const EXTENDED: f32 = 1.12;
 /// Below this the finger is curled in.
 const CURLED: f32 = 0.92;
+/// The same limits for a shape that is already being held.
+const STILL_OPEN: f32 = 1.03;
+const STILL_CURLED: f32 = 1.03;
 /// Thumb to index tip, in palm lengths: farther on an open palm, nearer on a fist.
 /// Without them a thumbs-up would count as a fist.
 const THUMB_GAP: f32 = 0.4;
@@ -200,13 +203,32 @@ impl Hand {
         }
     }
 
-    pub fn pose(&self) -> Option<Pose> {
-        let fingers = [
+    fn fingers(&self) -> [f32; 4] {
+        [
             self.straightness(INDEX_TIP, INDEX_PIP),
             self.straightness(MIDDLE_TIP, MIDDLE_PIP),
             self.straightness(RING_TIP, RING_PIP),
             self.straightness(PINKY_TIP, PINKY_PIP),
-        ];
+        ]
+    }
+
+    /// Whether a shape that was recognized is still roughly there. Much less strict than
+    /// [`Self::pose`], because nobody holds a hand perfectly still for two seconds.
+    pub fn still_shows(&self, pose: Pose) -> bool {
+        let fingers = self.fingers();
+        let open = fingers.map(|f| f > STILL_OPEN);
+        let curled = fingers.map(|f| f < STILL_CURLED);
+        let most = |f: [bool; 4]| f.iter().filter(|b| **b).count() >= 3;
+        match pose {
+            // The index finger decides: straight, the hand is pointing.
+            Pose::Fist => fingers[0] < EXTENDED && most(curled),
+            Pose::Palm => most(open),
+            Pose::Victory => open[0] && open[1] && (curled[2] || curled[3]) && !most(open),
+        }
+    }
+
+    pub fn pose(&self) -> Option<Pose> {
+        let fingers = self.fingers();
         let open = fingers.map(|f| f > EXTENDED);
         let curled = fingers.map(|f| f < CURLED);
         if curled == [true; 4] && self.index_pinch() < THUMB_GAP {

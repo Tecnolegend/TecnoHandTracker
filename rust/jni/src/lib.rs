@@ -15,7 +15,7 @@ use tht_core::{Engine, Event, Hand, Output, Rotation, Settings, Vec2};
 /// x and y of every landmark in camera image coordinates, then x, y and z of every world landmark.
 const INPUT_FLOATS: usize = COUNT * 5;
 /// See `Frame.kt` for the matching names.
-const RESULT_FLOATS: usize = 12;
+const RESULT_FLOATS: usize = 16;
 /// Results, then x and y of every landmark, upright and mirrored.
 const OUTPUT_FLOATS: usize = RESULT_FLOATS + COUNT * 2;
 
@@ -76,6 +76,10 @@ fn write(out: &mut [f32; OUTPUT_FLOATS], result: &Output, hand: Option<&Hand>) {
         hand.map_or(-1.0, Hand::index_pinch),
         tip.x,
         tip.y,
+        result.touch.x,
+        result.touch.y,
+        result.fling.x,
+        result.fling.y,
     ]);
     if let Some(hand) = hand {
         for (i, xy) in out[RESULT_FLOATS..]
