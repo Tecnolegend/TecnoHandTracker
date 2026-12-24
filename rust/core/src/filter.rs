@@ -15,9 +15,17 @@ struct State {
     value: Vec2,
     speed: Vec2,
     time: f64,
+    /// The last two values as they came in.
+    raw: [Vec2; 2],
+    /// How much the values shake, measured as the change of their speed from one to the next.
+    shake: f32,
 }
 
 const SPEED_CUTOFF: f32 = 3.0;
+/// How quickly the measured shaking follows, in seconds.
+const SHAKE_MEMORY: f32 = 0.4;
+/// This much of the measured speed is only shaking.
+const SHAKE_SPEED: f32 = 0.55;
 /// Longer gaps mean the hand was lost, so old values say nothing.
 const MAX_GAP: f64 = 0.5;
 
@@ -53,17 +61,26 @@ impl OneEuro {
                 let dt = (time - prev.time) as f32;
                 let raw_speed = (value - prev.value) * (1.0 / dt);
                 let speed = prev.speed.lerp(raw_speed, alpha(SPEED_CUTOFF, dt));
-                let cutoff = self.min_cutoff + self.beta * speed.length();
+                // In poor light the points shake, which must not pass for movement.
+                let jerk = (value - prev.raw[0]) - (prev.raw[0] - prev.raw[1]);
+                let k = 1.0 - (-dt / SHAKE_MEMORY).exp();
+                let shake = prev.shake + (jerk.length() - prev.shake) * k;
+                let moving = (speed.length() - shake * SHAKE_SPEED / dt).max(0.0);
+                let cutoff = self.min_cutoff + self.beta * moving;
                 State {
                     value: prev.value.lerp(value, alpha(cutoff, dt)),
                     speed,
                     time,
+                    raw: [value, prev.raw[0]],
+                    shake,
                 }
             }
             _ => State {
                 value,
                 speed: Vec2::default(),
                 time,
+                raw: [value; 2],
+                shake: 0.0,
             },
         };
         self.state = Some(next);
@@ -109,5 +126,38 @@ mod tests {
         f.filter(Vec2::new(0.0, 0.0), 0.0);
         assert_eq!(f.filter(Vec2::new(1.0, 1.0), 2.0), Vec2::new(1.0, 1.0));
         assert_eq!(f.filter(Vec2::new(5.0, 5.0), 1.0), Vec2::new(1.0, 1.0));
+    }
+
+    /// Shaking as in poor light, and the values the app uses. Prints what the numbers below are from.
+    #[test]
+    fn shaking_points_are_calmed_without_slowing_real_movement() {
+        let mut seed = 7u32;
+        let mut noise = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            ((seed >> 8) as f32 / (1 << 24) as f32 - 0.5) * 0.02
+        };
+        for fps in [15.0, 30.0] {
+            let mut f = OneEuro::new(1.0, 30.0);
+            let (mut still, mut before) = (0.0, 0.0);
+            for i in 0..300 {
+                let out = f
+                    .filter(Vec2::new(0.5 + noise(), 0.5), f64::from(i) / fps)
+                    .x;
+                if i > 30 {
+                    still += (out - before).abs() / 269.0;
+                }
+                before = out;
+            }
+            // Then the hand crosses the screen in one second.
+            let mut lag = 0.0;
+            for i in 1..=(fps as i32) {
+                let x = 0.5 + i as f32 / fps as f32;
+                let time = (300 + i) as f64 / fps;
+                lag = x - f.filter(Vec2::new(x + noise(), 0.5), time).x;
+            }
+            println!("{fps}: still {still:.5}, lag {:.0} ms", lag * 1000.0);
+            assert!(still < 0.0018, "{fps}: {still}");
+            assert!(lag < 0.05, "{fps}: {lag}");
+        }
     }
 }

@@ -9,6 +9,7 @@ use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteBuffer, JClass, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned};
+use tht_core::grain::{Cleaner, Picture};
 use tht_core::landmark::{COUNT, INDEX_TIP};
 use tht_core::{Engine, Event, Hand, MAX_TARGETS, Output, Rotation, Settings, Target, Vec2};
 
@@ -29,6 +30,9 @@ struct Bridge {
 unsafe impl Send for Bridge {}
 
 type Handle = Mutex<Bridge>;
+
+/// Keeps its memory from one picture to the next.
+static CLEANER: Mutex<Cleaner> = Mutex::new(Cleaner::new());
 
 fn with_bridge<T>(handle: jlong, f: impl FnOnce(&mut Bridge) -> T) -> T {
     // SAFETY: Kotlin passes the value `create` returned and never uses it after `destroy`.
@@ -200,6 +204,39 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setTarge
         Ok(())
     })
     .resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Copies a camera picture (RGBA) without padding and without grain. Returns how much grain it had,
+/// or -1 if the buffers are too small. For one thread at a time.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_clean<'l>(
+    mut env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    from: JByteBuffer<'l>,
+    stride: jint,
+    width: jint,
+    height: jint,
+    to: JByteBuffer<'l>,
+) -> jfloat {
+    env.with_env(|env| -> jni::errors::Result<jfloat> {
+        let size = |v: jint| usize::try_from(v).unwrap_or(0);
+        let bytes = env.get_direct_buffer_capacity(&from)?;
+        let space = env.get_direct_buffer_capacity(&to)?;
+        // SAFETY: both are direct buffers of these sizes, and Kotlin waits for this call.
+        let (from, to) = unsafe {
+            (
+                std::slice::from_raw_parts(env.get_direct_buffer_address(&from)?, bytes),
+                std::slice::from_raw_parts_mut(env.get_direct_buffer_address(&to)?, space),
+            )
+        };
+        let picture = Picture::new(from, size(width), size(height), size(stride));
+        let Some(picture) = picture.filter(|p| to.len() >= p.width * p.height * 4) else {
+            return Ok(-1.0);
+        };
+        let mut cleaner = CLEANER.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(cleaner.clean(picture, to))
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Returns the code of the event that ends a touch in progress, or 0.

@@ -13,9 +13,9 @@ def norm(P):
 def aug(p):
     n=len(p);p=p.clone()
     p[...,0]*=torch.exp(torch.randn(n,1)*.07)*(torch.randint(0,2,(n,1))*2-1)
-    t=torch.randn(n)*.17;c,s=t.cos(),t.sin()
+    t=torch.randn(n)*.2;c,s=t.cos(),t.sin()
     p=torch.stack([p[...,0]*c[:,None]-p[...,1]*s[:,None],p[...,0]*s[:,None]+p[...,1]*c[:,None]],-1)
-    return norm(p+torch.randn_like(p)*.015)
+    return norm(p+torch.randn_like(p)*torch.rand(n,1,1)*.07)
 T=torch.from_numpy(P);Yt=torch.from_numpy(Y)
 # The app's own clicking and scrolling grips are not in the data and must not look like a pose.
 G=torch.from_numpy(np.loadtxt(sys.argv[5],dtype=np.float32).reshape(-1,21,2))
@@ -42,5 +42,5 @@ t=torch.from_numpy(np.where((S==2))[0]);y=Yt[t].numpy()
 for noise in(0,.03,.06):
     torch.manual_seed(5)
     with torch.no_grad(): q=net(norm(N[t]+torch.randn_like(N[t])*noise).flatten(1)).softmax(1).numpy()
-    k=q.argmax(1);k[q.max(1)<.8]=0
+    k=q.argmax(1);k[q.max(1)<.88]=0
     print('noise',noise,'recognized',*(f'{(k[y==c]==c).mean()*100:.2f}' for c in(1,2,3,4)),'false',f'{(k[y==0]!=0).mean()*100:.3f}',flush=True)

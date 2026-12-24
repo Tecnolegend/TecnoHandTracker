@@ -25,6 +25,13 @@ object NativeCore {
     /** Left, top, right and bottom of each target, 0 to 1. Holds [AimScanner.MAX_TARGETS]. */
     @JvmStatic external fun setTargets(handle: Long, targets: ByteBuffer, count: Int)
 
+    /**
+     * Copies an RGBA picture without padding, and without the grain that dim light causes. Returns
+     * how much grain it had, or -1 if a buffer is too small.
+     */
+    @JvmStatic
+    external fun clean(from: ByteBuffer, stride: Int, width: Int, height: Int, to: ByteBuffer): Float
+
     /** Off, a shape that is held means nothing. */
     @JvmStatic external fun setHolds(handle: Long, on: Boolean)
 

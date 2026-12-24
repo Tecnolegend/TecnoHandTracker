@@ -6,7 +6,6 @@ import android.graphics.Matrix
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.core.logging.TasksStatsDummyLogger
 import com.google.mediapipe.tasks.core.logging.TasksStatsLoggerFactory
 import java.nio.ByteBuffer
@@ -87,25 +86,25 @@ class LandmarkerTest {
         }
     }
 
-    /**
-     * Hands are found while and after the model is loaded again for the other delegate. The emulator
-     * has no usable GPU, so this starts on the CPU and claims that the GPU was faster.
-     */
+    /** Both models find hands, also while and after one replaces the other. */
     @Test
-    fun changingTheDelegateLosesNoPicture() {
+    fun changingTheDetectorLosesNoPicture() {
         var hands = 0
-        val choice = DelegateChoice(gpuMs = 0.001f, pictures = 1)
-        Landmarker(context, 120, choice) { result, _ -> if (result != null) hands++ }.use {
-            it.prepare(Delegate.CPU)
+        var chosen: Detector? = null
+        val choice = DetectorChoice(warmUp = 0, pictures = 2)
+        Landmarker(context, 120, choice, { chosen = it }) { result, _ -> if (result != null) hands++ }.use {
             val photo = photo("victory.jpg")
+            val used = LinkedHashSet<Boolean>()
             var pictures = 0
-            while (!choice.isDone && pictures < 60) {
+            while (!choice.isDone && pictures < 10) {
                 it.detect(photo, 0)
                 pictures++
+                it.detector?.let { d -> used += d.light }
             }
-            assertEquals(6, pictures)
-            repeat(2) { _ -> it.detect(photo, 0) }
-            assertEquals(8, hands)
+            it.detect(photo, 0)
+            assertEquals(setOf(false, true), used)
+            assertEquals(choice.current, chosen)
+            assertEquals(pictures + 1, hands)
         }
     }
 
@@ -114,6 +113,6 @@ class LandmarkerTest {
         val empty = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
         landmarker.detect(empty, 0)
         assertTrue(!found)
-        assertNotNull(landmarker.delegate)
+        assertNotNull(landmarker.detector)
     }
 }

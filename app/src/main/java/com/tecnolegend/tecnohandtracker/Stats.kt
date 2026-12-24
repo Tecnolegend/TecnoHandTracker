@@ -35,6 +35,9 @@ class Stats {
         val totalP95: Float,
     )
 
+    /** See [NativeCore.clean]. */
+    @Volatile var grain = 0f
+
     private val interval = Series()
     private val inference = Series()
     private val total = Series()

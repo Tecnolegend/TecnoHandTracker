@@ -9,6 +9,7 @@ mod calibration;
 mod engine;
 mod filter;
 mod gesture;
+pub mod grain;
 mod hand;
 mod mapping;
 pub mod pose;

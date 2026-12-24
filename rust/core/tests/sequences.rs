@@ -386,6 +386,7 @@ fn losing_the_hand_ends_a_drag_but_cancels_a_press() {
     p.slide(Shape::IndexPinch, CENTER, CENTER + Vec2::new(0.1, 0.0), 10);
     p.lose(0.5);
     assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
+    p.lose(0.6);
     assert!(!p.log.last().unwrap().visible);
 
     let mut p = Player::new();
@@ -961,4 +962,23 @@ fn held_shapes_mean_nothing_while_calibrating() {
     p.hold(Shape::Fist, CENTER, 2.6);
     assert_eq!(p.events(), []);
     assert!(p.log.iter().all(|o| o.hold.is_none()));
+}
+
+/// Poor light: the detector misses the hand for half a second.
+#[test]
+fn a_hand_missed_for_a_moment_neither_blinks_nor_jumps() {
+    let mut p = Player::new();
+    p.hold(Shape::Point, CENTER, 0.5);
+    let before = p.log.last().unwrap().cursor;
+    let from = p.log.len();
+    p.lose(0.5);
+    p.hold(Shape::Point, CENTER + Vec2::new(0.03, 0.0), 0.3);
+    assert!(p.log[from..].iter().all(|o| o.visible));
+    assert!(
+        p.log[from..]
+            .iter()
+            .all(|o| o.cursor.distance(before) < 0.01)
+    );
+    p.lose(1.2);
+    assert!(!p.log.last().unwrap().visible);
 }

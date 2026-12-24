@@ -76,6 +76,10 @@ const ARRIVING: f64 = 0.3;
 const SPEED_MEMORY: f64 = 0.05;
 /// The hand may disappear this long before the cursor hides and touches end.
 const LOST_AFTER: f64 = 0.35;
+/// It stays visible for longer, so it does not blink when the detector misses the hand for a moment.
+const HIDE_AFTER: f64 = 1.0;
+/// A hand that comes back in that time and this near goes on without a jump.
+const BACK_AGAIN: f32 = 0.25;
 /// After being locked the cursor goes on from where it stands. Its distance to the finger shrinks
 /// only while the hand moves, over about this share of the screen, so it never moves by itself.
 const CATCH_UP: f32 = 0.35;
@@ -171,6 +175,8 @@ pub struct Engine {
     seen: Option<Seen>,
     doubted: bool,
     last_seen: Option<f64>,
+    /// When the hand was seen last before it was lost.
+    gone_since: f64,
     appeared: f64,
     last_frame: f64,
     paused: bool,
@@ -204,6 +210,7 @@ impl Engine {
             seen: None,
             doubted: false,
             last_seen: None,
+            gone_since: f64::NEG_INFINITY,
             appeared: f64::NEG_INFINITY,
             last_frame: f64::NEG_INFINITY,
             paused: false,
@@ -296,7 +303,7 @@ impl Engine {
     fn output(&self, event: Event) -> Output {
         Output {
             cursor: self.cursor,
-            visible: self.last_seen.is_some() && !self.paused,
+            visible: (self.last_seen.is_some() || self.is_lingering()) && !self.paused,
             event,
             touch: self.touch.map_or(self.cursor, |t| t.finger),
             paused: self.paused,
@@ -304,12 +311,17 @@ impl Engine {
         }
     }
 
+    fn is_lingering(&self) -> bool {
+        self.last_frame - self.gone_since <= HIDE_AFTER
+    }
+
     fn lost(&mut self, time: f64) -> Output {
         if self.last_seen.is_some_and(|seen| time - seen <= LOST_AFTER) {
             return self.output(Event::None);
         }
         let touch = self.touch.map(|t| t.finger);
-        let event = if self.last_seen.take().is_some() {
+        let event = if let Some(seen) = self.last_seen.take() {
+            self.gone_since = seen;
             self.pointer.reset();
             self.holds.reset();
             self.pinch = PinchDetector::default();
@@ -340,13 +352,17 @@ impl Engine {
     }
 
     fn track(&mut self, hand: &Hand, time: f64, dt: f64) -> Output {
-        if self.last_seen.replace(time).is_none() {
+        let back = self.last_seen.replace(time).is_none();
+        if back {
             self.appeared = time;
         }
         let arriving = time - self.appeared < ARRIVING;
         let area = self.settings.active_area();
         let map = |p| area.map(p, self.settings.sensitivity);
         let pointer = self.pointer.filter(map(hand.point(INDEX_TIP)), time);
+        if back && self.is_lingering() && clamp_unit(pointer).distance(self.cursor) < BACK_AGAIN {
+            self.frozen = true; // Goes on from where the cursor still stands.
+        }
         // Half fingertips, half knuckle, so opening or closing the fingers hardly moves it.
         let fingertips = hand.point(INDEX_TIP).lerp(hand.point(THUMB_TIP), 0.5);
         let grip_raw = map(fingertips.lerp(hand.point(INDEX_MCP), 0.5));

@@ -79,7 +79,7 @@ object Tracker {
             .put("accessibility", control != null)
         service?.tracker?.let {
             val s = it.stats.summary()
-            json.put("delegate", it.delegateName)
+            json.put("delegate", it.detectorName)
                 .put("fps", s.fps.orZero())
                 .put("inference_ms", s.inferenceMedian.orZero())
                 .put("total_ms", s.totalMedian.orZero())

@@ -22,6 +22,7 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.LifecycleOwner
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
@@ -52,7 +53,7 @@ class HandTracker(
     }
 
     val stats = Stats()
-    val delegateName: String get() = landmarker.delegate?.name ?: "-"
+    val detectorName: String get() = landmarker.detector?.toString() ?: "-"
 
     private val inputBytes = directBuffer(Frame.INPUT_FLOATS)
     private val outputBytes = directBuffer(Frame.OUTPUT_FLOATS)
@@ -68,7 +69,14 @@ class HandTracker(
             work.run()
         }, "camera-frames")
     }
-    private val landmarker = Landmarker(context, onResult = ::onLandmarks)
+    private val detectors = context.getSharedPreferences("detector", Context.MODE_PRIVATE)
+    private val landmarker = Landmarker(
+        context,
+        // Measured again after every update.
+        choice = DetectorChoice(Detector.parse(detectors.getString(NativeCore.version(), null))),
+        onChosen = { detectors.edit { clear().putString(NativeCore.version(), it.toString()) } },
+        onResult = ::onLandmarks,
+    )
 
     /** In poor light the camera itself slows down, whatever rate it was asked for. */
     private val cameraClock = object : CameraCaptureSession.CaptureCallback() {
@@ -88,7 +96,7 @@ class HandTracker(
 
     // Camera thread.
     private var bitmap: Bitmap? = null
-    private var rowCopy: ByteBuffer? = null
+    private var pixels: ByteBuffer? = null
     private var frameTimeNs = 0L
     private var frameWidth = 0
     private var frameHeight = 0
@@ -242,22 +250,12 @@ class HandTracker(
         val height = image.height
         val target = bitmap?.takeIf { it.width == width && it.height == height }
             ?: createBitmap(width, height).also { bitmap = it }
-        val source = plane.buffer
-        source.rewind()
-        val rowBytes = width * 4
-        if (plane.rowStride == rowBytes) {
-            target.copyPixelsFromBuffer(source)
-            return
-        }
-        // Rows are padded; pack them.
-        val packed = rowCopy?.takeIf { it.capacity() == rowBytes * height }
-            ?: ByteBuffer.allocateDirect(rowBytes * height).also { rowCopy = it }
-        packed.clear()
-        for (row in 0 until height) {
-            source.limit(row * plane.rowStride + rowBytes)
-            source.position(row * plane.rowStride)
-            packed.put(source)
-        }
+        val bytes = width * height * 4
+        val packed = pixels?.takeIf { it.capacity() == bytes }
+            ?: ByteBuffer.allocateDirect(bytes).also { pixels = it }
+        val grain = NativeCore.clean(plane.buffer, plane.rowStride, width, height, packed)
+        check(grain >= 0f) { "Unexpected picture size" }
+        stats.grain = grain
         packed.rewind()
         target.copyPixelsFromBuffer(packed)
     }

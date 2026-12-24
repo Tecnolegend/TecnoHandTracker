@@ -91,7 +91,7 @@ const DEPTH_ERROR: f32 = 0.12;
 const CAN_PINCH: f32 = 0.78;
 
 /// The network has to be this sure of a shape. Clear ones reach more than 0.95.
-const SURE: f32 = 0.8;
+const SURE: f32 = 0.88;
 
 fn length(a: [f32; 3], b: [f32; 3]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])

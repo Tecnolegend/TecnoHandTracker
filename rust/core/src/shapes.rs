@@ -5,10 +5,10 @@ use crate::Vec2;
 use crate::hand::landmark::{COUNT, INDEX_MCP, MIDDLE_MCP, PINKY_MCP, WRIST};
 
 const INPUTS: usize = COUNT * 2;
-const FIRST: usize = 256;
-const SECOND: usize = 256;
-const THIRD: usize = 160;
-const FOURTH: usize = 32;
+const FIRST: usize = 512;
+const SECOND: usize = 384;
+const THIRD: usize = 192;
+const FOURTH: usize = 48;
 /// None of the shapes, palm, victory, fist, thumb up.
 pub const CLASSES: usize = 5;
 const WEIGHTS: usize = (INPUTS + 1) * FIRST

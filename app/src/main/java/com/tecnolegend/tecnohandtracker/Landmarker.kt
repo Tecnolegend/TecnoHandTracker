@@ -25,7 +25,9 @@ class Landmarker(
     private val context: Context,
     /** Only for a stuck graph. The first run is slow while the GPU compiles the model. */
     private val timeoutSeconds: Long = 20,
-    private val choice: DelegateChoice = DelegateChoice(),
+    private val choice: DetectorChoice = DetectorChoice(),
+    /** Called once, when the choice is final. */
+    private val onChosen: (Detector) -> Unit = {},
     private val onResult: (result: HandLandmarkerResult?, inferenceNs: Long) -> Unit,
 ) : AutoCloseable {
     private var landmarker: HandLandmarker? = null
@@ -38,24 +40,22 @@ class Landmarker(
     @Volatile private var startedNs = 0L
     @Volatile private var failure: RuntimeException? = null
 
-    /** The delegate in use, or null before the first frame. */
+    /** The one in use, or null before the first frame. */
     @Volatile
-    var delegate: Delegate? = null
+    var detector: Detector? = null
         private set
 
-    /** Creates the model. Slow, especially on the GPU. */
-    fun prepare(preferred: Delegate = Delegate.GPU) {
-        if (landmarker != null) return
-        if (preferred == Delegate.GPU) {
+    /** Loads the model. Slow, especially on the GPU. */
+    private fun prepare() {
+        while (landmarker == null) {
+            val wanted = choice.current
             try {
-                create(Delegate.GPU)
-                return
+                create(wanted)
             } catch (e: RuntimeException) {
-                Log.w(TAG, "No GPU support, using the CPU", e)
-                choice.onlyCpu()
+                Log.w(TAG, "$wanted does not work", e)
+                choice.failed()
             }
         }
-        create(Delegate.CPU)
     }
 
     /** [rotation] is the clockwise turn that makes [bitmap] upright. */
@@ -64,26 +64,27 @@ class Landmarker(
         try {
             run(bitmap, rotation)
         } catch (e: RuntimeException) {
-            if (delegate != Delegate.GPU) throw e
+            if (detector?.delegate != Delegate.GPU) throw e
             Log.w(TAG, "GPU detection failed, switching to the CPU", e)
-            choice.onlyCpu()
             close()
-            create(Delegate.CPU)
+            choice.failed()
+            prepare()
             run(bitmap, rotation)
         }
-        chooseFaster()
+        chooseFastest()
     }
 
-    private fun chooseFaster() {
-        val current = delegate ?: return
+    private fun chooseFastest() {
         val ms = lastHandMs
         if (choice.isDone || ms == 0f) return
         lastHandMs = 0f
-        val next = choice.add(current, ms)
-        if (next == current) return
-        Log.i(TAG, "Switching from $current to $next, the last picture took $ms ms")
-        close()
-        prepare(next)
+        choice.add(ms)
+        if (choice.current != detector) {
+            Log.i(TAG, "Changing from $detector, which took $ms ms, to ${choice.current}")
+            close()
+            prepare()
+        }
+        if (choice.isDone) onChosen(choice.current)
     }
 
     private fun run(bitmap: Bitmap, rotation: Int) {
@@ -102,10 +103,10 @@ class Landmarker(
         failure?.let { throw it }
     }
 
-    private fun create(delegate: Delegate) {
+    private fun create(detector: Detector) {
         val base = BaseOptions.builder()
-            .setModelAssetPath(MODEL)
-            .setDelegate(delegate)
+            .setModelAssetPath(if (detector.light) LIGHT_MODEL else MODEL)
+            .setDelegate(detector.delegate)
             .build()
         val options = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(base)
@@ -128,7 +129,7 @@ class Landmarker(
             }
             .build()
         landmarker = HandLandmarker.createFromOptions(context, options)
-        this.delegate = delegate
+        this.detector = detector
     }
 
     override fun close() {
@@ -138,11 +139,12 @@ class Landmarker(
             Log.w(TAG, "Closing the landmarker failed", e)
         }
         landmarker = null
-        delegate = null
+        detector = null
     }
 
     private companion object {
         const val TAG = "Landmarker"
         const val MODEL = "hand_landmarker.task"
+        const val LIGHT_MODEL = "hand_landmarker_light.task"
     }
 }

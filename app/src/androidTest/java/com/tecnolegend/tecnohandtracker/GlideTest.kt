@@ -1,7 +1,6 @@
 package com.tecnolegend.tecnohandtracker
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.google.mediapipe.tasks.core.Delegate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -58,17 +57,32 @@ class GlideTest {
     }
 
     @Test
-    fun theFasterDelegateIsKept() {
-        fun play(gpuMs: Float, cpuMs: Float): Delegate {
-            val choice = DelegateChoice()
-            var now = Delegate.GPU
-            for (i in 0 until 200) now = choice.add(now, if (now == Delegate.GPU) gpuMs else cpuMs)
+    fun theDetectorThatSuitsThePhoneIsKept() {
+        fun play(gpu: Float, cpu: Float, gpuLight: Float, cpuLight: Float): String {
+            val choice = DetectorChoice()
+            val ms = DetectorChoice.ALL.zip(listOf(gpu, cpu, gpuLight, cpuLight)).toMap()
+            for (i in 0 until 150) choice.add(ms.getValue(choice.current))
             assertTrue(choice.isDone)
-            return now
+            return choice.current.toString()
         }
-        assertEquals(Delegate.GPU, play(12f, 5f))
-        assertEquals(Delegate.CPU, play(70f, 30f))
-        assertEquals(Delegate.GPU, play(30f, 70f))
+        assertEquals("GPU", play(12f, 5f, 8f, 3f))
+        assertEquals("CPU", play(70f, 24f, 60f, 15f))
+        assertEquals("CPU light", play(70f, 65f, 60f, 38f))
+        assertEquals("GPU", play(40f, 60f, 37f, 45f))
+    }
+
+    @Test
+    fun aBrokenGpuIsNotTriedAgain() {
+        val choice = DetectorChoice()
+        choice.failed()
+        val used = LinkedHashSet<String>()
+        for (i in 0 until 150) {
+            used += choice.current.toString()
+            choice.add(if (choice.current.light) 40f else 80f)
+        }
+        assertEquals(listOf("CPU", "CPU light"), used.toList())
+        assertEquals("CPU light", choice.current.toString())
+        assertEquals(choice.current, Detector.parse("CPU light"))
     }
 
     @Test
