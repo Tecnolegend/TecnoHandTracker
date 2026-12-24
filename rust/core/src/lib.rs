@@ -8,6 +8,7 @@ mod aim;
 mod calibration;
 mod engine;
 mod filter;
+pub mod flow;
 mod gesture;
 pub mod grain;
 mod hand;

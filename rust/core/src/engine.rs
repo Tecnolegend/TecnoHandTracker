@@ -151,6 +151,9 @@ struct Scroll {
     down: bool,
 }
 
+/// Pictures whose cursor position is remembered, for the time detection takes.
+const TRAIL: usize = 16;
+
 pub struct Engine {
     settings: Settings,
     /// Screen width divided by the shorter side, and height likewise.
@@ -171,6 +174,13 @@ pub struct Engine {
     offset: Vec2,
     /// Mapped finger position in the last picture.
     pointed: Option<Vec2>,
+    /// When that picture was taken. Later than `last_frame` if `follow` is used.
+    pointed_at: f64,
+    /// From the index fingertip to the point that drags.
+    grip_from_tip: Vec2,
+    trail: [(f64, Vec2); TRAIL],
+    trail_next: usize,
+    last: Output,
     frozen: bool,
     seen: Option<Seen>,
     doubted: bool,
@@ -206,6 +216,11 @@ impl Engine {
             aim: Aim::default(),
             offset: Vec2::default(),
             pointed: None,
+            pointed_at: f64::NEG_INFINITY,
+            grip_from_tip: Vec2::default(),
+            trail: [(f64::NEG_INFINITY, Vec2::default()); TRAIL],
+            trail_next: 0,
+            last: Output::default(),
             frozen: false,
             seen: None,
             doubted: false,
@@ -263,16 +278,100 @@ impl Engine {
 
     /// `time` in seconds, from the camera's clock. `hand` is `None` when nothing was found.
     pub fn process(&mut self, hand: Option<&Hand>, time: f64) -> Output {
+        self.process_late(hand, time, None)
+    }
+
+    /// Like `process`, for a detector that takes longer than a picture lasts. `tip` is where the
+    /// fingertip is by now, upright and mirrored, and when that was.
+    pub fn process_late(
+        &mut self,
+        hand: Option<&Hand>,
+        time: f64,
+        tip: Option<(Vec2, f64)>,
+    ) -> Output {
         if time <= self.last_frame {
             return self.output(Event::None);
         }
         let dt = (time - self.last_frame).min(1.0);
         self.last_frame = time;
-        match hand.filter(|h| h.is_valid()) {
+        let out = match hand.filter(|h| h.is_valid()) {
             Some(hand) if self.is_leap(hand, time) => self.output(Event::None),
-            Some(hand) => self.track(hand, time, dt),
+            Some(hand) => self.track(hand, time, dt, tip),
             None => self.lost(time),
+        };
+        self.last = out;
+        out
+    }
+
+    /// Moves the cursor or the finger of a drag along with the fingertip, before the detector has
+    /// seen the picture taken at `time`. Everything else waits for `process`. Returns nothing if
+    /// nothing moves.
+    pub fn follow(&mut self, tip: Vec2, time: f64) -> Option<Output> {
+        let dt = time - self.pointed_at;
+        if dt <= 0.0 || self.paused || self.last_seen.is_none() {
+            return None;
         }
+        let area = self.settings.active_area();
+        let map = |p| area.map(p, self.settings.sensitivity);
+        let (pointer, grip) = (map(tip), map(tip + self.grip_from_tip));
+        self.pointed_at = time;
+        let pointer = self.pointer.filter(pointer, time);
+        let step = pointer - self.pointed.replace(pointer).unwrap_or(pointer);
+        let mut event = Event::None;
+        if let Some(mut touch) = self.touch {
+            if !touch.dragging || touch.down.is_none() || self.pinch.is_opening() {
+                return None;
+            }
+            let grip = self.grip.filter(grip, time);
+            event = carry(&mut touch, grip, time, dt.min(1.0));
+            self.touch = Some(touch);
+        } else if self.frozen || self.scroll.is_some() {
+            return None;
+        } else {
+            self.point(pointer, step, time, dt.min(1.0));
+        }
+        Some(Output {
+            hold: self.last.hold,
+            hold_progress: self.last.hold_progress,
+            pinch: self.last.pinch,
+            target: self.last.target.and(self.aim.current()),
+            ..self.output(event)
+        })
+    }
+
+    pub fn sees_hand(&self) -> bool {
+        self.last_seen.is_some()
+    }
+
+    /// Moves the cursor. `step` is how far the finger moved, on the screen.
+    fn point(&mut self, pointer: Vec2, step: Vec2, time: f64, dt: f64) {
+        let target = clamp_unit(pointer);
+        if std::mem::take(&mut self.frozen) {
+            self.offset = self.cursor - target;
+            self.aim.settle();
+        } else {
+            // Pushing on at an edge of the screen or of the hand area uses the distance up.
+            let pushed = clamp_unit(self.free + step) - target;
+            let keep = (-step.length() / CATCH_UP).exp();
+            self.offset = Vec2::new(
+                shrink(self.offset.x, pushed.x) * keep,
+                shrink(self.offset.y, pushed.y) * keep,
+            );
+        }
+        self.free = clamp_unit(target + self.offset);
+        let speed = self.short_sides(step).length() / dt as f32;
+        self.cursor = clamp_unit(self.aim.update(self.free, speed, dt, self.screen));
+        self.trail[self.trail_next] = (time, self.cursor);
+        self.trail_next = (self.trail_next + 1) % TRAIL;
+    }
+
+    /// Where the cursor was when a picture was taken.
+    fn cursor_at(&self, time: f64) -> Vec2 {
+        self.trail
+            .iter()
+            .filter(|(at, _)| *at <= time)
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or(self.cursor, |(_, cursor)| *cursor)
     }
 
     /// The detector sometimes sees the hand somewhere else for one picture.
@@ -351,7 +450,12 @@ impl Engine {
         }
     }
 
-    fn track(&mut self, hand: &Hand, time: f64, dt: f64) -> Output {
+    fn track(&mut self, hand: &Hand, time: f64, dt: f64, ahead: Option<(Vec2, f64)>) -> Output {
+        let seen = hand.point(INDEX_TIP);
+        let (tip, now) = ahead.filter(|a| a.1 >= time).unwrap_or((seen, time));
+        let now = now.max(self.pointed_at);
+        let now_dt = (now - self.pointed_at).min(1.0);
+        self.pointed_at = now;
         let back = self.last_seen.replace(time).is_none();
         if back {
             self.appeared = time;
@@ -359,13 +463,14 @@ impl Engine {
         let arriving = time - self.appeared < ARRIVING;
         let area = self.settings.active_area();
         let map = |p| area.map(p, self.settings.sensitivity);
-        let pointer = self.pointer.filter(map(hand.point(INDEX_TIP)), time);
+        let pointer = self.pointer.filter(map(tip), now);
         if back && self.is_lingering() && clamp_unit(pointer).distance(self.cursor) < BACK_AGAIN {
             self.frozen = true; // Goes on from where the cursor still stands.
         }
         // Half fingertips, half knuckle, so opening or closing the fingers hardly moves it.
         let fingertips = hand.point(INDEX_TIP).lerp(hand.point(THUMB_TIP), 0.5);
-        let grip_raw = map(fingertips.lerp(hand.point(INDEX_MCP), 0.5));
+        self.grip_from_tip = fingertips.lerp(hand.point(INDEX_MCP), 0.5) - seen;
+        let grip_raw = map(tip + self.grip_from_tip);
 
         // In a fist the thumb touches other fingers, which must not interrupt it as a pinch.
         let held = self.holds.held();
@@ -403,7 +508,7 @@ impl Engine {
         if self.paused {
             self.touch = None;
         } else if finger == Some(Finger::Index) {
-            event = self.press(grip_raw, time, dt);
+            event = self.press(grip_raw, time, dt, now, now_dt);
         } else if self.touch.is_some() {
             event = self.release(hand);
             if event == Event::Up {
@@ -430,25 +535,12 @@ impl Engine {
         if frozen {
             self.frozen = true;
         } else {
-            let target = clamp_unit(pointer);
-            if std::mem::take(&mut self.frozen) {
-                self.offset = self.cursor - target;
-                self.aim.settle();
-            } else {
-                // Pushing on at an edge of the screen or of the hand area uses the distance up.
-                let pushed = clamp_unit(self.free + step) - target;
-                let keep = (-step.length() / CATCH_UP).exp();
-                self.offset = Vec2::new(
-                    shrink(self.offset.x, pushed.x) * keep,
-                    shrink(self.offset.y, pushed.y) * keep,
-                );
+            if now_dt > 0.0 {
+                self.point(pointer, step, now, now_dt);
             }
-            self.free = clamp_unit(target + self.offset);
-            let speed = self.short_sides(step).length() / dt as f32;
-            self.cursor = clamp_unit(self.aim.update(self.free, speed, dt, self.screen));
             self.history[self.history_next] = Past {
                 time,
-                cursor: self.cursor,
+                cursor: self.cursor_at(time),
                 pinch: hand.index_pinch(),
             };
             self.history_next = (self.history_next + 1) % HISTORY;
@@ -541,10 +633,11 @@ impl Engine {
         Event::Trigger(action)
     }
 
-    fn press(&mut self, grip_raw: Vec2, time: f64, dt: f64) -> Event {
+    /// `now` and `now_dt` belong to the finger, which may be ahead of the shape of the hand.
+    fn press(&mut self, grip_raw: Vec2, time: f64, dt: f64, now: f64, now_dt: f64) -> Event {
         let Some(mut touch) = self.touch else {
             self.grip.reset();
-            let grab = self.grip.filter(grip_raw, time);
+            let grab = self.grip.filter(grip_raw, now);
             let before = self.cursor_before_pinch(time);
             // The pull may not have arrived yet.
             let lock = self
@@ -568,7 +661,7 @@ impl Engine {
             });
             return Event::None;
         };
-        let grip = self.grip.filter(grip_raw, time);
+        let grip = self.grip.filter(grip_raw, now);
         let far = |v: Vec2| self.short_sides(v).length() > DRAG_SLOP;
         // A quick flick is already far away by the time the fingers would have settled.
         if !touch.dragging && time - touch.since < SETTLE && !far(grip - touch.start) {
@@ -587,7 +680,6 @@ impl Engine {
             // Starts from here, or the content would jump.
             touch.grab = grip;
         }
-        let moved = grip - touch.grab;
         let event = if touch.down.is_none() {
             if touch.dragging || (steady && time - touch.since >= PRESS_AFTER) {
                 // Lands first; movement follows on the next frame.
@@ -597,20 +689,7 @@ impl Engine {
                 Event::None
             }
         } else if touch.dragging && !starts_drag && !self.pinch.is_opening() {
-            let moved = Vec2::new(moved.x * touch.gain.x, moved.y * touch.gain.y);
-            let mut next = clamp_unit(touch.lock + moved);
-            if touch.is_sideways() {
-                next.x = next.x.clamp(SIDE_EDGE, 1.0 - SIDE_EDGE);
-            }
-            let speed = (next - touch.finger) * (1.0 / dt as f32);
-            touch.speed = touch
-                .speed
-                .lerp(speed, 1.0 - (-dt / SPEED_MEMORY).exp() as f32);
-            touch.finger = next;
-            if speed.x.abs() > SIDE_MOVING {
-                touch.moved = Some((time, speed.x.signum()));
-            }
-            Event::Move
+            carry(&mut touch, grip, now, now_dt)
         } else {
             Event::None
         };
@@ -698,6 +777,28 @@ impl Engine {
             .max_by(|a, b| a.time.total_cmp(&b.time))
             .map_or(self.cursor, |p| p.cursor)
     }
+}
+
+/// Moves the finger on the glass along with the hand.
+fn carry(touch: &mut Touch, grip: Vec2, time: f64, dt: f64) -> Event {
+    if dt <= 0.0 {
+        return Event::None;
+    }
+    let moved = grip - touch.grab;
+    let moved = Vec2::new(moved.x * touch.gain.x, moved.y * touch.gain.y);
+    let mut next = clamp_unit(touch.lock + moved);
+    if touch.is_sideways() {
+        next.x = next.x.clamp(SIDE_EDGE, 1.0 - SIDE_EDGE);
+    }
+    let speed = (next - touch.finger) * (1.0 / dt as f32);
+    touch.speed = touch
+        .speed
+        .lerp(speed, 1.0 - (-dt / SPEED_MEMORY).exp() as f32);
+    touch.finger = next;
+    if speed.x.abs() > SIDE_MOVING {
+        touch.moved = Some((time, speed.x.signum()));
+    }
+    Event::Move
 }
 
 /// Moves an offset towards `new`, but never lets it grow or change its side.

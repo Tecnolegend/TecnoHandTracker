@@ -9,8 +9,9 @@ use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteBuffer, JClass, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned};
+use tht_core::flow::Follower;
 use tht_core::grain::{Cleaner, Picture};
-use tht_core::landmark::{COUNT, INDEX_TIP};
+use tht_core::landmark::{COUNT, INDEX_TIP, MIDDLE_MCP, WRIST};
 use tht_core::{Engine, Event, Hand, MAX_TARGETS, Output, Rotation, Settings, Target, Vec2};
 
 /// x and y of every landmark in camera image coordinates, then x, y and z of every world landmark.
@@ -22,6 +23,10 @@ const OUTPUT_FLOATS: usize = RESULT_FLOATS + COUNT * 2;
 
 struct Bridge {
     engine: Engine,
+    follower: Follower,
+    hand: Option<Hand>,
+    /// When the newest picture was taken.
+    newest: f64,
     input: *const [f32; INPUT_FLOATS],
     output: *mut [f32; OUTPUT_FLOATS],
 }
@@ -138,6 +143,9 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_create<'
         let settings = Settings::from_json(&settings.try_to_string(env)?);
         let bridge = Bridge {
             engine: Engine::new(settings, 1.0, 1.0),
+            follower: Follower::default(),
+            hand: None,
+            newest: f64::NEG_INFINITY,
             input: buffer::<INPUT_FLOATS>(env, &input)?,
             output: buffer::<OUTPUT_FLOATS>(env, &output)?,
         };
@@ -272,7 +280,7 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_process<
     width: jint,
     height: jint,
     rotation: jint,
-) {
+) -> jboolean {
     with_bridge(handle, |b| {
         // SAFETY: both buffers were size-checked in `create`, Kotlin keeps them alive, and
         // Kotlin does not touch them during this call.
@@ -291,7 +299,67 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_process<
             }))
         });
         let hand = hand.filter(Hand::is_valid);
-        let result = b.engine.process(hand.as_ref(), time_ns as f64 / 1e9);
+        let time = time_ns as f64 / 1e9;
+        let size = Vec2::new(width as f32, height as f32);
+        let tip = hand.and_then(|_| {
+            let pixel = |i: usize| Vec2::new(input[i * 2] * size.x, input[i * 2 + 1] * size.y);
+            let palm = pixel(WRIST).distance(pixel(MIDDLE_MCP));
+            let tip = b.follower.correct(pixel(INDEX_TIP), palm, time)?;
+            Some((upright(tip, size, rotation), b.newest))
+        });
+        let result = b.engine.process_late(hand.as_ref(), time, tip);
+        if !b.engine.sees_hand() {
+            b.follower.forget();
+        }
+        b.hand = hand;
         write(output, &result, hand.as_ref());
-    });
+        tip.is_some()
+    })
+}
+
+fn upright(pixel: Vec2, size: Vec2, rotation: jint) -> Vec2 {
+    let p = Vec2::new(pixel.x / size.x, pixel.y / size.y);
+    Rotation::from_degrees(rotation).upright(p, true)
+}
+
+/// Follows the fingertip in a new camera picture (RGBA), without waiting for the detector.
+/// Returns whether that changed anything; the output buffer then holds the result.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_follow<'l>(
+    mut env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    time_ns: jlong,
+    from: JByteBuffer<'l>,
+    stride: jint,
+    width: jint,
+    height: jint,
+    rotation: jint,
+) -> jboolean {
+    env.with_env(|env| -> jni::errors::Result<jboolean> {
+        let length = |v: jint| usize::try_from(v).unwrap_or(0);
+        let bytes = env.get_direct_buffer_capacity(&from)?;
+        // SAFETY: a direct buffer of this size, and Kotlin waits for this call.
+        let bytes =
+            unsafe { std::slice::from_raw_parts(env.get_direct_buffer_address(&from)?, bytes) };
+        let Some(picture) = Picture::new(bytes, length(width), length(height), length(stride))
+        else {
+            return Ok(false);
+        };
+        let time = time_ns as f64 / 1e9;
+        Ok(with_bridge(handle, |b| {
+            b.newest = time;
+            let Some(tip) = b.follower.picture(picture, time) else {
+                return false;
+            };
+            let size = Vec2::new(width as f32, height as f32);
+            let Some(result) = b.engine.follow(upright(tip, size, rotation), time) else {
+                return false;
+            };
+            // SAFETY: as in `process`.
+            write(unsafe { &mut *b.output }, &result, b.hand.as_ref());
+            true
+        }))
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
 }

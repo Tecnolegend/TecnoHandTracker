@@ -28,8 +28,8 @@ android {
         applicationId = "com.tecnolegend.tecnohandtracker"
         minSdk = 30
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.1.10"
+        versionCode = 12
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += requestedAbis.get() }
     }

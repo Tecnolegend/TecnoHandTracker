@@ -982,3 +982,96 @@ fn a_hand_missed_for_a_moment_neither_blinks_nor_jumps() {
     p.lose(1.2);
     assert!(!p.log.last().unwrap().visible);
 }
+
+/// Plays a movement at 30 pictures per second to a detector that takes `late` pictures.
+/// Every picture still moves the cursor at once. `at` gives the hand at a time in seconds.
+fn play_late(p: &mut Player, late: usize, frames: usize, at: impl Fn(f64) -> Hand) {
+    let begin = p.time;
+    let when = |i: usize| begin + (i + 1) as f64 / FPS;
+    let hand = |i: usize| at((i + 1) as f64 / FPS);
+    for i in 0..frames {
+        let (time, tip) = (when(i), hand(i).point(8));
+        if let Some(out) = p.engine.follow(tip, time) {
+            p.log.push(out);
+        }
+        if i >= late && i % late == 0 {
+            let seen = i - late;
+            let out = p
+                .engine
+                .process_late(Some(&hand(seen)), when(seen), Some((tip, time)));
+            p.log.push(out);
+        }
+    }
+    p.time = when(frames - 1);
+}
+
+#[test]
+fn a_slow_detector_does_not_slow_the_cursor() {
+    let at = |t: f64| {
+        let x = (t * 4.0).sin() as f32 * 0.1;
+        pose::hand(Shape::Point, CENTER + Vec2::new(x, 0.0), PALM)
+    };
+    let mut quick = Player::new();
+    play_late(&mut quick, 1, 90, at);
+    let mut slow = Player::new();
+    play_late(&mut slow, 4, 90, at);
+    let (a, b) = (quick.log.last().unwrap(), slow.log.last().unwrap());
+    assert!(a.cursor.distance(b.cursor) < 0.02, "{a:?} {b:?}");
+    let places = |p: &Player| {
+        let mut all: Vec<_> = p.log.iter().map(|o| o.cursor.x.to_bits()).collect();
+        all.dedup();
+        all.len()
+    };
+    assert!(places(&slow) > 75, "{}", places(&slow));
+}
+
+#[test]
+fn a_late_pinch_clicks_where_the_cursor_was_before_it() {
+    let mut p = Player::new();
+    p.hold(Shape::Point, CENTER, 1.0);
+    let aimed = p.log.last().unwrap().cursor;
+    // The fingers close within a tenth of a second, which moves the tip.
+    play_late(&mut p, 3, 24, |t| {
+        let closed = ((t - 0.2) / 0.1).clamp(0.0, 1.0) - ((t - 0.45) / 0.1).clamp(0.0, 1.0);
+        let points = pose::blend(Shape::Point, Shape::IndexPinch, closed as f32);
+        pose::place(&points, CENTER, PALM)
+    });
+    let tap = p.log.iter().find(|o| o.event == Event::Tap);
+    let tap = tap.unwrap_or_else(|| panic!("{:?}", p.events()));
+    assert!(tap.touch.distance(aimed) < 0.02, "{aimed:?} {tap:?}");
+}
+
+#[test]
+fn a_drag_moves_with_every_picture_of_a_slow_detector() {
+    let mut p = Player::new();
+    p.hold(Shape::Point, CENTER, 1.0);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 0.2);
+    let from = p.log.len();
+    play_late(&mut p, 3, 45, |t| {
+        let y = (t as f32 * 0.15).min(0.18);
+        pose::hand(Shape::IndexPinch, CENTER - Vec2::new(0.0, y), PALM)
+    });
+    let moves: Vec<_> = p.log[from..]
+        .iter()
+        .filter(|o| o.event == Event::Move)
+        .collect();
+    assert!(moves.len() > 25, "{}", moves.len());
+    let steps = moves.windows(2).map(|w| w[0].touch.y - w[1].touch.y);
+    let longest = steps.fold(0.0, f32::max);
+    assert!(longest < 0.05, "{longest}");
+    assert!(moves[0].touch.y - moves.last().unwrap().touch.y > 0.15);
+}
+
+#[test]
+fn following_does_nothing_without_a_hand_or_while_paused() {
+    let mut p = Player::new();
+    assert!(p.engine.follow(Vec2::new(0.5, 0.5), p.time).is_none());
+    p.hold(Shape::Point, CENTER, 0.5);
+    p.engine.set_paused(true);
+    assert!(
+        p.engine
+            .follow(Vec2::new(0.5, 0.5), p.time + 0.02)
+            .is_none()
+    );
+}

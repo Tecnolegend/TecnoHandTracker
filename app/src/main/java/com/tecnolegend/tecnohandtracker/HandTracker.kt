@@ -33,7 +33,11 @@ import java.util.concurrent.Executors
 
 /**
  * Front camera to cursor: CameraX frame, MediaPipe landmarks, Rust engine.
- * Public functions are for the main thread; frames are handled on one camera thread.
+ *
+ * Two threads share the work. The camera thread follows the fingertip in every picture, which takes
+ * about a millisecond, and moves the cursor at once. The detector thread finds the whole hand in the
+ * newest picture whenever it is free; that is slower, reads the gestures and corrects the cursor.
+ * Public functions are for the main thread.
  */
 class HandTracker(
     private val context: Context,
@@ -94,15 +98,58 @@ class HandTracker(
     private var closed = false
     private var displayRotation = 0
 
-    // Camera thread.
+    /** A camera picture as it came, waiting for the detector or in its hands. */
+    private class Picture {
+        var bytes: ByteBuffer? = null
+        var stride = 0
+        var width = 0
+        var height = 0
+        var rotation = 0
+        var timeNs = 0L
+
+        fun fill(image: ImageProxy, timeNs: Long) {
+            val plane = image.planes[0]
+            val from = plane.buffer
+            from.rewind()
+            val to = bytes?.takeIf { it.capacity() >= from.remaining() }
+                ?: ByteBuffer.allocateDirect(from.remaining()).also { bytes = it }
+            to.clear()
+            to.put(from)
+            stride = plane.rowStride
+            width = image.width
+            height = image.height
+            rotation = image.imageInfo.rotationDegrees
+            this.timeNs = timeNs
+        }
+    }
+
+    private val detecting = Executors.newSingleThreadExecutor { work ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+            work.run()
+        }, "hand-detector")
+    }
+    private val detection = Runnable(::detectWaiting)
+
+    /** Guards the next three. */
+    private val handover = Any()
+    private var waiting = Picture()
+    private var isWaiting = false
+    private var isDetecting = false
+
+    // Detector thread.
+    private var working = Picture()
     private var bitmap: Bitmap? = null
     private var pixels: ByteBuffer? = null
-    private var frameTimeNs = 0L
-    private var frameWidth = 0
-    private var frameHeight = 0
-    private var frameRotation = 0
-    private var lastHandNs = 0L
+
+    // Camera thread.
     private var lastRunNs = 0L
+
+    @Volatile private var lastHandNs = 0L
+
+    /** Guards the output buffer until everyone has read it. */
+    private val delivery = Any()
+    private var followedNs = 0L
 
     @Volatile private var batterySaver = settings.values.batterySaver
     @Volatile private var paused = false
@@ -164,10 +211,13 @@ class HandTracker(
         if (closed) return
         closed = true
         stop()
-        // After the last frame, because that frame may still be running.
+        // After the last frame on both threads, because that frame may still be running.
         executor.execute {
-            landmarker.close()
-            NativeCore.destroy(engine)
+            detecting.execute {
+                landmarker.close()
+                NativeCore.destroy(engine)
+            }
+            detecting.shutdown()
         }
         executor.shutdown()
     }
@@ -214,17 +264,59 @@ class HandTracker(
     private fun analyze(image: ImageProxy) {
         try {
             image.use {
-                if (closed || !isDue()) return
-                copy(it)
-                frameTimeNs = it.imageInfo.timestamp + clockOffsetNs
-                frameWidth = it.width
-                frameHeight = it.height
-                frameRotation = it.imageInfo.rotationDegrees
+                if (closed) return
+                val timeNs = it.imageInfo.timestamp + clockOffsetNs
+                follow(it, timeNs)
+                if (isDue()) handOver(it, timeNs)
             }
-            landmarker.detect(checkNotNull(bitmap), frameRotation)
         } catch (e: RuntimeException) {
-            Log.e(TAG, "Hand detection failed", e)
-            listener.onCameraError(e.message ?: "Hand detection failed")
+            fail(e)
+        }
+    }
+
+    private fun fail(e: RuntimeException) {
+        Log.e(TAG, "Hand detection failed", e)
+        listener.onCameraError(e.message ?: "Hand detection failed")
+    }
+
+    private fun follow(image: ImageProxy, timeNs: Long) {
+        val plane = image.planes[0]
+        val turn = image.imageInfo.rotationDegrees
+        synchronized(delivery) {
+            followedNs = timeNs
+            if (NativeCore.follow(engine, timeNs, plane.buffer, plane.rowStride, image.width, image.height, turn)) {
+                stats.cursor(timeNs)
+                listener.onFrame(output, timeNs)
+            }
+        }
+    }
+
+    /** Gives the picture to the detector. One that is still waiting there is out of date. */
+    private fun handOver(image: ImageProxy, timeNs: Long) {
+        synchronized(handover) {
+            waiting.fill(image, timeNs)
+            isWaiting = true
+            if (isDetecting) return
+            isDetecting = true
+        }
+        detecting.execute(detection)
+    }
+
+    private fun detectWaiting() {
+        while (true) {
+            synchronized(handover) {
+                if (!isWaiting || closed) {
+                    isDetecting = false
+                    return
+                }
+                isWaiting = false
+                working = waiting.also { waiting = working }
+            }
+            try {
+                landmarker.detect(cleaned(working), working.rotation)
+            } catch (e: RuntimeException) {
+                fail(e)
+            }
         }
     }
 
@@ -244,31 +336,38 @@ class HandTracker(
         return true
     }
 
-    private fun copy(image: ImageProxy) {
-        val plane = image.planes[0]
-        val width = image.width
-        val height = image.height
+    private fun cleaned(picture: Picture): Bitmap {
+        val width = picture.width
+        val height = picture.height
         val target = bitmap?.takeIf { it.width == width && it.height == height }
             ?: createBitmap(width, height).also { bitmap = it }
         val bytes = width * height * 4
         val packed = pixels?.takeIf { it.capacity() == bytes }
             ?: ByteBuffer.allocateDirect(bytes).also { pixels = it }
-        val grain = NativeCore.clean(plane.buffer, plane.rowStride, width, height, packed)
+        val grain = NativeCore.clean(checkNotNull(picture.bytes), picture.stride, width, height, packed)
         check(grain >= 0f) { "Unexpected picture size" }
         stats.grain = grain
         packed.rewind()
         target.copyPixelsFromBuffer(packed)
+        return target
     }
 
     private fun onLandmarks(result: HandLandmarkerResult?, inferenceNs: Long) {
-        stats.frame(frameTimeNs, inferenceNs)
-        if (result != null) {
-            lastHandNs = System.nanoTime()
-            Frame.putHand(input, result)
+        val picture = working
+        stats.frame(picture.timeNs, inferenceNs)
+        synchronized(delivery) {
+            if (result != null) {
+                lastHandNs = System.nanoTime()
+                Frame.putHand(input, result)
+            }
+            val isAhead = NativeCore.process(
+                engine, result != null, picture.timeNs, picture.width, picture.height, picture.rotation,
+            )
+            paused = output.get(Frame.PAUSED) != 0f
+            val timeNs = if (isAhead) followedNs else picture.timeNs
+            if (result != null) stats.cursor(timeNs)
+            listener.onFrame(output, timeNs)
         }
-        NativeCore.process(engine, result != null, frameTimeNs, frameWidth, frameHeight, frameRotation)
-        paused = output.get(Frame.PAUSED) != 0f
-        listener.onFrame(output, frameTimeNs)
     }
 
     companion object {

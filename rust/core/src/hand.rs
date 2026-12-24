@@ -51,6 +51,12 @@ impl Rotation {
         }
     }
 
+    /// From camera image coordinates to those of a `Hand`.
+    pub fn upright(self, p: Vec2, mirror: bool) -> Vec2 {
+        let p = self.apply(p);
+        if mirror { Vec2::new(1.0 - p.x, p.y) } else { p }
+    }
+
     fn swaps_axes(self) -> bool {
         matches!(self, Self::Deg90 | Self::Deg270)
     }
@@ -108,10 +114,7 @@ impl Hand {
     ) -> Self {
         let mut points = *raw;
         for p in &mut points {
-            *p = rotation.apply(*p);
-            if mirror {
-                p.x = 1.0 - p.x;
-            }
+            *p = rotation.upright(*p, mirror);
         }
         let aspect = if rotation.swaps_axes() {
             height / width

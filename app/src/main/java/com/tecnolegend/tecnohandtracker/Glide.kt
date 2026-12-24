@@ -43,6 +43,16 @@ class Glide {
     /** A position in pixels, measured at [sensorNs]. [nowNs] is on the clock of [advance]. */
     fun sample(newX: Float, newY: Float, sensorNs: Long, nowNs: Long, density: Float) {
         val gap = sensorNs - sampleNs
+        if (known && gap <= 0 && gap > -MAX_GAP_NS) {
+            // The detector corrects the picture that was followed last.
+            if (newX != fromX || newY != fromY) {
+                fromX = newX
+                fromY = newY
+                speedX = 0f
+                speedY = 0f
+            }
+            return
+        }
         if (!known || gap <= 0 || gap > MAX_GAP_NS) {
             if (!known) {
                 x = newX

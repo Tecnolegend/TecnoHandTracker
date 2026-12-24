@@ -31,6 +31,8 @@ class Landmarker(
     private val onResult: (result: HandLandmarkerResult?, inferenceNs: Long) -> Unit,
 ) : AutoCloseable {
     private var landmarker: HandLandmarker? = null
+    private val boost = Boost(context)
+    private var boosted = false
     private val done = Semaphore(0)
     private val rotations = HashMap<Int, ImageProcessingOptions>()
     private var lastTimestamp = 0L
@@ -50,6 +52,8 @@ class Landmarker(
         while (landmarker == null) {
             val wanted = choice.current
             try {
+                boost.prepare()
+                boosted = false
                 create(wanted)
             } catch (e: RuntimeException) {
                 Log.w(TAG, "$wanted does not work", e)
@@ -101,6 +105,9 @@ class Landmarker(
             throw IllegalStateException("No result after $timeoutSeconds s")
         }
         failure?.let { throw it }
+        // MediaPipe starts some of its threads with the first picture.
+        if (boosted) boost.report(System.nanoTime() - startedNs) else boost.start()
+        boosted = true
     }
 
     private fun create(detector: Detector) {
@@ -133,6 +140,7 @@ class Landmarker(
     }
 
     override fun close() {
+        boost.close()
         try {
             landmarker?.close()
         } catch (e: RuntimeException) {
