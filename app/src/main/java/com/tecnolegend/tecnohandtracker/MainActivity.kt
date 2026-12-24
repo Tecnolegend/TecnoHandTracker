@@ -19,6 +19,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -113,6 +114,15 @@ class MainActivity : GameActivity() {
             "stop" -> callCore { stopTracking() }
             "pause" -> callCore { setPaused(true) }
             "resume" -> callCore { setPaused(false) }
+            "benchmark_on" -> {
+                // The screen's own power use is part of both measurements, so it has to stay on.
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                callCore { benchmark(true) }
+            }
+            "benchmark_off" -> {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                callCore { benchmark(false) }
+            }
             "save_settings" -> callCore { saveSettings(argument) }
             "practice_on", "calibrate_on" -> {
                 practice = true

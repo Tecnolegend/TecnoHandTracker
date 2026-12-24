@@ -104,6 +104,7 @@ fn main() {
         ("onboarding", Page::Onboarding, 0, 1.0),
         ("calibration", Page::Calibration, 0, 1.0),
         ("settings", Page::Settings, 0, 1.0),
+        ("benchmark", Page::Benchmark, 0, 1.0),
         ("guide-move", Page::Guide, 0, 1.0),
         ("guide-tap", Page::Guide, 1, 0.8),
         ("guide-hold", Page::Guide, 2, 1.0),

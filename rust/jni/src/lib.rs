@@ -4,6 +4,7 @@
 //! travel through two direct buffers that Kotlin owns and keeps alive.
 
 mod analysis;
+mod benchmark;
 
 use std::sync::{Mutex, PoisonError};
 

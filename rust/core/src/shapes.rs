@@ -5,9 +5,9 @@ use crate::Vec2;
 use crate::hand::landmark::{COUNT, INDEX_MCP, MIDDLE_MCP, PINKY_MCP, WRIST};
 
 const INPUTS: usize = COUNT * 2;
-const FIRST: usize = 512;
-const SECOND: usize = 384;
-const THIRD: usize = 192;
+const FIRST: usize = 1024;
+const SECOND: usize = 1024;
+const THIRD: usize = 128;
 const FOURTH: usize = 48;
 /// None of the shapes, palm, victory, fist, thumb up.
 pub const CLASSES: usize = 5;
@@ -17,18 +17,10 @@ const WEIGHTS: usize = (INPUTS + 1) * FIRST
     + (THIRD + 1) * FOURTH
     + (FOURTH + 1) * CLASSES;
 
-const BYTES: &[u8; WEIGHTS * 4] = include_bytes!("shapes.bin");
-#[allow(long_running_const_eval)] // Half a second, once per build.
-static NETWORK: [f32; WEIGHTS] = {
-    let mut out = [0.0; WEIGHTS];
-    let mut i = 0;
-    while i < WEIGHTS {
-        let b = i * 4;
-        out[i] = f32::from_le_bytes([BYTES[b], BYTES[b + 1], BYTES[b + 2], BYTES[b + 3]]);
-        i += 1;
-    }
-    out
-};
+#[cfg(target_endian = "big")]
+compile_error!("the numbers in shapes.bin have the little end first");
+// SAFETY: any four bytes are an f32, and both sides have the same size or this does not compile.
+static NETWORK: [f32; WEIGHTS] = unsafe { std::mem::transmute(*include_bytes!("shapes.bin")) };
 
 /// Adds up in eight lanes, which lets the compiler use the vector unit.
 fn dot(a: &[f32], b: &[f32]) -> f32 {

@@ -1,6 +1,8 @@
 package com.tecnolegend.tecnohandtracker
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONObject
 
 /** Shared state of the main process: what tracking does right now. Main thread only. */
@@ -40,6 +42,43 @@ object Tracker {
             notifyObservers()
         }
 
+    private var benchmark: Benchmark? = null
+    private var benchmarkProgress = 0f
+    private var benchmarkText = ""
+
+    /** Ends one that is still running. */
+    fun benchmark(context: Context, on: Boolean) {
+        stopBenchmark()
+        if (on) {
+            service?.stopTracking()
+            benchmarkProgress = 0f
+            benchmarkText = ""
+            val main = Handler(Looper.getMainLooper())
+            lateinit var started: Benchmark
+            started = Benchmark(context.applicationContext) { progress, text ->
+                main.post {
+                    if (benchmark === started) {
+                        benchmarkProgress = progress
+                        benchmarkText = text
+                        if (progress >= 1f) benchmark = null
+                        notifyObservers()
+                    }
+                }
+            }
+            benchmark = started
+            started.start()
+        }
+        notifyObservers()
+    }
+
+    /** The result of one that has ended stays. */
+    private fun stopBenchmark() {
+        val running = benchmark ?: return
+        running.cancel()
+        benchmark = null
+        benchmarkText = ""
+    }
+
     private var store: SettingsStore? = null
     private val observers = LinkedHashSet<Observer>()
 
@@ -55,6 +94,8 @@ object Tracker {
     }
 
     fun setState(state: State, error: String? = null) {
+        // Both at once would measure nonsense and make the cursor slow.
+        if (state == State.STARTING) stopBenchmark()
         if (this.state == state && this.error == error) return
         this.state = state
         this.error = error
@@ -77,6 +118,9 @@ object Tracker {
             .put("state", state.name.lowercase())
             .put("error", error ?: "")
             .put("accessibility", control != null)
+            .put("benchmark", benchmarkText)
+            .put("benchmark_progress", benchmarkProgress.toDouble())
+            .put("benchmark_running", benchmark != null)
         service?.tracker?.let {
             val s = it.stats.summary()
             json.put("delegate", it.detectorName)

@@ -1,6 +1,6 @@
 # Hand shape network
 
-`rust/core/src/shapes.bin` holds a network of 302,437 numbers (1.2 MB). It looks at the 21 hand points
+`rust/core/src/shapes.bin` holds a network of 1,231,269 numbers (4.9 MB). It looks at the 21 hand points
 and says whether they show a palm, a V, a fist, a thumb up, or none of these. It is trained on a
 computer, once. The app learns nothing on the phone and sends nothing anywhere.
 
@@ -27,7 +27,7 @@ Python 3.13 with numpy and torch 2.16.0, about seven minutes:
     python sizes.py annotations.zip sizes.json
     python prep.py hands.npz sizes.json aspect.npy
     (cd ../rust && cargo run -p tht-core --example grips) > grips.txt
-    python train.py hands.npz aspect.npy ../rust/core/src/shapes.bin 45 grips.txt 512,384,192,48
+    python train.py hands.npz aspect.npy ../rust/core/src/shapes.bin 45 grips.txt 1024,1024,128,48 own.npz
 
 ## Result
 
@@ -53,8 +53,24 @@ So it is better when the points shake and about the same when they do not.
 | palm | 64 of 66 | 62 of 66 |
 | half open hand taken for a palm | 56 of 64 | 0 of 64 |
 
-## Light hand detector
+Since 0.4.0 it is also trained with the points of 23 photos of the owner's hand, each turned, blurred and darkened many times
+(`own.npz` with the points P, the shape Y and the photo K; an eighth argument leaves photos out). Before, a thumb up with
+a bent hand was never recognized and a straight one in 75 %; now 98 and 100 %. A network that had not seen the straight one
+got it right in 100 %. `compare.py` on the people who were not in the training, limit 0.88:
 
-`light_detector.py` builds `hand_landmarker_light.task` for phones on which the full one is too slow.
-On the build computer it takes 5.3 ms instead of 9.2 ms per picture. On 60 photos the finger tip
-is off by 3.2 % of a palm length (median) compared to the full one.
+| | 1.2 MB, before | 1.2 MB, own hand | 4.9 MB, own hand |
+|---|---|---|---|
+| no noise: palm, V, fist, thumb up | 99.5, 99.0, 97.8, 98.2 % | 99.5, 99.1, 97.6, 97.9 % | 99.5, 99.0, 98.0, 97.9 % |
+| noise 0.06 | 97.0, 98.4, 95.9, 96.9 % | 96.8, 98.4, 95.6, 96.0 % | 97.0, 98.4, 96.4, 96.1 % |
+| other gestures taken for one | 0.12 % | 0.11 % | 0.12 % |
+
+The larger network is hardly better. It takes 0.08 ms on the build computer.
+
+## Compact hand model
+
+    python compact_points.py hand_landmarker.task crops.npy hand_points_compact.tflite
+    python refit_points.py hand_landmarker.task hand_points_compact.tflite many_crops.npy
+
+The first makes the 8-bit model, the second trains its last layers again so that the points agree with
+the exact model. Without that, touching fingertips seem far apart. The crops used were 1,290 of
+MediaPipe's test photos, turned, mirrored and darkened, and 1,263 of the owner's hand.

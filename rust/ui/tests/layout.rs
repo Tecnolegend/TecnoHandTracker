@@ -123,12 +123,13 @@ fn text_rects(shape: &Shape, out: &mut Vec<(String, Rect)>) {
     }
 }
 
-const PAGES: [Page; 5] = [
+const PAGES: [Page; 6] = [
     Page::Home,
     Page::Onboarding,
     Page::Guide,
     Page::Calibration,
     Page::Settings,
+    Page::Benchmark,
 ];
 
 #[test]
@@ -238,4 +239,21 @@ fn a_change_is_saved_and_not_undone_by_an_old_echo() {
     h.frame(vec![]);
     h.tap("Left");
     assert_eq!(h.commands.len(), 1, "the choice jumped back");
+}
+
+#[test]
+fn the_benchmark_shows_its_result_and_ends_with_the_page() {
+    let mut h = Harness::new(PORTRAIT, true);
+    h.open(Page::Benchmark);
+    h.tap("Start the test");
+    assert_eq!(h.commands, [Command::Benchmark(true)]);
+    h.model.status.benchmark_running = true;
+    h.model.status.benchmark_progress = 0.5;
+    h.model.status.benchmark = "Speed: 21.5 ms".into();
+    h.frame(vec![]);
+    h.frame(vec![]);
+    assert!(h.shows("Speed: 21.5 ms"), "{:?}", h.texts);
+    h.commands.clear();
+    h.open(Page::Settings);
+    assert_eq!(h.commands, [Command::Benchmark(false)]);
 }

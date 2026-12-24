@@ -64,6 +64,11 @@ pub struct Status {
     pub fps: f32,
     pub inference_ms: f32,
     pub total_ms: f32,
+    /// What the benchmark found so far.
+    pub benchmark: String,
+    /// 0 to 1.
+    pub benchmark_progress: f32,
+    pub benchmark_running: bool,
 }
 
 /// One camera result while practising. See `Frame.kt` for the layout.
@@ -130,6 +135,7 @@ pub enum Command {
     Stop,
     Pause,
     Resume,
+    Benchmark(bool),
     SaveSettings(Box<Settings>),
     /// While on, gestures are reported but do not control the phone.
     Practice(bool),
@@ -149,6 +155,8 @@ impl Command {
             Self::Stop => "stop",
             Self::Pause => "pause",
             Self::Resume => "resume",
+            Self::Benchmark(true) => "benchmark_on",
+            Self::Benchmark(false) => "benchmark_off",
             Self::SaveSettings(s) => return ("save_settings", s.to_json()),
             Self::Practice(true) => "practice_on",
             Self::Calibrate => "calibrate_on",

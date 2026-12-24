@@ -119,6 +119,9 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
                 &mut s.show_hud,
             );
         });
+        if theme::link_row(ui, "Benchmark", "Test speed, accuracy and battery use") {
+            cx.next = Some(Page::Benchmark);
+        }
         ui.add_space(8.0);
         if theme::secondary(ui, "Reset all settings") {
             *s = Settings {

@@ -46,6 +46,8 @@ class CoreService : Service() {
         override fun setPaused(paused: Boolean) = onMain { Tracker.service?.setUserPaused(paused) }
 
         override fun stopTracking() = onMain { Tracker.service?.stopTracking() }
+
+        override fun benchmark(on: Boolean) = onMain { Tracker.benchmark(this@CoreService, on) }
     }
 
     private fun onMain(work: () -> Unit) {
@@ -72,6 +74,8 @@ class CoreService : Service() {
     override fun onBind(intent: Intent): IBinder = binder
 
     override fun onDestroy() {
+        // Without the screens Android may stop this process or slow it down.
+        Tracker.benchmark(this, false)
         detach()
         super.onDestroy()
     }

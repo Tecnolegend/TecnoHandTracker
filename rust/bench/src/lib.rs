@@ -6,7 +6,7 @@
 pub mod scene;
 
 use scene::{Extra, FPS, HEIGHT, Painter, SCENES, Shape, WIDTH};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use tht_core::flow::Follower;
 use tht_core::grain::Picture;
@@ -41,7 +41,7 @@ struct Pending {
     ready: f64,
 }
 
-#[derive(Clone, Default, Debug, Serialize)]
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub struct Result {
     pub name: String,
     /// Pictures the detector got, and those with a hand.

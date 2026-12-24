@@ -1,9 +1,11 @@
+mod benchmark;
 mod calibration;
 mod guide;
 mod home;
 mod onboarding;
 mod settings;
 
+pub use benchmark::benchmark;
 pub use calibration::Calibration;
 pub use guide::Guide;
 pub use home::home;

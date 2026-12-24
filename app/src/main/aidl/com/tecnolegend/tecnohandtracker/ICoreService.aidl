@@ -16,4 +16,6 @@ interface ICoreService {
     void saveSettings(String json);
     void setPaused(boolean paused);
     void stopTracking();
+    /** Stops tracking first. The result is part of the status. False ends it. */
+    void benchmark(boolean on);
 }
