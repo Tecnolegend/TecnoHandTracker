@@ -1,7 +1,7 @@
 //! Ties everything together: one camera frame in, cursor and event out.
 
 use crate::aim::{Aim, Target};
-use crate::gesture::{Event, Finger, Hold, HoldDetector, PinchDetector};
+use crate::gesture::{Event, Finger, Hold, HoldDetector, PinchDetector, grip_limit};
 use crate::hand::landmark::{INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use crate::mapping::clamp_unit;
 use crate::scroll::{Wheel, WheelDetector};
@@ -23,6 +23,8 @@ pub struct Output {
     /// With `Event::Up`: how fast the finger was, in screens per second, if it was a flick.
     pub fling: Vec2,
     pub paused: bool,
+    /// The finger that touches the thumb.
+    pub grip: Option<Finger>,
     /// The button or icon that a tap would hit, if auto aim found one.
     pub target: Option<Target>,
 }
@@ -461,6 +463,7 @@ impl Engine {
             event,
             touch: self.touch.map_or(self.cursor, |t| t.finger),
             paused: self.paused,
+            grip: self.pinch.held(),
             ..Default::default()
         }
     }
@@ -533,7 +536,7 @@ impl Engine {
             self.busy_at = time;
         }
         let points = hand.is_pointing(self.awake);
-        let ready = points || hand.is_ready_to_scroll(self.settings.pinch);
+        let ready = points || hand.is_ready_to_scroll(grip_limit(self.settings.pinch));
         self.pointing = if ready { self.pointing + 1 } else { 0 };
         let wakes = !self.awake && self.pointing >= WAKES;
         if wakes {
@@ -663,7 +666,7 @@ impl Engine {
     /// The index finger is a mouse wheel. Which finger the thumb holds decides the direction:
     /// the middle finger for down, the ring finger for up.
     fn wheel(&mut self, hand: &Hand, up: bool, time: f64) -> (Event, Option<Vec2>, Vec2) {
-        let lift = hand.index_lift();
+        let lift = hand.index_reach();
         let mut s = self.scroll.unwrap_or(Scroll {
             wheel: WheelDetector::new(lift, time),
             start: self.cursor,

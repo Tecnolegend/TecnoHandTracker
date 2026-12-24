@@ -33,7 +33,10 @@ object Frame {
     const val TARGET_TOP = 17
     const val TARGET_RIGHT = 18
     const val TARGET_BOTTOM = 19
-    const val LANDMARKS = 20
+
+    /** Finger that touches the thumb: 0 for none, 1 index, 2 middle, 3 ring. */
+    const val GRIP = 20
+    const val LANDMARKS = 21
 
     const val LANDMARK_COUNT = 21
     /** Input: x and y of every landmark, then x, y and z of every world landmark. */

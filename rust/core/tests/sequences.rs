@@ -1282,3 +1282,80 @@ fn a_click_near_the_camera_is_not_a_drag() {
         assert_eq!(p.story(), [Event::Tap], "{frames}");
     }
 }
+
+/// A hand in space whose index finger is bent by `curl` degrees and whose thumb touches the middle
+/// finger (`grip` 1) or ring finger (2), which is bent by `fold`. `tilt` leans it to the camera.
+fn gripping(curl: f32, grip: usize, fold: f32, tilt: f32) -> Hand {
+    let mut s = [[0.0f32; 3]; 21];
+    let knuckles = [(-0.25, -0.95), (0.0, -1.0), (0.2, -0.93), (0.38, -0.82)];
+    for (f, (x, y)) in knuckles.into_iter().enumerate() {
+        let bend = if f == 0 {
+            [curl * 0.6, curl, curl * 0.6]
+        } else if f == grip {
+            [fold, fold, fold * 0.4]
+        } else {
+            [20.0, 20.0, 10.0]
+        };
+        let (mut at, mut angle) = ([x, y, 0.0], 0.0f32);
+        s[5 + f * 4] = at;
+        for (j, long) in [0.45, 0.28, 0.22].into_iter().enumerate() {
+            angle += bend[j].to_radians();
+            at = [
+                at[0],
+                at[1] - angle.cos() * long,
+                at[2] - angle.sin() * long,
+            ];
+            s[6 + f * 4 + j] = at;
+        }
+    }
+    let tip = s[8 + grip * 4];
+    let thumb = [tip[0] - 0.06, tip[1] + 0.06, tip[2] + 0.02];
+    for (j, share) in [0.3, 0.55, 0.8, 1.0].into_iter().enumerate() {
+        s[1 + j] = thumb.map(|v| v * share);
+    }
+    let (sin, cos) = tilt.to_radians().sin_cos();
+    let space = s.map(|[x, y, z]| [x, y * cos - z * sin, y * sin + z * cos].map(|v| v * 0.09));
+    let points = space.map(|[x, y, _]| Vec2::new(0.5 + x * 2.0, 0.6 + y * 2.0));
+    Hand::from_camera(&points, 1000.0, 1000.0, tht_core::Rotation::Deg0, false).with_space(&space)
+}
+
+/// The owner's hand in daily use, unlike in the first films: the gripping finger is bent and the
+/// hand leans forwards or backwards. The app then did not scroll at all.
+#[test]
+fn a_bent_or_tilted_hand_scrolls_too() {
+    for (grip, sign) in [(1, -1.0), (2, 1.0)] {
+        for (fold, tilt, pinch) in [
+            (45.0, 0.0, 0.27),
+            (65.0, 0.0, 0.27),
+            (45.0, 30.0, 0.27),
+            (45.0, -30.0, 0.27),
+            (45.0, 0.0, 0.15),
+        ] {
+            let mut p = Player::with(Settings {
+                pinch,
+                ..Settings::default()
+            });
+            point(&mut p);
+            for i in 0..150 {
+                let t = i as f64 / 30.0;
+                // Five strokes, one per second.
+                let curl = ((t % 1.0 - 0.5) / 0.4 * std::f64::consts::PI)
+                    .sin()
+                    .max(0.0);
+                let curl = if t % 1.0 > 0.5 {
+                    curl as f32 * 50.0
+                } else {
+                    0.0
+                };
+                p.feed(Some(&gripping(curl, grip, fold, tilt)));
+            }
+            let up = directions(&p);
+            assert_eq!(
+                up.len(),
+                5,
+                "grip {grip} fold {fold} tilt {tilt} pinch {pinch}"
+            );
+            assert!(up.iter().all(|d| d * sign > 0.0), "{up:?}");
+        }
+    }
+}

@@ -89,7 +89,8 @@ const EXTENDED: f32 = 1.12;
 const POINTING: f32 = 1.2;
 const POINTING_UP: f32 = 0.35;
 /// An index finger raised to scroll is this far above thumb and knuckle, in palm lengths.
-const RAISED: f32 = 0.5;
+const RAISED: f32 = 0.45;
+const RAISED_UP: f32 = 0.3;
 /// Limits for a shape that is already being held.
 const STILL_OPEN: f32 = 1.03;
 const STILL_CURLED: f32 = 1.03;
@@ -100,12 +101,23 @@ const DEPTH_ERROR: f32 = 0.12;
 /// A finger curled tighter than this cannot be pinching. When pointing, the thumb often
 /// rests on the curled middle finger, which must not count.
 const CAN_PINCH: f32 = 0.78;
+/// Middle and ring finger may be bent this much if the thumb is at the very tip.
+const BENT: f32 = 0.66;
+/// At the tip means that it is this much nearer than the next joints. The thumb of a pointing hand
+/// rests on the side of the finger.
+const AT_TIP: f32 = 0.6;
 
 /// The network has to be this sure of a shape. Clear ones reach more than 0.95.
 const SURE: f32 = 0.88;
 
 fn length(a: [f32; 3], b: [f32; 3]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
+}
+
+fn palm_in_space(s: &[[f32; 3]; COUNT]) -> f32 {
+    length(s[WRIST], s[MIDDLE_MCP])
+        .max(length(s[INDEX_MCP], s[PINKY_MCP]) * 1.3)
+        .max(1e-6)
 }
 
 impl Hand {
@@ -174,10 +186,35 @@ impl Hand {
         self.gap(INDEX_TIP)
     }
 
-    /// How far the index finger is raised from the thumb, in palm lengths. Only in the image:
-    /// that is steadier than space, and a scroll needs movement rather than exact distance.
+    /// How far the index finger is raised from the thumb, in palm lengths.
     pub fn index_lift(&self) -> f32 {
-        self.distance(THUMB_TIP, INDEX_TIP) / self.palm_size()
+        let flat = self.distance(THUMB_TIP, INDEX_TIP) / self.palm_size();
+        // In the picture the finger looks shorter when the hand tilts towards the camera.
+        self.space.as_ref().map_or(flat, |s| {
+            flat.max(length(s[THUMB_TIP], s[INDEX_TIP]) / palm_in_space(s))
+        })
+    }
+
+    /// How far the index finger is stretched, in palm lengths, for scrolling. The way to the thumb
+    /// alone is not enough: it grows again when a bent finger curls on past the thumb. How far the
+    /// finger reaches beyond its knuckle keeps falling.
+    pub fn index_reach(&self) -> f32 {
+        let along =
+            |up: Vec2, tip: Vec2| (tip.x * up.x + tip.y * up.y) / up.x.hypot(up.y).max(1e-6);
+        let away = |from: usize, to: usize| {
+            let d = self.points[to] - self.points[from];
+            Vec2::new(d.x * self.aspect, d.y)
+        };
+        let flat = along(away(WRIST, INDEX_MCP), away(INDEX_MCP, INDEX_TIP)) / self.palm_size();
+        let beyond = self.space.as_ref().map_or(flat, |s| {
+            let up: [f32; 3] = std::array::from_fn(|c| s[INDEX_MCP][c] - s[WRIST][c]);
+            let long = length(s[INDEX_MCP], s[WRIST]).max(1e-6);
+            let along: f32 = (0..3)
+                .map(|c| (s[INDEX_TIP][c] - s[INDEX_MCP][c]) * up[c])
+                .sum();
+            flat.max(along / long / palm_in_space(s))
+        });
+        self.index_lift() * 0.4 + beyond * 0.6
     }
 
     /// The thumb points up, clearly above the other fingers.
@@ -204,9 +241,7 @@ impl Hand {
     fn gap(&self, tip: usize) -> f32 {
         let flat = self.distance(THUMB_TIP, tip) / self.palm_size();
         self.space.map_or(flat, |s| {
-            let palm =
-                length(s[WRIST], s[MIDDLE_MCP]).max(length(s[INDEX_MCP], s[PINKY_MCP]) * 1.3);
-            flat.max(length(s[THUMB_TIP], s[tip]) / palm - DEPTH_ERROR)
+            flat.max(length(s[THUMB_TIP], s[tip]) / palm_in_space(&s) - DEPTH_ERROR)
         })
     }
 
@@ -225,11 +260,21 @@ impl Hand {
     }
 
     pub fn middle_can_pinch(&self) -> bool {
-        self.straightness(MIDDLE_TIP, MIDDLE_PIP) > CAN_PINCH
+        self.can_grip(MIDDLE_TIP, MIDDLE_PIP)
     }
 
     pub fn ring_can_pinch(&self) -> bool {
-        self.straightness(RING_TIP, RING_PIP) > CAN_PINCH
+        self.can_grip(RING_TIP, RING_PIP)
+    }
+
+    fn can_grip(&self, tip: usize, pip: usize) -> bool {
+        let straight = self.straightness(tip, pip);
+        let away = |joint| match &self.space {
+            Some(s) => length(s[THUMB_TIP], s[joint]),
+            None => self.distance(THUMB_TIP, joint),
+        };
+        let at_tip = || away(tip) < AT_TIP * away(tip - 1).min(away(pip));
+        straight > CAN_PINCH || (straight > BENT && at_tip())
     }
 
     fn straightness(&self, tip: usize, pip: usize) -> f32 {
@@ -288,7 +333,7 @@ impl Hand {
         let up = self.points[INDEX_MCP].y - self.points[INDEX_TIP].y;
         let grips = (self.middle_pinch() < touching && self.middle_can_pinch())
             || (self.ring_pinch() < touching && self.ring_can_pinch());
-        grips && self.index_lift() > RAISED && up > RAISED * self.palm_size()
+        grips && self.index_lift() > RAISED && up > RAISED_UP * self.palm_size()
     }
 
     /// How sure the network is that the hand shows this.

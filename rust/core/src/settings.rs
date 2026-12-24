@@ -132,6 +132,8 @@ pub struct Settings {
     pub reduce_motion: bool,
     pub battery_saver: bool,
     pub show_hud: bool,
+    /// Draws the detected hand in a corner of the screen.
+    pub show_hand: bool,
     pub onboarded: bool,
 }
 
@@ -150,6 +152,7 @@ impl Default for Settings {
             reduce_motion: false,
             battery_saver: false,
             show_hud: false,
+            show_hand: false,
             onboarded: false,
         }
     }

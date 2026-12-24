@@ -16,6 +16,10 @@ class FrameMailbox {
         var paused = false
         var sensorNs = 0L
         val target = FloatArray(4)
+        var hasHand = false
+        var hold = 0
+        var grip = 0
+        val landmarks = FloatArray(Frame.LANDMARK_COUNT * 2)
         var eventCount = 0
         val events = IntArray(CAPACITY)
         val actions = IntArray(CAPACITY)
@@ -41,6 +45,10 @@ class FrameMailbox {
         s.paused = frame.get(Frame.PAUSED) != 0f
         s.sensorNs = sensorNs
         for (i in 0 until 4) s.target[i] = frame.get(Frame.TARGET_LEFT + i)
+        s.hasHand = frame.get(Frame.PINCH_DISTANCE) >= 0f
+        s.hold = frame.get(Frame.HOLD).toInt()
+        s.grip = frame.get(Frame.GRIP).toInt()
+        for (i in s.landmarks.indices) s.landmarks[i] = frame.get(Frame.LANDMARKS + i)
         val event = frame.get(Frame.EVENT).toInt()
         if (event != Frame.NONE) add(s, event, frame)
         val notify = !waiting

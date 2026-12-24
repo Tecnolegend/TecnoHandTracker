@@ -233,6 +233,33 @@ class ControlTest {
         device.setSettings("""{"onboarded":true}""")
     }
 
+    @Test
+    fun theHandIsDrawnOnlyWhileSwitchedOn() {
+        val label = { Tracker.control!!.handLabel }
+        send(Frame.NONE, 0.5f, 0.5f)
+        SystemClock.sleep(300)
+        assertEquals(null, label())
+        device.setSettings("""{"onboarded":true,"show_hand":true}""")
+        for (i in 0 until Frame.LANDMARK_COUNT) {
+            // Every finger is a column of four points above the wrist.
+            val finger = (i - 1) / 4
+            val along = (i - 1) % 4
+            frame.put(Frame.LANDMARKS + i * 2, if (i == 0) 0.5f else 0.25f + finger * 0.12f)
+            frame.put(Frame.LANDMARKS + i * 2 + 1, if (i == 0) 0.9f else 0.6f - along * 0.1f)
+        }
+        for ((grip, name) in listOf(0 to "Pointing", 1 to "Click or drag", 2 to "Scroll down", 3 to "Scroll up")) {
+            frame.put(Frame.GRIP, grip.toFloat())
+            send(Frame.NONE, 0.5f, 0.5f)
+            device.waitUntil(name) { label() == name }
+        }
+        device.screenshot("hand")
+        frame.put(Frame.PINCH_DISTANCE, -1f)
+        send(Frame.NONE, 0.5f, 0.5f)
+        device.waitUntil("no hand") { label() == "No hand" }
+        device.setSettings("""{"onboarded":true}""")
+        device.waitUntil("hidden") { label() == null }
+    }
+
     private fun withAutoAim(test: (ControlService) -> Unit) {
         val control = Tracker.control!!
         device.instrument { Tracker.setState(Tracker.State.RUNNING) }

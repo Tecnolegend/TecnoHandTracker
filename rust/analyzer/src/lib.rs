@@ -60,6 +60,7 @@ pub struct Analyzer {
     cut: Vec<u8>,
     clean: Vec<u8>,
     grain: f32,
+    looks: u32,
 }
 
 impl Analyzer {
@@ -95,12 +96,18 @@ impl Analyzer {
             cut: vec![0; POINTS * POINTS * 4],
             clean: vec![0; POINTS * POINTS * 4],
             grain: 0.0,
+            looks: 0,
         })
     }
 
     /// Grain in what the model saw of the last picture.
     pub fn grain(&self) -> f32 {
         self.grain
+    }
+
+    /// How often a model ran for the last picture. Each time takes about as long.
+    pub fn looks(&self) -> u32 {
+        self.looks
     }
 
     /// The next picture shows something else.
@@ -113,6 +120,7 @@ impl Analyzer {
     /// `turn` is the clockwise turn in quarters that makes the picture upright. `time` is in
     /// seconds.
     pub fn find(&mut self, picture: Picture, turn: u8, time: f64) -> Result<Option<Found>, String> {
+        self.looks = 0;
         if let Some(square) = self.square.take() {
             let ahead = self.last.map_or(Vec2::default(), |(_, then, speed)| {
                 let gap = time - then;
@@ -165,6 +173,7 @@ impl Analyzer {
         let cut = Picture::new(&self.cut, FINDER, FINDER, FINDER * 4).expect("right size");
         self.grain = self.cleaner.clean(cut, &mut self.clean[..size]);
         fill(self.finder.input(), &self.clean[..size]);
+        self.looks += 1;
         self.finder.run()?;
         let (places, scores) = (self.finder.output(0), self.finder.output(1));
         let limit = -(1.0 / PALM - 1.0f32).ln();
@@ -224,6 +233,7 @@ impl Analyzer {
         // Cleaning would blur the fingertip more than the grain that averaging leaves disturbs.
         self.grain = cut.grain();
         fill(self.points.input(), &self.cut);
+        self.looks += 1;
         self.points.run()?;
         let sure = self.points.output(1)[0];
         if sure.is_nan() || sure < limit {

@@ -57,6 +57,7 @@ class ControlService : AccessibilityService() {
         val target = TargetView(context)
         val cursor = CursorView(context)
         val hud = TextView(context)
+        val hand = HandView(context)
 
         private val origin = IntArray(2)
         private var measuring = false
@@ -81,6 +82,11 @@ class ControlService : AccessibilityService() {
             hudParams.topMargin = (64 * dp).toInt()
             hudParams.leftMargin = pad
             addView(hud, hudParams)
+            val handParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+            handParams.gravity = Gravity.TOP or Gravity.END
+            handParams.topMargin = (64 * dp).toInt()
+            handParams.rightMargin = pad
+            addView(hand, handParams)
             addView(target, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             addView(cursor, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
@@ -161,6 +167,8 @@ class ControlService : AccessibilityService() {
         updateScanner(transitions.autoAim)
         overlay?.target?.setColor(transitions.cursorColor)
         overlay?.cursor?.setStyle(transitions.cursorShape, transitions.cursorColor, transitions.cursorSize)
+        overlay?.hand?.setColor(transitions.cursorColor)
+        if (!transitions.showHand) overlay?.hand?.hide()
         main.removeCallbacks(updateHud)
         updateHud.run()
     }
@@ -222,6 +230,7 @@ class ControlService : AccessibilityService() {
             requestSmoothScreen(!transitions.batterySaver)
             overlay.measureLatency(frame.sensorNs)
         }
+        if (transitions.showHand) overlay.hand.show(frame)
         val t = frame.target
         if (frame.visible && !LandmarkFeed.isPractice) {
             val left = overlay.offsetX()
@@ -340,6 +349,7 @@ class ControlService : AccessibilityService() {
         overlay?.target?.hide()
         requestSmoothScreen(false)
         overlay?.hud?.visibility = android.view.View.GONE
+        overlay?.hand?.hide()
     }
 
     private fun onOutsideTouch() {
@@ -366,6 +376,9 @@ class ControlService : AccessibilityService() {
         val home = app in launchers
         if (home != wasHome || !home) wave(opening = !home)
     }
+
+    /** For tests: what the picture of the hand says, or null while it is hidden. */
+    val handLabel: String? get() = overlay?.hand?.takeIf { it.visibility == android.view.View.VISIBLE }?.label
 
     /** For tests: screenshots are too slow to catch it reliably. */
     val isWavePlaying: Boolean get() = overlay?.transition?.visibility == android.view.View.VISIBLE

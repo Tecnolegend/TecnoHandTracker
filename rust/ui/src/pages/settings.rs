@@ -118,6 +118,12 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
                 "Frame rate and delay above other apps.",
                 &mut s.show_hud,
             );
+            changed |= theme::switch(
+                ui,
+                "Show my hand",
+                "Draws your hand live in a corner, with the gesture it recognizes.",
+                &mut s.show_hand,
+            );
         });
         if theme::link_row(ui, "Benchmark", "Test speed, accuracy and battery use") {
             cx.next = Some(Page::Benchmark);

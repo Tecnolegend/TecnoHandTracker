@@ -57,6 +57,7 @@ class SettingsStore(context: Context) {
         val cursorSize = cursor.getDouble("size").toFloat()
         val autoAim = root.getBoolean("auto_aim")
         val showHud = root.getBoolean("show_hud")
+        val showHand = root.getBoolean("show_hand")
         val onboarded = root.getBoolean("onboarded")
     }
 

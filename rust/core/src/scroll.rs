@@ -13,20 +13,23 @@ pub enum Wheel {
     End(f32),
 }
 
-/// Finger movement that starts a stroke. In the owner's films a resting finger wanders by up to
-/// 0.12, and small quick curls are 0.2.
-const START: f32 = 0.17;
+/// Finger movement that starts a stroke, in units of [`crate::Hand::index_reach`]. The smallest curls of the owner
+/// are 0.18.
+const START: f32 = 0.13;
 /// A curl is at least this fast, per second. Slower is a hand that relaxes.
 const CURL_SPEED: f32 = 0.8;
 /// The hand may move this much meanwhile, as a share of the finger movement. More means that the
 /// hand moves and not the finger.
 const STEADY: f32 = 0.6;
+/// How quickly that movement is forgotten, in seconds. Before the curl it does not matter, or the
+/// trembling of a raised hand would add up.
+const SHAKEN_MEMORY: f64 = 0.25;
 /// Closing thumb and middle finger moves the index finger too. That is not a stroke.
 const SETTLE: f64 = 0.2;
 /// How quickly older positions are forgotten, so slow drift never becomes a stroke.
 const MEMORY: f64 = 0.6;
 /// The finger was already this much lower in the picture before, or it may be one wrong picture.
-const BEGUN: f32 = 0.04;
+const BEGUN: f32 = 0.03;
 /// A stroke ends when the finger turns back this far...
 const TURNED: f32 = 0.05;
 /// ...or slows down to this share of its top speed.
@@ -45,11 +48,11 @@ struct Stroke {
 pub struct WheelDetector {
     since: f64,
     time: f64,
-    /// Distance between thumb and index fingertip.
+    /// How far the index finger is stretched.
     lift: f32,
     /// The value before, because one wrong picture is not a curl.
     before: (f32, f64),
-    /// How far the hand moved since the finger was highest.
+    /// How far the hand moved lately, since the finger was highest.
     shaken: f32,
     /// Highest recent position. The finger has to come back up before the next stroke.
     high: f32,
@@ -102,7 +105,7 @@ impl WheelDetector {
         self.shaken = if self.high <= raised {
             0.0
         } else {
-            self.shaken + moved
+            self.shaken * (-dt / SHAKEN_MEMORY).exp() as f32 + moved
         };
         let curled = self.high - lift;
         let speed = (before.0 - lift) / (time - before.1).max(1e-3) as f32;

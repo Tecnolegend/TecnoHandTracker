@@ -90,6 +90,13 @@ const WIDE_MEMORY: f64 = 0.8;
 const CLEARLY_RING: f32 = 0.15;
 /// How quickly the tightest distance is forgotten, per frame. Grip changes during a long drag.
 const FORGET: f32 = 0.05;
+/// The smallest limit for the grips that scroll.
+const GRIP: f32 = 0.29;
+
+/// Middle and ring finger rarely touch the thumb as closely as the index finger that was calibrated.
+pub fn grip_limit(threshold: f32) -> f32 {
+    threshold.max(GRIP)
+}
 
 #[derive(Clone, Copy, Debug)]
 struct Pinch {
@@ -128,7 +135,11 @@ impl PinchDetector {
                 .distance
                 .min(p.tightest + (p.distance - p.tightest) * FORGET);
             // The moving index finger shakes the grip of the others while scrolling.
-            let slack = if p.finger == Finger::Index { 0.0 } else { 0.08 };
+            let (slack, threshold) = if p.finger == Finger::Index {
+                (0.0, threshold)
+            } else {
+                (0.08, grip_limit(threshold))
+            };
             let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY) + slack;
             p.opened = if p.distance > limit { p.opened + 1 } else { 0 };
             if p.opened >= FRAMES || p.distance > threshold * WIDE_OPEN {
@@ -153,7 +164,8 @@ impl PinchDetector {
             };
             *widest = faded.max(distance);
         }
-        let closed = |i: usize| distances[i] < threshold.min(self.widest[i] - CLOSED_BY);
+        let limits = [threshold, grip_limit(threshold), grip_limit(threshold)];
+        let closed = |i: usize| distances[i] < limits[i].min(self.widest[i] - CLOSED_BY);
         let index = closed(0) && hand.index_can_pinch();
         // Many people hold the ring finger down with the thumb when they show two fingers.
         let shows = hand.pose().is_some();
@@ -189,6 +201,11 @@ impl PinchDetector {
 
     pub fn is_held(&self) -> bool {
         self.held.is_some()
+    }
+
+    /// The finger that touches the thumb.
+    pub fn held(&self) -> Option<Finger> {
+        self.held.map(|p| p.finger)
     }
 
     /// The fingers have started to let go.

@@ -71,7 +71,12 @@ fn main() {
             let from = Instant::now();
             let found = analyzer.find(picture, 0, run.time()).unwrap();
             let took = from.elapsed().as_secs_f64();
-            (found.map(|f| (f.points, f.world)), on_phone(took, &slower))
+            // `x25` counts 25 ms every time a model runs.
+            let seconds = match slower.strip_prefix('x') {
+                Some(ms) => f64::from(analyzer.looks()) * ms.parse::<f64>().unwrap() / 1000.0,
+                None => on_phone(took, &slower),
+            };
+            (found.map(|f| (f.points, f.world)), seconds)
         })
     };
     let mut results = vec![];
