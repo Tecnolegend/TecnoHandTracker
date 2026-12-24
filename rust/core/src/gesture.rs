@@ -132,8 +132,14 @@ impl PinchDetector {
             let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY) + slack;
             p.opened = if p.distance > limit { p.opened + 1 } else { 0 };
             if p.opened >= FRAMES || p.distance > threshold * WIDE_OPEN {
+                let mut widest = distances;
+                // From one scrolling finger to the other, which may have been near all along.
+                if p.finger != Finger::Index {
+                    widest[1] = f32::INFINITY;
+                    widest[2] = f32::INFINITY;
+                }
                 *self = Self {
-                    widest: distances,
+                    widest,
                     ..Self::default()
                 };
             }
@@ -149,10 +155,13 @@ impl PinchDetector {
         }
         let closed = |i: usize| distances[i] < threshold.min(self.widest[i] - CLOSED_BY);
         let index = closed(0) && hand.index_can_pinch();
-        let ring = closed(2)
+        // Many people hold the ring finger down with the thumb when they show two fingers.
+        let shows = hand.pose().is_some();
+        let ring = !shows
+            && closed(2)
             && hand.ring_can_pinch()
             && distances[2] + CLEARLY_RING < distances[1].min(distances[0]);
-        let middle = !ring && closed(1) && hand.middle_can_pinch();
+        let middle = !ring && !shows && closed(1) && hand.middle_can_pinch();
         if !index && !middle && !ring {
             self.closed = 0;
             return None;

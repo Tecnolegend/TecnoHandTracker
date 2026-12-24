@@ -1,7 +1,7 @@
 //! Plays landmark sequences through the engine, the way the camera would.
 
 use tht_core::pose::{self, Shape};
-use tht_core::{Action, Engine, Event, Hand, Hold, Output, Settings, Target, Vec2};
+use tht_core::{Action, Engine, Event, Hand, Hold, Output, Settings, Target, Vec2, landmark};
 
 const FPS: f64 = 30.0;
 const PALM: f32 = 0.15;
@@ -1128,4 +1128,36 @@ fn one_wrong_picture_does_not_stop_the_cursor_for_good() {
         let (right, wrong) = (play(false), play(true));
         assert!(right.distance(wrong) < 0.08, "{late}: {right:?} {wrong:?}");
     }
+}
+
+/// The ring finger may stay near the thumb while the middle finger holds it.
+#[test]
+fn a_ring_finger_that_was_near_all_along_can_scroll_up() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 6);
+    p.hold(Shape::MiddlePinch, CENTER, 0.25);
+    wheel(&mut p, Shape::MiddlePinch, ramp(1.0, 0.0), 0.3);
+    wheel(&mut p, Shape::MiddlePinch, ramp(0.0, 1.0), 0.3);
+    // Straight from one finger to the other, without letting go in between.
+    p.hold(Shape::RingPinch, CENTER, 0.5);
+    wheel(&mut p, Shape::RingPinch, ramp(1.0, 0.0), 0.3);
+    wheel(&mut p, Shape::RingPinch, ramp(0.0, 1.0), 0.3);
+    assert_eq!(directions(&p), [-1.0, 1.0]);
+}
+
+/// Many people keep the ring finger down with the thumb when they show two fingers.
+#[test]
+fn two_fingers_count_although_the_thumb_holds_the_ring_finger() {
+    let mut p = Player::new();
+    let mut points = pose::points(Shape::Victory);
+    points[landmark::RING_TIP] = points[landmark::RING_PIP] + Vec2::new(0.0, 0.12);
+    points[landmark::THUMB_TIP] = points[landmark::RING_TIP] + Vec2::new(-0.12, 0.05);
+    let hand = pose::place(&points, CENTER, PALM);
+    assert_eq!(hand.pose(), Some(tht_core::Pose::Victory));
+    assert!(hand.ring_pinch() < Settings::default().pinch && hand.ring_can_pinch());
+    for _ in 0..45 {
+        p.feed(Some(&hand));
+    }
+    assert_eq!(p.events(), [Event::Trigger(Action::Recents)]);
 }
