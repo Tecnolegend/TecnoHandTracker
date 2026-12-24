@@ -109,9 +109,9 @@ pub fn cursor(painter: &Painter, center: Pos2, scale: f32, pinch: f32, style: &C
         CursorShape::Arrow => {
             let k = scale * (1.0 - 0.2 * pinch);
             let at = |(x, y): (f32, f32)| center + Vec2::new(x, y) * k;
-            painter.add(Shape::closed_line(outline.clone(), edge));
             // Two convex parts, because egui fills only those correctly.
             let outline: Vec<_> = ARROW.iter().copied().map(at).collect();
+            painter.add(Shape::closed_line(outline.clone(), edge));
             for part in [[0, 1, 2], [0, 2, 3]] {
                 let points = part.map(|i| outline[i]).to_vec();
                 painter.add(Shape::convex_polygon(points, color, Stroke::NONE));
