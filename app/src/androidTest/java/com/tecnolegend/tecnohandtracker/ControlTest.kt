@@ -123,7 +123,10 @@ class ControlTest {
             send(Frame.UP, 0.5f, 0.48f, flingY = -1f)
             device.waitUntil("up") { MotionEvent.ACTION_UP in actions() }
             // One screen per second for 80 ms after the last position.
-            assertEquals("stroke $stroke", screen.height() * 0.40f, log.touches.last().y, 6f)
+            // Android may report it 8 ms ahead. A slow device plays all 0.2 screens of the way
+            // in those 80 ms: 0.02 screens ahead.
+            val end = log.touches.last().y / screen.height()
+            assertTrue("stroke $stroke ended at $end", end in 0.375f..0.405f)
             assertTrue("${actions()}", MotionEvent.ACTION_CANCEL !in actions())
         }
         // Clicks are not checked: this page is one big button that does not scroll, and Android
