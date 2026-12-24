@@ -9,7 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** Records the touches it gets. Only in debug builds, for ControlTest. */
 class TouchLogActivity : ComponentActivity() {
-    class Touch(val action: Int, val x: Float, val y: Float)
+    class Touch(val action: Int, val x: Float, val y: Float, val time: Long)
 
     val touches = CopyOnWriteArrayList<Touch>()
 
@@ -24,7 +24,7 @@ class TouchLogActivity : ComponentActivity() {
         view.setOnClickListener { clicks++ }
         view.setOnLongClickListener { longClicks++; true }
         view.setOnTouchListener { _, event ->
-            touches += Touch(event.actionMasked, event.rawX, event.rawY)
+            touches += Touch(event.actionMasked, event.rawX, event.rawY, event.eventTime)
             false
         }
         setContentView(view)

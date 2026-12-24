@@ -208,7 +208,22 @@ trained.
 
 ## All tests of the app
 
-<!-- tests -->
+Version 0.6.0. Tests of single parts, run before every release:
+
+| Tests | Where | Passed |
+|---|---|---|
+| Gestures, cursor, settings, sequences of recorded hands (`rust/core`) | computer | 104 of 104 |
+| Pages and drawing (`rust/ui`) | computer | 20 of 20 |
+| Analyzer and benchmark (`rust/analyzer`, `rust/bench`) | computer | 15 of 15 |
+| Touches, scrolling, pages, volume, media keys, auto aim (`ControlTest`) | Android 15 emulator | 23 of 23 |
+| Hand detection on photos, with both models (`LandmarkerTest`) | Android 15 emulator | 6 of 6 |
+| Opening, closing, turning, settings (`LifecycleTest`) | Android 15 emulator | 9 of 9 |
+| Smooth cursor and choice of the model (`GlideTest`) | Android 15 emulator | 6 of 6 |
+| Tracking service (`TrackingTest`), the benchmark itself (`BenchmarkTest`) | Android 15 emulator | 4 of 4 |
+
+In the first run four of the 48 Android tests did not pass. One was a real fault, fixed before the release: on a slow phone the finger
+lifted before the page had stopped. Two were mistakes in tests, and one, a side swipe that ended 27 pixels too far,
+did not come back in four more runs. Android 11 was last tested with an older version, Android 17 not yet.
 
 ## Repeat it
 

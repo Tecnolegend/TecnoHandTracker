@@ -42,7 +42,7 @@ class LifecycleTest {
     fun everyPageOpens() {
         for ((link, text) in listOf(
             "Guide" to "Move the cursor",
-            "Modes" to "Presenting",
+            "Modes" to "What do you want to do",
             "Settings" to "Sensitivity",
         )) {
             device.press(link)

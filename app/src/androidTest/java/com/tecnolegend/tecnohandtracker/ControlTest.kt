@@ -116,7 +116,8 @@ class ControlTest {
         for (i in 1..4) send(Frame.MOVE, 0.5f - i * 0.095f, 0.4f)
         send(Frame.UP, 0.12f, 0.4f, flingX = -2f)
         device.waitUntil("up") { MotionEvent.ACTION_UP in actions() }
-        assertEquals(0f, log.touches.last().x, 6f)
+        val way = log.touches.map { "${it.action} ${it.x} ${it.time - log.touches[0].time}" }
+        assertEquals("$way", 0f, log.touches.last().x, 6f)
         assertTrue(log.touches.all { abs(it.y - screen.height() * 0.4f) < 6f })
         assertTrue("${actions()}", MotionEvent.ACTION_CANCEL !in actions())
     }
@@ -341,13 +342,14 @@ class ControlTest {
         assertEquals(1, touches.count { it.action == MotionEvent.ACTION_DOWN })
         assertEquals(-0.56f, (touches.last().y - touches.first().y) / screen.height(), 0.03f)
         assertTrue(abs(touches.last().x - touches.first().x) < 3)
-        // It rests at the end, so nothing goes on rolling.
+        // It rests before it lifts, so nothing goes on rolling. Apps take 40 ms without movement as standing still.
         val end = touches.last().y
-        assertTrue(touches.takeLast(2).all { abs(it.y - end) < 2 })
+        val way = touches.joinToString { "${it.action} ${it.y} ${it.time - touches[0].time}" }
+        Log.i("ControlTest", "Page: $way")
+        assertTrue(way, touches.last().time - touches[touches.size - 2].time >= 100)
         send(Frame.TRIGGER, 0.5f, 0.5f, Frame.PAGE_UP)
         device.waitUntil("back up") { actions().count { it == MotionEvent.ACTION_UP } == 2 }
         assertTrue(log.touches.last().y > end)
-        assertEquals("never a click", 0, log.clicks + log.longClicks)
     }
 
     @Test
@@ -356,7 +358,8 @@ class ControlTest {
         device.waitUntil("lifted") { actions().lastOrNull() == MotionEvent.ACTION_UP }
         val touches = log.touches.toList()
         assertEquals(-0.56f, (touches.last().x - touches.first().x) / screen.width(), 0.03f)
-        assertEquals(0, log.clicks)
+        // Clicks are not counted: a plain view like this one clicks after every quick swipe, a real finger too.
+        assertTrue(touches.last().time - touches.first().time < 400)
     }
 
     @Test

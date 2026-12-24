@@ -41,6 +41,9 @@ class TouchInjector(
 
     private val lift = Runnable(::up)
 
+    /** A page is being moved: the finger rests at the end before it lifts. */
+    private var page = false
+
     val isDown: Boolean get() = stroke != null
 
     private val chain = object : AccessibilityService.GestureResultCallback() {
@@ -75,8 +78,7 @@ class TouchInjector(
         targetX = toX
         targetY = toY
         moveMs = PAGE_MS
-        // Resting before it lifts takes the momentum out.
-        main.postDelayed(lift, PAGE_MS + REST_MS)
+        page = true
     }
 
     fun down(downX: Float, downY: Float) {
@@ -85,6 +87,7 @@ class TouchInjector(
         targetX = x
         targetY = y
         ending = false
+        page = false
         flingX = 0f
         flingY = 0f
         play(StrokeDescription(line(x, y, x, y), 0, SEGMENT_MS, true))
@@ -136,6 +139,11 @@ class TouchInjector(
         } else if (targetX != x || targetY != y) {
             setPosition(targetX, targetY)
             play(last.continueStroke(path, 0, moveMs, true))
+        } else if (page) {
+            // Takes the momentum out. Starts when the way is done, however slow the phone is.
+            // Only waits: Android refuses a stroke in which nothing changes, and forgets the finger.
+            page = false
+            main.postDelayed(lift, REST_MS)
         } // Otherwise it stays down until something changes.
     }
 
