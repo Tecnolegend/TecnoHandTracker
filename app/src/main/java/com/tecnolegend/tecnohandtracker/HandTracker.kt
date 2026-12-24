@@ -125,7 +125,9 @@ class HandTracker(
 
     private val detecting = Executors.newSingleThreadExecutor { work ->
         Thread({
-            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+            // MediaPipe's threads inherit this. The cursor no longer waits for them, and drawing
+            // the screen must not wait for them either.
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT)
             work.run()
         }, "hand-detector")
     }

@@ -151,6 +151,10 @@ struct Scroll {
     down: bool,
 }
 
+/// How far a finger held still may stray, in short sides of the screen, at full smoothing.
+const STILL: f32 = 0.024;
+/// Short sides per second from which the hand is moving on purpose.
+const MOVING: f32 = 0.35;
 /// Pictures whose cursor position is remembered, for the time detection takes.
 const TRAIL: usize = 16;
 
@@ -169,6 +173,8 @@ pub struct Engine {
     cursor: Vec2,
     /// Where the cursor would be without auto aim.
     free: Vec2,
+    /// `free` without the trembling of a hand that is held still.
+    calm: Vec2,
     aim: Aim,
     /// Distance between the shown cursor and the finger after a lock.
     offset: Vec2,
@@ -213,6 +219,7 @@ impl Engine {
             scroll: None,
             cursor: Vec2::new(0.5, 0.5),
             free: Vec2::new(0.5, 0.5),
+            calm: Vec2::new(0.5, 0.5),
             aim: Aim::default(),
             offset: Vec2::default(),
             pointed: None,
@@ -348,6 +355,7 @@ impl Engine {
         let target = clamp_unit(pointer);
         if std::mem::take(&mut self.frozen) {
             self.offset = self.cursor - target;
+            self.calm = self.cursor;
             self.aim.settle();
         } else {
             // Pushing on at an edge of the screen or of the hand area uses the distance up.
@@ -360,7 +368,27 @@ impl Engine {
         }
         self.free = clamp_unit(target + self.offset);
         let speed = self.short_sides(step).length() / dt as f32;
-        self.cursor = clamp_unit(self.aim.update(self.free, speed, dt, self.screen));
+        // No hand in the air is ever quite still. The cursor stays where it is until the finger has
+        // really left; the faster it moves, the closer the cursor keeps to it.
+        let slack = STILL * self.settings.smoothing * (1.0 - speed / MOVING).max(0.0);
+        let away = self.free - self.calm;
+        let far = self.short_sides(away).length();
+        if far > slack {
+            self.calm = self.calm + away * (1.0 - slack / far);
+        }
+        // The very edge has to be reachable.
+        let edge = |free: f32, calm: f32| {
+            if free <= 0.0 || free >= 1.0 {
+                free
+            } else {
+                calm
+            }
+        };
+        self.calm = Vec2::new(
+            edge(self.free.x, self.calm.x),
+            edge(self.free.y, self.calm.y),
+        );
+        self.cursor = clamp_unit(self.aim.update(self.calm, speed, dt, self.screen));
         self.trail[self.trail_next] = (time, self.cursor);
         self.trail_next = (self.trail_next + 1) % TRAIL;
     }

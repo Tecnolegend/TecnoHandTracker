@@ -20,7 +20,7 @@ const RETURNS: f32 = 1.2;
 /// Average difference in brightness up to which it is the same spot.
 const SAME: f32 = 22.0;
 
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct Level {
     bytes: Vec<u8>,
     width: usize,
@@ -70,13 +70,22 @@ impl Level {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct Shot {
     time: f64,
     levels: [Level; LEVELS],
 }
 
 impl Shot {
+    /// Keeps the memory it has.
+    fn clone_from(&mut self, other: &Self) {
+        self.time = other.time;
+        for (to, from) in self.levels.iter_mut().zip(&other.levels) {
+            to.resize(from.width, from.height);
+            to.bytes.copy_from_slice(&from.bytes);
+        }
+    }
+
     fn fill(&mut self, picture: Picture, step: usize, time: f64) {
         self.time = time;
         let first = &mut self.levels[0];
@@ -195,6 +204,10 @@ pub struct Follower {
     /// The tip in each picture kept, if known.
     tips: [Option<Vec2>; KEPT],
     doubted: bool,
+    /// An earlier picture and where the tip was in it. A finger that hardly moves is compared with
+    /// this one: going from picture to picture, the grain of dim light would add up to a drift.
+    anchor: Shot,
+    anchored: Option<Vec2>,
 }
 
 impl Follower {
@@ -212,7 +225,7 @@ impl Follower {
         self.count += 1;
         if self.count > 1 {
             let before = (self.count - 2) % KEPT;
-            self.tips[now] = self.tips[before].and_then(|p| self.follow(before, now, p));
+            self.tips[now] = self.tips[before].and_then(|p| self.next(before, now, p));
         }
         self.tip()
     }
@@ -230,6 +243,7 @@ impl Follower {
     pub fn forget(&mut self) {
         self.tips = [None; KEPT];
         self.doubted = false;
+        self.anchored = None;
     }
 
     /// The detector found the tip at `tip`, in pixels of the picture taken at `time`. `palm` is
@@ -254,8 +268,18 @@ impl Follower {
                 self.doubted = true;
                 return self.tip();
             }
+            self.doubted = false;
             let trust = (LEAST_TRUST + error / FULL_TRUST).min(1.0);
             at = followed.lerp(at, trust);
+            if error < SMALL && self.tip().is_some() {
+                // The way since then stays as it was followed.
+                let shift = at - followed;
+                for n in first..self.count {
+                    self.tips[n % KEPT] = self.tips[n % KEPT].map(|p| p + shift);
+                }
+                self.anchored = self.anchored.map(|p| p + shift);
+                return self.tip();
+            }
         }
         self.doubted = false;
         let mut here = Some(at);
@@ -265,21 +289,52 @@ impl Follower {
             }
             self.tips[n % KEPT] = here;
         }
+        self.anchor_here();
         self.tip()
     }
 
-    fn follow(&mut self, from: usize, to: usize, p: Vec2) -> Option<Vec2> {
-        let (a, b) = (&self.shots[from], &self.shots[to]);
-        let (end, differs) = a.step(b, p, Vec2::default())?;
-        let (back, _) = b.step(a, end, p - end)?;
-        (differs < SAME && back.distance(p) < RETURNS).then_some(end)
+    fn anchor_here(&mut self) {
+        let newest = (self.count - 1) % KEPT;
+        self.anchored = self.tips[newest];
+        if self.anchored.is_some() {
+            self.anchor.clone_from(&self.shots[newest]);
+        }
+    }
+
+    fn next(&mut self, before: usize, now: usize, p: Vec2) -> Option<Vec2> {
+        let still = self
+            .anchored
+            .filter(|a| a.distance(p) < NEAR)
+            .and_then(|a| find(&self.anchor, &self.shots[now], a, p - a));
+        if still.is_some() {
+            return still;
+        }
+        let found = self.follow(before, now, p);
+        self.tips[now] = found;
+        self.anchor_here();
+        found
+    }
+
+    fn follow(&self, from: usize, to: usize, p: Vec2) -> Option<Vec2> {
+        find(&self.shots[from], &self.shots[to], p, Vec2::default())
     }
 }
 
+fn find(a: &Shot, b: &Shot, p: Vec2, guess: Vec2) -> Option<Vec2> {
+    let (end, differs) = a.step(b, p, guess)?;
+    let (back, _) = b.step(a, end, p - end)?;
+    (differs < SAME && back.distance(p) < RETURNS).then_some(end)
+}
+
 /// Share of the detector's difference that always counts.
-const LEAST_TRUST: f32 = 0.3;
+const LEAST_TRUST: f32 = 0.15;
 /// Difference in palm lengths from which only the detector counts.
 const FULL_TRUST: f32 = 0.1;
+/// Up to this difference the detector saw the same spot of the finger.
+const SMALL: f32 = 0.06;
+/// A finger this near to its place in the anchor picture, in pixels of the largest size, hardly
+/// moved.
+const NEAR: f32 = 4.0;
 /// A larger difference has to be seen twice.
 const LEAP: f32 = 0.7;
 
@@ -336,7 +391,7 @@ mod tests {
         f.correct(TIP, 100.0, 0.0);
         show(&mut f, Vec2::default(), 1.0);
         let off = f.correct(TIP + Vec2::new(2.0, 0.0), 100.0, 1.0).unwrap();
-        assert!((0.3..1.4).contains(&off.distance(TIP)), "{off:?}");
+        assert!((0.1..1.4).contains(&off.distance(TIP)), "{off:?}");
         show(&mut f, Vec2::default(), 2.0);
         let far = TIP + Vec2::new(150.0, 0.0);
         assert!(f.correct(far, 100.0, 2.0).unwrap().distance(TIP) < 2.0);

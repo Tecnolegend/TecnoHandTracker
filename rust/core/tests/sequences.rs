@@ -1022,7 +1022,8 @@ fn a_slow_detector_does_not_slow_the_cursor() {
         all.dedup();
         all.len()
     };
-    assert!(places(&slow) > 75, "{}", places(&slow));
+    // It rests where the hand turns around.
+    assert!(places(&slow) > 65, "{}", places(&slow));
 }
 
 #[test]
@@ -1074,4 +1075,30 @@ fn following_does_nothing_without_a_hand_or_while_paused() {
             .follow(Vec2::new(0.5, 0.5), p.time + 0.02)
             .is_none()
     );
+}
+
+#[test]
+fn a_hand_held_still_keeps_the_cursor_still() {
+    let mut p = Player::new();
+    p.hold(Shape::Point, CENTER, 1.0);
+    let from = p.log.len();
+    for i in 0..90 {
+        // The natural sway and trembling of a hand in the air.
+        let t = i as f32 / 30.0;
+        let sway = Vec2::new((t * 2.1).sin(), (t * 1.7).sin()) * 0.0015;
+        let shaking = Vec2::new((t * 55.0).sin(), (t * 50.0).cos()) * 0.0006;
+        p.feed(Some(&pose::hand(
+            Shape::Point,
+            CENTER + sway + shaking,
+            PALM,
+        )));
+    }
+    let rest = p.log[from].cursor;
+    let away = p.log[from..].iter().map(|o| o.cursor.distance(rest));
+    let away = away.fold(0.0, f32::max);
+    assert!(away < 0.004, "{away}");
+    // A small but real movement still counts.
+    p.slide(Shape::Point, CENTER, CENTER + Vec2::new(0.03, 0.0), 10);
+    p.hold(Shape::Point, CENTER + Vec2::new(0.03, 0.0), 0.3);
+    assert!(p.log.last().unwrap().cursor.distance(rest) > 0.03);
 }
