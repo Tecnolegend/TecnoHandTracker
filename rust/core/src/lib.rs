@@ -14,6 +14,7 @@ mod mapping;
 pub mod pose;
 mod scroll;
 pub mod settings;
+mod shapes;
 
 pub use aim::{MAX_TARGETS, Target};
 pub use calibration::{CalibrationError, area_from_corners, pinch_threshold};

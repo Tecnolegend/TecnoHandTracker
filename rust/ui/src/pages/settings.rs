@@ -128,6 +128,11 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             changed = true;
         }
         theme::note(ui, &format!("Version {}", tht_core::VERSION));
+        // The license of the data asks for this.
+        theme::note(
+            ui,
+            "Hand shapes were trained with changed annotations of HaGRIDv2 by Alexander Kapitanov and others, github.com/hukenovs/hagrid, under a variant of CC BY-SA 4.0 that is linked there.",
+        );
         if changed {
             cx.save();
         }

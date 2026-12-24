@@ -51,6 +51,25 @@ const RING_IN: Finger = [(0.24, -0.93), (0.26, -1.22), (0.24, -0.97), (0.22, -0.
 const PINKY_OUT: Finger = [(0.45, -0.80), (0.57, -1.13), (0.64, -1.33), (0.70, -1.52)];
 const PINKY_IN: Finger = [(0.45, -0.80), (0.49, -1.04), (0.44, -0.85), (0.40, -0.68)];
 
+/// The average of 19,000 photographed fists.
+const FIST: [Finger; 5] = [
+    [
+        (-0.34, -0.27),
+        (-0.54, -0.71),
+        (-0.43, -1.08),
+        (-0.15, -1.19),
+    ],
+    [
+        (-0.27, -1.05),
+        (-0.23, -1.36),
+        (-0.28, -1.03),
+        (-0.29, -0.88),
+    ],
+    [(0.0, -1.0), (0.05, -1.27), (-0.05, -0.87), (-0.07, -0.78)],
+    [(0.25, -0.90), (0.31, -1.13), (0.16, -0.75), (0.13, -0.65)],
+    [(0.51, -0.77), (0.52, -0.95), (0.39, -0.70), (0.34, -0.60)],
+];
+
 const THUMB_TO_INDEX: Finger = [
     (-0.30, -0.20),
     (-0.55, -0.45),
@@ -107,7 +126,7 @@ pub fn points(shape: Shape) -> [Vec2; COUNT] {
         ],
         Shape::Palm => [THUMB_OUT, INDEX_OUT, MIDDLE_OUT, RING_OUT, PINKY_OUT],
         Shape::Victory => [THUMB_IN, INDEX_OUT, MIDDLE_OUT, RING_IN, PINKY_IN],
-        Shape::Fist => [THUMB_IN, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
+        Shape::Fist => FIST,
         Shape::ThumbUp => [THUMB_ASIDE, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
     };
     let mut out = [Vec2::default(); COUNT];

@@ -1,6 +1,7 @@
 //! One detected hand and what its shape means.
 
 use crate::Vec2;
+use crate::shapes;
 
 /// MediaPipe landmark numbers.
 pub mod landmark {
@@ -72,19 +73,15 @@ pub struct Hand {
     aspect: f32,
     /// The same points in space, for judging the shape of a hand that points at the camera.
     space: Option<[[f32; 3]; COUNT]>,
+    /// See [`shapes::classify`].
+    shapes: [f32; shapes::CLASSES],
 }
 
 /// A fingertip this much farther from the wrist than its middle joint is straight.
 const EXTENDED: f32 = 1.12;
-/// Below this the finger is curled in.
-const CURLED: f32 = 0.92;
-/// The same limits for a shape that is already being held.
+/// Limits for a shape that is already being held.
 const STILL_OPEN: f32 = 1.03;
 const STILL_CURLED: f32 = 1.03;
-/// Thumb to index tip, in palm lengths: farther on an open palm, nearer on a fist.
-/// Without them a thumbs-up would count as a fist.
-const THUMB_GAP: f32 = 0.4;
-const PALM_THUMB_GAP: f32 = 0.3;
 /// Height of a raised thumb above the fingers, in palm lengths.
 const THUMB_UP: f32 = 0.4;
 /// Depth is less exact than the image: touching fingertips measure up to this much apart.
@@ -92,6 +89,9 @@ const DEPTH_ERROR: f32 = 0.12;
 /// A finger curled tighter than this cannot be pinching. When pointing, the thumb often
 /// rests on the curled middle finger, which must not count.
 const CAN_PINCH: f32 = 0.78;
+
+/// The network has to be this sure of a shape. Clear ones reach more than 0.95.
+const SURE: f32 = 0.8;
 
 fn length(a: [f32; 3], b: [f32; 3]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
@@ -122,6 +122,7 @@ impl Hand {
             points,
             aspect,
             space: None,
+            shapes: shapes::classify(&points.map(|p| Vec2::new(p.x * aspect, p.y))),
         }
     }
 
@@ -261,21 +262,20 @@ impl Hand {
         -d.y > (d.x * self.aspect).abs() * 0.7
     }
 
+    /// How sure the network is that the hand shows this.
+    fn shows(&self, pose: Pose) -> f32 {
+        self.shapes[match pose {
+            Pose::Palm => 1,
+            Pose::Victory => 2,
+            Pose::Fist => 3,
+            Pose::ThumbUp => 4,
+        }]
+    }
+
     pub fn pose(&self) -> Option<Pose> {
-        let fingers = self.fingers();
-        let open = fingers.map(|f| f > EXTENDED);
-        let curled = fingers.map(|f| f < CURLED);
-        if curled == [true; 4] && self.index_pinch() < THUMB_GAP {
-            Some(Pose::Fist)
-        } else if curled == [true; 4] && self.thumb_is_up(THUMB_UP) {
-            Some(Pose::ThumbUp)
-        } else if open == [true; 4] && self.index_pinch() > PALM_THUMB_GAP {
-            Some(Pose::Palm)
-        } else if open[0] && open[1] && curled[2] && curled[3] {
-            Some(Pose::Victory)
-        } else {
-            None
-        }
+        [Pose::Palm, Pose::Victory, Pose::Fist, Pose::ThumbUp]
+            .into_iter()
+            .find(|p| self.shows(*p) > SURE)
     }
 }
 
