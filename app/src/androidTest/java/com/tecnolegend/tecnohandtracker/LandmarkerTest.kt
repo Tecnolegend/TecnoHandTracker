@@ -128,12 +128,15 @@ class LandmarkerTest {
                 val sensor = Bitmap.createBitmap(moved, 0, 0, photo.width, photo.height, turn, true)
                 return ByteBuffer.allocateDirect(sensor.byteCount).also(sensor::copyPixelsToBuffer)
             }
-            for (i in 0 until Frame.LANDMARK_COUNT) {
-                val x = points[i * 2]
-                val y = points[i * 2 + 1]
-                // The picture is turned back, so the points are too.
-                inFloats.put(i * 2, if (rotation == 0) x else 1 - y)
-                inFloats.put(i * 2 + 1, if (rotation == 0) y else x)
+            /** What the detector finds in picture [n]. */
+            fun putHand(n: Int) {
+                for (i in 0 until Frame.LANDMARK_COUNT) {
+                    val x = points[i * 2] + n * 0.02f
+                    val y = points[i * 2 + 1]
+                    // The picture is turned back, so the points are too.
+                    inFloats.put(i * 2, if (rotation == 0) x else 1 - y)
+                    inFloats.put(i * 2 + 1, if (rotation == 0) y else x)
+                }
             }
             val engine = NativeCore.create(input, output, "")
             val step = photo.width * 0.02f
@@ -142,7 +145,11 @@ class LandmarkerTest {
                 NativeCore.follow(engine, time(i), picture(x), width * 4, width, height, rotation)
             assertFalse("Nothing to follow yet", follow(0, 0f))
             for (i in 1..3) follow(i, i * step)
-            assertTrue("Ahead at $rotation", NativeCore.process(engine, true, time(0), width, height, rotation))
+            // The cursor waits until the finger has pointed three times.
+            for (n in 0..2) {
+                putHand(n)
+                assertTrue("Ahead at $rotation", NativeCore.process(engine, true, time(n), width, height, rotation))
+            }
             val before = out.get(Frame.X)
             var ns = 0L
             for (i in 4..9) {

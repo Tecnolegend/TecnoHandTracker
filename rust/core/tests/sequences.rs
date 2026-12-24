@@ -1247,3 +1247,38 @@ fn a_hand_raised_in_the_scroll_grip_scrolls_without_pointing_first() {
     wheel(&mut p, Shape::MiddlePinch, ramp(1.0, 0.4), 0.2);
     assert!(p.events().contains(&Event::Down), "{:?}", p.story());
 }
+
+/// Measured on the owner's clicks: thumb and index finger sink by a third of a palm while they are
+/// together, and the hand itself hardly moves.
+#[test]
+fn a_click_near_the_camera_is_not_a_drag() {
+    for frames in [6, 16] {
+        let mut p = Player::new();
+        let palm = 0.3;
+        let at = CENTER + Vec2::new(0.0, 0.2);
+        let open = pose::place(&pose::points(Shape::Point), at, palm);
+        for _ in 0..15 {
+            p.feed(Some(&open));
+        }
+        for i in 1..=4 {
+            let points = pose::blend(Shape::Point, Shape::IndexPinch, i as f32 / 4.0);
+            p.feed(Some(&pose::place(&points, at, palm)));
+        }
+        for i in 1..=frames {
+            let t = i as f32 / frames as f32;
+            let mut points = pose::points(Shape::IndexPinch);
+            for j in [3, 4, 7, 8] {
+                points[j] = points[j] + Vec2::new(0.1, 0.35) * t;
+            }
+            p.feed(Some(&pose::place(
+                &points,
+                at + Vec2::new(0.0, 0.03) * t,
+                palm,
+            )));
+        }
+        for _ in 0..10 {
+            p.feed(Some(&open));
+        }
+        assert_eq!(p.story(), [Event::Tap], "{frames}");
+    }
+}

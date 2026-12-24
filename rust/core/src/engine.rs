@@ -43,6 +43,9 @@ const PRESS_AFTER: f64 = 0.4;
 const SETTLE: f64 = 0.1;
 /// Movement that turns a press into a drag, as a share of the shorter screen side.
 const DRAG_SLOP: f32 = 0.08;
+/// The hand itself has to move too, by this many palm lengths. Pinching alone moves thumb and index
+/// finger by up to twice `DRAG_SLOP` when the hand is near the camera, but the hand by at most 0.12.
+const DRAG_HAND: f32 = 0.18;
 /// A hand that moves is about to drag, however slowly. In short screen sides behind the hand.
 const STEADY: f32 = 0.012;
 const STEADY_MEMORY: f64 = 0.15;
@@ -118,6 +121,8 @@ struct Touch {
     grab: Vec2,
     /// The very first position.
     start: Vec2,
+    /// The middle of the hand when the pinch began.
+    hand: Vec2,
     /// Where the virtual finger is.
     finger: Vec2,
     speed: Vec2,
@@ -583,7 +588,7 @@ impl Engine {
         if self.paused {
             self.touch = None;
         } else if finger == Some(Finger::Index) {
-            event = self.press(grip_raw, time, dt, now, now_dt);
+            event = self.press(hand, grip_raw, (time, dt), (now, now_dt));
         } else if self.touch.is_some() {
             event = self.release(hand);
             if event == Event::Up {
@@ -719,7 +724,13 @@ impl Engine {
     }
 
     /// `now` and `now_dt` belong to the finger, which may be ahead of the shape of the hand.
-    fn press(&mut self, grip_raw: Vec2, time: f64, dt: f64, now: f64, now_dt: f64) -> Event {
+    fn press(
+        &mut self,
+        hand: &Hand,
+        grip_raw: Vec2,
+        (time, dt): (f64, f64),
+        (now, now_dt): (f64, f64),
+    ) -> Event {
         let Some(mut touch) = self.touch else {
             self.grip.reset();
             let grab = self.grip.filter(grip_raw, now);
@@ -735,6 +746,7 @@ impl Engine {
                 lock,
                 grab,
                 start: grab,
+                hand: hand.center(),
                 finger: lock,
                 speed: Vec2::default(),
                 down: None,
@@ -755,7 +767,9 @@ impl Engine {
         let follow = 1.0 - (-dt / STEADY_MEMORY).exp() as f32;
         touch.rest = touch.rest.lerp(grip, follow);
         let steady = self.short_sides(grip - touch.rest).length() < STEADY;
-        let starts_drag = !touch.dragging && (far(grip - touch.grab) || far(grip - touch.start));
+        let starts_drag = !touch.dragging
+            && hand.moved_from(touch.hand) > DRAG_HAND
+            && (far(grip - touch.grab) || far(grip - touch.start));
         if starts_drag {
             touch.dragging = true;
             touch.scrolling = touch.down.is_none_or(|at| time - at < LONG_PRESS);

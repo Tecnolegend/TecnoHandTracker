@@ -14,17 +14,19 @@ pub enum Wheel {
 }
 
 /// Finger movement that starts a stroke. In the owner's films a resting finger wanders by up to
-/// 0.12, and the smallest curl is 0.29.
-const START: f32 = 0.20;
+/// 0.12, and small quick curls are 0.2.
+const START: f32 = 0.17;
 /// A curl is at least this fast, per second. Slower is a hand that relaxes.
-const CURL_SPEED: f32 = 1.2;
+const CURL_SPEED: f32 = 0.8;
 /// The hand may move this much meanwhile, as a share of the finger movement. More means that the
 /// hand moves and not the finger.
 const STEADY: f32 = 0.6;
 /// Closing thumb and middle finger moves the index finger too. That is not a stroke.
 const SETTLE: f64 = 0.2;
 /// How quickly older positions are forgotten, so slow drift never becomes a stroke.
-const MEMORY: f64 = 0.35;
+const MEMORY: f64 = 0.6;
+/// The finger was already this much lower in the picture before, or it may be one wrong picture.
+const BEGUN: f32 = 0.04;
 /// A stroke ends when the finger turns back this far...
 const TURNED: f32 = 0.05;
 /// ...or slows down to this share of its top speed.
@@ -104,7 +106,7 @@ impl WheelDetector {
         };
         let curled = self.high - lift;
         let speed = (before.0 - lift) / (time - before.1).max(1e-3) as f32;
-        let sudden = self.high - self.before.0 < START * 0.3;
+        let sudden = self.high - self.before.0 < BEGUN;
         if curled <= START || sudden || speed < CURL_SPEED || self.shaken > curled * STEADY {
             return Wheel::Still;
         }
