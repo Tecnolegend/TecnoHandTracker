@@ -29,7 +29,7 @@ impl Onboarding {
             if self.step == Step::Done {
                 art::check_mark(ui.painter(), rect.center(), 40.0);
             } else {
-                art::cursor(ui.painter(), rect.center(), 3.0, 0.0);
+                art::cursor(ui.painter(), rect.center(), 3.0, 0.0, &cx.settings.cursor);
             }
             match self.step {
                 Step::Welcome => self.welcome(ui),

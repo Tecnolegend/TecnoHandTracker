@@ -216,6 +216,18 @@ class ControlTest {
         device.assertGone()
     }
 
+    /** The pictures are for a person to look at; the test only makes sure that every style draws. */
+    @Test
+    fun everyCursorStyleDraws() {
+        for ((shape, color) in listOf("ring" to 0xE50914, "dot" to 0x19C8FF, "arrow" to 0xFFFFFF, "cross" to 0x2BD576, "target" to 0xFFD400)) {
+            device.setSettings("""{"onboarded":true,"cursor":{"shape":"$shape","color":$color,"size":1.8}}""")
+            for (i in 1..5) send(Frame.NONE, 0.5f, 0.4f)
+            SystemClock.sleep(500)
+            device.screenshot("cursor-$shape")
+        }
+        device.setSettings("""{"onboarded":true}""")
+    }
+
     @Test
     fun backArrives() {
         send(Frame.TRIGGER, 0.5f, 0.5f, Frame.BACK)

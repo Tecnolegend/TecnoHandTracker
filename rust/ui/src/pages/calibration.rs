@@ -134,7 +134,7 @@ impl Calibration {
                 egui::Order::Foreground,
                 egui::Id::unique("corner"),
             ));
-            art::cursor(&painter, at, 1.4, 0.0);
+            art::cursor(&painter, at, 1.4, 0.0, &cx.settings.cursor);
             art::progress_ring(&painter, at, 32.0, 1.0, RAISED);
             art::progress_ring(&painter, at, 32.0, self.steady.progress(now), ACCENT);
         }

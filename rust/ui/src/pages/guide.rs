@@ -1,6 +1,7 @@
 use egui::{Rect, Sense, Ui, Vec2};
 use tht_core::landmark::{COUNT, INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use tht_core::pose::{Shape, blend, points};
+use tht_core::settings::CursorStyle;
 use tht_core::{Action, Handedness, Hold};
 
 use crate::app::{Context, Page};
@@ -78,7 +79,7 @@ impl Guide {
             let size = Vec2::new(ui.available_width(), height);
             let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
             let left_handed = cx.settings.handedness == Handedness::Left;
-            draw(ui, rect, lesson, now, left_handed);
+            draw(ui, rect, lesson, now, left_handed, &cx.settings.cursor);
             ui.ctx().request_repaint(); // Endless animation, only on this page.
 
             let action = lesson.hold().map(|h| cx.settings.mapping.action(h));
@@ -301,7 +302,7 @@ fn swing(t: f64, period: f64) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool) {
+fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool, style: &CursorStyle) {
     let mut shift = Vec2::ZERO;
     let mut ring = 0.0;
     let mut pinch = 0.0;
@@ -392,11 +393,11 @@ fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool) {
             } else {
                 beside + Vec2::new(0.0, shift.y * rect.height() * 0.3)
             };
-            art::cursor(&painter, at, 1.6, pinch);
+            art::cursor(&painter, at, 1.6, pinch, style);
         }
         Lesson::ScrollDown | Lesson::ScrollUp => {}
         _ => {
-            art::cursor(&painter, beside, 1.6, pinch);
+            art::cursor(&painter, beside, 1.6, pinch, style);
             art::progress_ring(&painter, beside, 34.0, ring, TEXT);
         }
     }

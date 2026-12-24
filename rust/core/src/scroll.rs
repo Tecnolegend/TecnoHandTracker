@@ -13,12 +13,18 @@ pub enum Wheel {
     End(f32),
 }
 
-/// Finger movement that starts a stroke. Trembling stays below half of this.
-const START: f32 = 0.14;
+/// Finger movement that starts a stroke. In the owner's films a resting finger wanders by up to
+/// 0.12, and the smallest curl is 0.29.
+const START: f32 = 0.20;
+/// A curl is at least this fast, per second. Slower is a hand that relaxes.
+const CURL_SPEED: f32 = 1.2;
+/// The hand may move this much meanwhile, as a share of the finger movement. More means that the
+/// hand moves and not the finger.
+const STEADY: f32 = 0.6;
 /// Closing thumb and middle finger moves the index finger too. That is not a stroke.
-const SETTLE: f64 = 0.12;
+const SETTLE: f64 = 0.2;
 /// How quickly older positions are forgotten, so slow drift never becomes a stroke.
-const MEMORY: f64 = 0.5;
+const MEMORY: f64 = 0.35;
 /// A stroke ends when the finger turns back this far...
 const TURNED: f32 = 0.05;
 /// ...or slows down to this share of its top speed.
@@ -39,6 +45,10 @@ pub struct WheelDetector {
     time: f64,
     /// Distance between thumb and index fingertip.
     lift: f32,
+    /// The value before, because one wrong picture is not a curl.
+    before: (f32, f64),
+    /// How far the hand moved since the finger was highest.
+    shaken: f32,
     /// Highest recent position. The finger has to come back up before the next stroke.
     high: f32,
     stroke: Option<Stroke>,
@@ -50,14 +60,19 @@ impl WheelDetector {
             since: time,
             time,
             lift,
+            before: (lift, time),
+            shaken: 0.0,
             high: lift,
             stroke: None,
         }
     }
 
-    pub fn update(&mut self, lift: f32, time: f64) -> Wheel {
+    /// `moved` is how far the whole hand went since the last picture, in palm lengths.
+    pub fn update(&mut self, lift: f32, moved: f32, time: f64) -> Wheel {
         let dt = (time - self.time).max(1e-3);
+        let before_lift = self.lift;
         let speed = (self.lift - lift) / dt as f32;
+        let before = std::mem::replace(&mut self.before, (self.lift, self.time));
         self.time = time;
         self.lift = lift;
         if time - self.since < SETTLE {
@@ -79,8 +94,18 @@ impl WheelDetector {
             return Wheel::Travel(stroke.best);
         }
         let k = 1.0 - (-dt / MEMORY).exp() as f32;
-        self.high = lift.max(self.high + (lift - self.high) * k);
-        if self.high - lift <= START || speed <= 0.0 {
+        // Seen twice, or a single spike upwards would look like a raised finger.
+        let raised = lift.min(before_lift);
+        self.high = raised.max(self.high + (lift - self.high) * k);
+        self.shaken = if self.high <= raised {
+            0.0
+        } else {
+            self.shaken + moved
+        };
+        let curled = self.high - lift;
+        let speed = (before.0 - lift) / (time - before.1).max(1e-3) as f32;
+        let sudden = self.high - self.before.0 < START * 0.3;
+        if curled <= START || sudden || speed < CURL_SPEED || self.shaken > curled * STEADY {
             return Wheel::Still;
         }
         self.stroke = Some(Stroke {

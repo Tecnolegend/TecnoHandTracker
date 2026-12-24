@@ -67,6 +67,8 @@ const WHEEL_GAIN: f32 = 0.9;
 const WHEEL_FLING_FROM: f32 = 1.5;
 /// The virtual finger starts at least this far from the edge it moves to.
 const WHEEL_ROOM: f32 = 0.45;
+/// A hand that just appeared is still on its way, so its shapes mean nothing yet.
+const ARRIVING: f64 = 0.3;
 /// How quickly the measured speed of a drag follows the hand.
 const SPEED_MEMORY: f64 = 0.05;
 /// The hand may disappear this long before the cursor hides and touches end.
@@ -137,6 +139,8 @@ struct Scroll {
     /// Where the current stroke began.
     start: Vec2,
     finger: Vec2,
+    /// Where the hand was in the last picture.
+    center: Vec2,
     down: bool,
 }
 
@@ -161,6 +165,7 @@ pub struct Engine {
     seen: Option<Seen>,
     doubted: bool,
     last_seen: Option<f64>,
+    appeared: f64,
     last_frame: f64,
     paused: bool,
 }
@@ -190,6 +195,7 @@ impl Engine {
             seen: None,
             doubted: false,
             last_seen: None,
+            appeared: f64::NEG_INFINITY,
             last_frame: f64::NEG_INFINITY,
             paused: false,
         };
@@ -308,7 +314,10 @@ impl Engine {
     }
 
     fn track(&mut self, hand: &Hand, time: f64, dt: f64) -> Output {
-        self.last_seen = Some(time);
+        if self.last_seen.replace(time).is_none() {
+            self.appeared = time;
+        }
+        let arriving = time - self.appeared < ARRIVING;
         let area = self.settings.active_area();
         let map = |p| area.map(p, self.settings.sensitivity);
         let pointer = self.pointer.filter(map(hand.point(INDEX_TIP)), time);
@@ -325,17 +334,20 @@ impl Engine {
             self.pinch = PinchDetector::default();
             None
         } else {
-            self.pinch.update(hand, self.settings.pinch)
+            self.pinch.update(hand, self.settings.pinch, dt)
         };
         let wanted = match finger {
             Some(_) => None,
+            None if arriving => None,
             None => hand
                 .pose()
                 .map(Hold::from)
+                .filter(|h| hand.points_up() || !matches!(h, Hold::Palm | Hold::Victory))
                 .or(held.filter(|h| shows(*h)))
                 .filter(|h| self.is_active(*h)),
         };
-        let holding = self.holds.update(hand, wanted, time);
+        let exact = wanted.is_some() && wanted == hand.pose().map(Hold::from);
+        let holding = self.holds.update(hand, wanted, exact, time);
 
         let mut event = Event::None;
         if let Some(h) = holding.filter(|h| h.fired) {
@@ -421,13 +433,16 @@ impl Engine {
             wheel: WheelDetector::new(lift, time),
             start: self.cursor,
             finger: self.cursor,
+            center: hand.center(),
             down: false,
         });
+        let moved = hand.moved_from(s.center);
+        s.center = hand.center();
         // Further down in the content means that the finger on the glass moves up.
         let direction = if up { 1.0 } else { -1.0 };
         let on_screen = |v: f32| Vec2::new(0.0, v * direction * WHEEL_GAIN / self.screen.y);
         let mut fling = Vec2::default();
-        let event = match s.wheel.update(lift, time) {
+        let event = match s.wheel.update(lift, moved, time) {
             Wheel::Still => Event::None,
             Wheel::Start => {
                 let y = if up {

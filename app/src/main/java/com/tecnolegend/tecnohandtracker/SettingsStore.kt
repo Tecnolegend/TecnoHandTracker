@@ -51,6 +51,10 @@ class SettingsStore(context: Context) {
         val transitions: String = root.getString("transitions")
         val reduceMotion = root.getBoolean("reduce_motion")
         val batterySaver = root.getBoolean("battery_saver")
+        private val cursor = root.getJSONObject("cursor")
+        val cursorShape: String = cursor.getString("shape")
+        val cursorColor = 0xFF000000.toInt() or cursor.getInt("color")
+        val cursorSize = cursor.getDouble("size").toFloat()
         val showHud = root.getBoolean("show_hud")
         val onboarded = root.getBoolean("onboarded")
     }

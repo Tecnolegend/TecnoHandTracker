@@ -769,3 +769,69 @@ fn one_wrong_picture_does_not_move_the_cursor() {
         .fold(0.0, f32::max);
     assert!(farthest < 0.02, "{farthest}");
 }
+
+/// Raising a hand, or lowering it, passes through all kinds of shapes.
+#[test]
+fn a_hand_that_just_appeared_does_nothing_yet() {
+    for shape in [Shape::IndexPinch, Shape::Fist, Shape::ThumbUp] {
+        for _ in 0..3 {
+            let mut p = Player::new();
+            p.hold(shape, CENTER, 0.25);
+            p.lose(0.6);
+            assert_eq!(p.events(), [], "{shape:?}");
+        }
+    }
+    let mut p = Player::new();
+    p.hold(Shape::IndexPinch, CENTER, 2.0);
+    assert_eq!(p.events(), [], "the fingers were never apart");
+}
+
+/// In a relaxed hand the thumb slowly comes to rest near the index finger.
+#[test]
+fn relaxing_slowly_is_not_a_click() {
+    let mut p = Player::new();
+    let apart = |t| {
+        pose::place(
+            &pose::blend(Shape::Point, Shape::IndexPinch, t),
+            CENTER,
+            PALM,
+        )
+    };
+    for i in 0..=150 {
+        p.feed(Some(&apart(0.55 + 0.3 * i as f32 / 150.0)));
+    }
+    for _ in 0..60 {
+        p.feed(Some(&apart(0.85)));
+    }
+    assert_eq!(p.events(), []);
+}
+
+/// A hand resting on the table or hanging down is open too.
+#[test]
+fn an_open_hand_that_does_not_point_up_is_not_home() {
+    for turn in [90.0f32, 180.0, 270.0] {
+        let (sin, cos) = turn.to_radians().sin_cos();
+        let points = pose::points(Shape::Palm)
+            .map(|p| Vec2::new(p.x * cos - p.y * sin, p.x * sin + p.y * cos));
+        let mut p = Player::new();
+        for _ in 0..60 {
+            p.feed(Some(&pose::place(&points, Vec2::new(0.5, 0.5), PALM)));
+        }
+        assert_eq!(p.events(), [], "{turn}");
+    }
+}
+
+/// Moving the whole gripping hand, also towards the camera, is not a curl.
+#[test]
+fn moving_the_grip_does_not_scroll() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 5);
+    for i in 0..150 {
+        let a = i as f32 * 0.15;
+        let at = CENTER + Vec2::new(a.sin() * 0.08, (a * 0.7).cos() * 0.08);
+        let palm = PALM * (1.0 + 0.25 * (a * 0.5).sin());
+        p.feed(Some(&pose::hand(Shape::MiddlePinch, at, palm)));
+    }
+    assert_eq!(p.events(), []);
+}

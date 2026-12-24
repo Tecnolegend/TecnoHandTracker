@@ -1,8 +1,9 @@
-use egui::{RichText, Ui};
-use tht_core::{Action, Handedness, Settings, Transitions, settings::SENSITIVITY};
+use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui, Vec2, WidgetInfo};
+use tht_core::settings::{CURSOR_SIZE, CursorShape, CursorStyle, SENSITIVITY};
+use tht_core::{Action, Handedness, Settings, Transitions};
 
 use crate::app::{Context, Page};
-use crate::theme;
+use crate::{art, theme};
 
 pub fn action_name(action: Action) -> &'static str {
     match action {
@@ -51,6 +52,9 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             cx.next = Some(Page::Calibration);
         }
 
+        theme::heading(ui, "Cursor style");
+        theme::card(ui, |ui| changed |= cursor_style(ui, &mut s.cursor));
+
         theme::heading(ui, "Gestures");
         theme::card(ui, |ui| {
             let m = &mut s.mapping;
@@ -64,7 +68,7 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             }
             theme::note(
                 ui,
-                "Thumb and index finger always tap, long press and drag. Thumb and middle finger scroll.",
+                "Thumb and index finger always tap, long press and drag. Thumb and middle finger scroll down, thumb and ring finger scroll up.",
             );
             if !can_resume(m) {
                 theme::note(
@@ -122,6 +126,79 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             cx.save();
         }
     });
+}
+
+const COLORS: [(u32, &str); 8] = [
+    (0xE50914, "Red"),
+    (0xFF7A00, "Orange"),
+    (0xFFD400, "Yellow"),
+    (0x2BD576, "Green"),
+    (0x19C8FF, "Cyan"),
+    (0x3D6BFF, "Blue"),
+    (0xC04DFF, "Purple"),
+    (0xFFFFFF, "White"),
+];
+
+fn cursor_style(ui: &mut Ui, style: &mut CursorStyle) -> bool {
+    let mut changed = false;
+    // Half dark, half light, because the cursor has to show up on both.
+    let size = Vec2::new(ui.available_width(), 104.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter().rect_filled(rect, 12, theme::RAISED);
+    let (dark, light) = rect.split_left_right_at_fraction(0.5);
+    let round = CornerRadius {
+        ne: 12,
+        se: 12,
+        ..CornerRadius::ZERO
+    };
+    ui.painter()
+        .rect_filled(light, round, Color32::from_gray(235));
+    for side in [dark, light] {
+        art::cursor(ui.painter(), side.center(), 1.0, 0.0, style);
+    }
+    ui.label(RichText::new("Shape").size(17.0));
+    changed |= theme::choice(
+        ui,
+        &mut style.shape,
+        &[
+            (CursorShape::Ring, "Ring"),
+            (CursorShape::Dot, "Dot"),
+            (CursorShape::Arrow, "Arrow"),
+            (CursorShape::Cross, "Cross"),
+            (CursorShape::Target, "Target"),
+        ],
+    );
+    ui.label(RichText::new("Color").size(17.0));
+    changed |= colors(ui, &mut style.color);
+    changed | theme::slider(ui, "Size", &mut style.size, CURSOR_SIZE, ("Small", "Large"))
+}
+
+/// Two rows of four, so each stays large enough to hit by hand.
+fn colors(ui: &mut Ui, color: &mut u32) -> bool {
+    let mut changed = false;
+    let size = Vec2::new(ui.available_width(), 112.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let cell = Vec2::new(rect.width() / 4.0, rect.height() / 2.0);
+    for (i, (value, name)) in COLORS.into_iter().enumerate() {
+        let corner = rect.min + Vec2::new((i % 4) as f32, (i / 4) as f32) * cell;
+        let area = Rect::from_min_size(corner, cell);
+        let response = ui.interact(area, ui.scope_id().with(("color", name)), Sense::click());
+        if response.clicked() && *color != value {
+            *color = value;
+            changed = true;
+        }
+        let selected = *color == value;
+        response
+            .widget_info(|| WidgetInfo::selected(egui::Role::RadioButton, true, selected, name));
+        let [_, r, g, b] = value.to_be_bytes();
+        ui.painter()
+            .circle_filled(area.center(), 17.0, Color32::from_rgb(r, g, b));
+        if selected {
+            ui.painter()
+                .circle_stroke(area.center(), 23.0, Stroke::new(3.0, theme::TEXT));
+        }
+    }
+    changed
 }
 
 fn can_resume(m: &tht_core::Mapping) -> bool {

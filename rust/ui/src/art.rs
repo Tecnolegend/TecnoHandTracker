@@ -2,6 +2,7 @@
 
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2};
 use tht_core::landmark::COUNT;
+use tht_core::settings::{CursorShape, CursorStyle};
 
 use crate::theme::{ACCENT, BACKGROUND, TEXT};
 
@@ -81,11 +82,59 @@ fn thick(painter: &Painter, line: &[Pos2], width: f32, color: Color32) {
 }
 
 /// The cursor as it looks above other apps.
-pub fn cursor(painter: &Painter, center: Pos2, scale: f32, pinch: f32) {
+/// The same shapes as `CursorView.kt` draws above other apps. `center` is the point it aims at.
+pub fn cursor(painter: &Painter, center: Pos2, scale: f32, pinch: f32, style: &CursorStyle) {
+    let [_, r, g, b] = style.color.to_be_bytes();
+    let color = Color32::from_rgb(r, g, b);
+    let scale = scale * style.size;
     let r = 13.0 * scale * (1.0 - 0.42 * pinch);
-    painter.circle_stroke(center, r, Stroke::new(3.5 * scale, ACCENT));
-    painter.circle_filled(center, 4.0 * scale, TEXT);
+    let line = Stroke::new(3.5 * scale, color);
+    // Keeps a bright cursor visible on a bright background.
+    let edge = Stroke::new(6.0 * scale, Color32::from_black_alpha(0x66));
+    let arms = |from: f32, to: f32, stroke: Stroke| {
+        for way in [Vec2::X, Vec2::Y, -Vec2::X, -Vec2::Y] {
+            painter.line_segment([center + way * r * from, center + way * r * to], stroke);
+        }
+    };
+    match style.shape {
+        CursorShape::Ring => {
+            painter.circle_stroke(center, r, edge);
+            painter.circle_stroke(center, r, line);
+            painter.circle_filled(center, 4.0 * scale, TEXT);
+        }
+        CursorShape::Dot => {
+            painter.circle_stroke(center, r * 0.75, edge);
+            painter.circle(center, r * 0.75, color, Stroke::new(2.0 * scale, TEXT));
+        }
+        CursorShape::Arrow => {
+            let k = scale * (1.0 - 0.2 * pinch);
+            let at = |(x, y): (f32, f32)| center + Vec2::new(x, y) * k;
+            // Two convex parts, because egui fills only those correctly.
+            let outline: Vec<_> = ARROW.iter().copied().map(at).collect();
+            for part in [[0, 1, 2], [0, 2, 3]] {
+                let points = part.map(|i| outline[i]).to_vec();
+                painter.add(Shape::convex_polygon(points, color, Stroke::NONE));
+            }
+            painter.add(Shape::closed_line(outline.clone(), edge));
+            painter.add(Shape::closed_line(outline, Stroke::new(2.0 * scale, TEXT)));
+        }
+        CursorShape::Cross => {
+            arms(0.35, 1.3, edge);
+            arms(0.4, 1.25, line);
+            painter.circle_filled(center, 2.0 * scale, TEXT);
+        }
+        CursorShape::Target => {
+            painter.circle_stroke(center, r, edge);
+            arms(0.6, 1.45, edge);
+            painter.circle_stroke(center, r, line);
+            arms(0.65, 1.4, line);
+            painter.circle_filled(center, 2.0 * scale, TEXT);
+        }
+    }
 }
+
+/// Tip, lower left, notch, right.
+const ARROW: [(f32, f32); 4] = [(0.0, 0.0), (0.0, 29.0), (7.5, 21.5), (20.0, 20.0)];
 
 pub fn progress_ring(painter: &Painter, center: Pos2, radius: f32, progress: f32, color: Color32) {
     if progress <= 0.0 {

@@ -81,7 +81,10 @@ const WIDE_OPEN: f32 = 1.8;
 /// From here the fingers are probably opening, so a drag should stop following.
 const OPENING_BY: f32 = 0.07;
 /// Fingers have to close this much again before the next pinch, so noise cannot double-click.
-const CLOSED_BY: f32 = 0.08;
+const CLOSED_BY: f32 = 0.12;
+/// How quickly the widest distance is forgotten, in seconds. Fingers that come together more
+/// slowly than this belong to a hand that relaxes.
+const WIDE_MEMORY: f64 = 0.8;
 /// The ring finger has to be nearer to the thumb than the middle finger by this much. On a tilted
 /// hand they look almost equally near, and scrolling down must never turn into scrolling up.
 const CLEARLY_RING: f32 = 0.15;
@@ -109,13 +112,15 @@ impl Default for PinchDetector {
         Self {
             held: None,
             closed: 0,
-            widest: [f32::INFINITY; 3],
+            // A hand may appear with the grip for scrolling, because that alone does nothing. The
+            // index finger clicks, so it has to be seen apart first.
+            widest: [0.0, f32::INFINITY, f32::INFINITY],
         }
     }
 }
 
 impl PinchDetector {
-    pub fn update(&mut self, hand: &Hand, threshold: f32) -> Option<Finger> {
+    pub fn update(&mut self, hand: &Hand, threshold: f32, dt: f64) -> Option<Finger> {
         let distances = [hand.index_pinch(), hand.middle_pinch(), hand.ring_pinch()];
         if let Some(p) = &mut self.held {
             p.distance = distances[p.finger as usize];
@@ -135,7 +140,12 @@ impl PinchDetector {
             return self.held.map(|p| p.finger);
         }
         for (widest, distance) in self.widest.iter_mut().zip(distances) {
-            *widest = widest.max(distance);
+            let faded = if widest.is_finite() {
+                *widest + (distance - *widest) * (1.0 - (-dt / WIDE_MEMORY).exp() as f32)
+            } else {
+                *widest
+            };
+            *widest = faded.max(distance);
         }
         let closed = |i: usize| distances[i] < threshold.min(self.widest[i] - CLOSED_BY);
         let index = closed(0) && hand.index_can_pinch();
@@ -186,6 +196,8 @@ const GRACE: f64 = 0.35;
 const REARM: f64 = 0.25;
 /// Farther than this from its recent place, in palm lengths, a hand is moving, not held still.
 const MAX_DRIFT: f32 = 0.22;
+/// Share of the time in which the exact shape has to be seen.
+const EXACT: f64 = 0.6;
 /// How quickly the recent place follows, in seconds. Slow drift is normal and must not count.
 const DRIFT_MEMORY: f64 = 0.5;
 
@@ -197,6 +209,8 @@ struct Active {
     updated: f64,
     origin: Vec2,
     fired: bool,
+    /// Time in which the exact shape was seen, not only something like it.
+    exact: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -223,7 +237,14 @@ impl HoldDetector {
         self.active.map(|a| a.hold)
     }
 
-    pub fn update(&mut self, hand: &Hand, wanted: Option<Hold>, time: f64) -> Option<Holding> {
+    /// `exact` means that `wanted` was recognized in this picture and not only assumed to go on.
+    pub fn update(
+        &mut self,
+        hand: &Hand,
+        wanted: Option<Hold>,
+        exact: bool,
+        time: f64,
+    ) -> Option<Holding> {
         if let (Some(a), true) = (&self.active, self.active.map(|a| a.hold) != wanted) {
             let patience = if a.fired { REARM } else { GRACE };
             if time - a.last_seen > patience {
@@ -239,22 +260,30 @@ impl HoldDetector {
                 updated: time,
                 origin: hand.center(),
                 fired: false,
+                exact: 0.0,
             });
         }
         let a = self.active.as_mut()?;
         let follow = 1.0 - (-(time - a.updated) / DRIFT_MEMORY).exp();
         a.origin = a.origin.lerp(hand.center(), follow as f32);
+        let dt = time - a.updated;
         a.updated = time;
         if wanted == Some(a.hold) {
             a.last_seen = time;
+            if exact {
+                a.exact += dt;
+            }
         }
         // An open hand may just be moving the cursor. A fist never is.
         if !a.fired && a.hold != Hold::Fist && hand.moved_from(a.origin) > MAX_DRIFT {
             a.origin = hand.center();
             a.since = time;
+            a.exact = 0.0;
         }
         let progress = ((time - a.since) / a.hold.duration()).min(1.0) as f32;
-        let fired = !a.fired && progress >= 1.0 && wanted == Some(a.hold);
+        // Pausing does no harm, and a fist is hard to hold perfectly still.
+        let sure = a.hold == Hold::Fist || a.exact > a.hold.duration() * EXACT;
+        let fired = !a.fired && progress >= 1.0 && wanted == Some(a.hold) && sure;
         a.fired |= fired;
         Some(Holding {
             hold: a.hold,

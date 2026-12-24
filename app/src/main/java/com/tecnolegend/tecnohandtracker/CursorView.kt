@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.os.Build
 import android.view.Choreographer
 import android.view.View
@@ -13,40 +14,48 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * Red ring with a white core. Moves on every refresh of the screen, not only when a camera picture
+ * The cursor, in the shape, color and size chosen in the settings. Moves on every refresh of the screen, not only when a camera picture
  * arrives. Moving only changes translation, so it is never redrawn for that.
  */
 class CursorView(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
-    private val radius = 13 * dp
-    private val accent = context.getColor(R.color.accent)
+    private var shape = "ring"
+    private var accent = context.getColor(R.color.accent)
+
+    /** One dp at the chosen size. */
+    private var unit = dp
+    private val radius get() = 13 * unit
+    private val arrow = Path()
     private val pausedColor = context.getColor(R.color.muted)
 
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 3.5f * dp
+        strokeCap = Paint.Cap.ROUND
     }
 
     /** Keeps the cursor visible on red and white backgrounds. */
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 6 * dp
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
         color = 0x66000000
     }
     private val core = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = accent
-        alpha = 130
-    }
+    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 4 * dp
         strokeCap = Paint.Cap.ROUND
         color = 0xFFFFFFFF.toInt()
     }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        color = 0xFFFFFFFF.toInt()
+    }
     private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = accent
     }
 
     private val glide = Glide()
@@ -85,9 +94,24 @@ class CursorView(context: Context) : View(context) {
     }
 
     init {
+        setStyle(shape, accent, 1f)
         alpha = 0f
         if (Build.VERSION.SDK_INT >= 35) requestedFrameRate = REQUESTED_FRAME_RATE_CATEGORY_HIGH
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /** [size] multiplies the normal size. The names of the shapes are defined in Rust. */
+    fun setStyle(shape: String, color: Int, size: Float) {
+        this.shape = shape
+        accent = color
+        unit = dp * size
+        ring.strokeWidth = 3.5f * unit
+        outline.strokeWidth = 6 * unit
+        edge.strokeWidth = 2 * unit
+        ripplePaint.color = color
+        pressPaint.color = color
+        pressPaint.alpha = 130
+        invalidate()
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -156,13 +180,37 @@ class CursorView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val c = width / 2f
         val r = radius * (1f - 0.42f * pinch)
-        canvas.drawCircle(c, c, r, outline)
-        ring.color = if (paused) pausedColor else accent
-        canvas.drawCircle(c, c, r, ring)
+        val color = if (paused) pausedColor else accent
+        ring.color = color
+        fill.color = color
+        when (shape) {
+            "dot" -> {
+                canvas.drawCircle(c, c, r * 0.75f, outline)
+                canvas.drawCircle(c, c, r * 0.75f, fill)
+                canvas.drawCircle(c, c, r * 0.75f, edge)
+            }
+            "arrow" -> drawArrow(canvas, c, unit * (1f - 0.2f * pinch))
+            "cross" -> {
+                drawArms(canvas, c, r * 0.4f, r * 1.25f, outline)
+                drawArms(canvas, c, r * 0.4f, r * 1.25f, ring)
+            }
+            "target" -> {
+                canvas.drawCircle(c, c, r, outline)
+                drawArms(canvas, c, r * 0.65f, r * 1.4f, outline)
+                canvas.drawCircle(c, c, r, ring)
+                drawArms(canvas, c, r * 0.65f, r * 1.4f, ring)
+            }
+            else -> {
+                canvas.drawCircle(c, c, r, outline)
+                canvas.drawCircle(c, c, r, ring)
+            }
+        }
         if (pressed) canvas.drawCircle(c, c, r, pressPaint)
-        canvas.drawCircle(c + leanX, c + leanY, 4 * dp * (1f + 0.25f * pinch), core)
+        // While dragging every shape shows the leaning core.
+        val coreSize = if (pressed || shape == "ring") 4f else if (shape == "cross" || shape == "target") 2f else 0f
+        if (coreSize > 0f) canvas.drawCircle(c + leanX, c + leanY, coreSize * unit * (1f + 0.25f * pinch), core)
         if (hold > 0f) {
-            val h = radius + 9 * dp
+            val h = radius + 9 * unit
             canvas.drawCircle(c, c, h, outline)
             canvas.drawArc(c - h, c - h, c + h, c + h, -90f, 360f * hold, false, progressPaint)
         }
@@ -173,11 +221,31 @@ class CursorView(context: Context) : View(context) {
         }
     }
 
+    /** The tip is the point it aims at. The same outline as `art.rs` uses. */
+    private fun drawArrow(canvas: Canvas, c: Float, k: Float) {
+        arrow.rewind()
+        arrow.moveTo(c, c)
+        arrow.lineTo(c, c + 29 * k)
+        arrow.lineTo(c + 7.5f * k, c + 21.5f * k)
+        arrow.lineTo(c + 20 * k, c + 20 * k)
+        arrow.close()
+        canvas.drawPath(arrow, outline)
+        canvas.drawPath(arrow, fill)
+        canvas.drawPath(arrow, edge)
+    }
+
+    private fun drawArms(canvas: Canvas, c: Float, from: Float, to: Float, paint: Paint) {
+        canvas.drawLine(c + from, c, c + to, c, paint)
+        canvas.drawLine(c - from, c, c - to, c, paint)
+        canvas.drawLine(c, c + from, c, c + to, paint)
+        canvas.drawLine(c, c - from, c, c - to, paint)
+    }
+
     override fun hasOverlappingRendering() = false
 
     private companion object {
-        /** Room for the ripple. */
-        const val SIZE_DP = 96
+        /** Room for the ripple around the largest cursor. */
+        const val SIZE_DP = 120
 
         /** How far the core leans, and the finger distance at which it leans all the way. */
         const val LEAN_DP = 20

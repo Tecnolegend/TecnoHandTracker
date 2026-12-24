@@ -155,6 +155,7 @@ class ControlService : AccessibilityService() {
 
     fun onSettings(settings: SettingsStore) {
         transitions = settings.values
+        overlay?.cursor?.setStyle(transitions.cursorShape, transitions.cursorColor, transitions.cursorSize)
         main.removeCallbacks(updateHud)
         updateHud.run()
     }

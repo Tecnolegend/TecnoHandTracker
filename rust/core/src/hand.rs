@@ -255,6 +255,12 @@ impl Hand {
         }
     }
 
+    /// The fingers point up. A hand that hangs down or lies on a table shows nothing on purpose.
+    pub fn points_up(&self) -> bool {
+        let d = self.points[MIDDLE_MCP] - self.points[WRIST];
+        -d.y > (d.x * self.aspect).abs() * 0.7
+    }
+
     pub fn pose(&self) -> Option<Pose> {
         let fingers = self.fingers();
         let open = fingers.map(|f| f > EXTENDED);

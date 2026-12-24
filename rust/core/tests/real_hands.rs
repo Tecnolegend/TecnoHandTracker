@@ -64,19 +64,33 @@ fn real_hands_that_do_not_pinch_never_click_or_go_back() {
 fn play(recording: &str, settings: Settings) -> Vec<(f64, tht_core::Output)> {
     let mut engine = Engine::new(settings, 1080.0, 2400.0);
     let mut log = vec![];
-    for (i, line) in recording.lines().enumerate() {
-        let v: Vec<f32> = line.split(' ').filter_map(|n| n.parse().ok()).collect();
-        let hand = (v.len() == COUNT * 5).then(|| {
-            let raw = std::array::from_fn(|i| Vec2::new(v[i * 2], v[i * 2 + 1]) * 0.001);
-            let space = std::array::from_fn(|i| {
-                std::array::from_fn(|c| v[COUNT * 2 + i * 3 + c] / 10_000.0)
-            });
-            Hand::from_camera(&raw, 720.0, 1280.0, Rotation::Deg0, false).with_space(&space)
-        });
+    for (i, hand) in hands(recording).iter().enumerate() {
         let time = i as f64 / 30.0;
         log.push((time, engine.process(hand.as_ref(), time)));
     }
     log
+}
+
+fn hands(recording: &str) -> Vec<Option<Hand>> {
+    noisy_hands(recording, || 0.0)
+}
+
+/// `noise` is added to every coordinate, in thousandths of the image height.
+fn noisy_hands(recording: &str, mut noise: impl FnMut() -> f32) -> Vec<Option<Hand>> {
+    let mut read = |line: &str| {
+        let v: Vec<f32> = line.split(' ').filter_map(|n| n.parse().ok()).collect();
+        (v.len() == COUNT * 5).then(|| {
+            let raw = std::array::from_fn(|i| {
+                let error = Vec2::new(noise() * 1.78, noise());
+                (Vec2::new(v[i * 2], v[i * 2 + 1]) + error) * 0.001
+            });
+            let space = std::array::from_fn(|i| {
+                std::array::from_fn(|c| v[COUNT * 2 + i * 3 + c] / 10_000.0)
+            });
+            Hand::from_camera(&raw, 720.0, 1280.0, Rotation::Deg0, false).with_space(&space)
+        })
+    };
+    recording.lines().map(&mut read).collect()
 }
 
 const CURL: &str = include_str!("data/wheel_curl.txt");
@@ -113,5 +127,46 @@ fn every_filmed_finger_stroke_scrolls_once_and_only_down() {
             log[first..].iter().all(|(_, o)| o.cursor == still),
             "{name}"
         );
+    }
+}
+
+/// Keeping thumb and middle finger together is not scrolling, although the resting index finger
+/// wanders. Plays the still parts of the films back and forth for 20 seconds each.
+#[test]
+fn a_resting_grip_never_scrolls() {
+    for (name, recording, from, to) in [
+        ("curl, up", CURL, 24, 30),
+        ("curl, up again", CURL, 47, 54),
+        ("curl, up at the end", CURL, 91, 106),
+        ("curl, down", CURL, 37, 41),
+        ("tilt, half way", TILT, 29, 46),
+        ("tilt, wandering", TILT, 47, 61),
+        ("tilt, up", TILT, 78, 86),
+        ("tilt, slowly up", TILT, 100, 109),
+        ("tilt, down", TILT, 14, 20),
+    ] {
+        // About 1 % of the palm, bell shaped. Version 0.1.6 scrolled 17 times a minute with it.
+        let mut seed = 1u64;
+        let mut noise = || {
+            let mut sum = 0.0;
+            for _ in 0..12 {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                sum += (seed % 10_000) as f32 / 10_000.0;
+            }
+            (sum - 6.0) * 4.0
+        };
+        let takes: Vec<_> = (0..12)
+            .map(|_| noisy_hands(recording, &mut noise))
+            .collect();
+        let mut engine = Engine::new(Settings::default(), 1080.0, 2400.0);
+        let span = to - from;
+        for i in 0..600 {
+            let k = i % (2 * span);
+            let k = from + if k < span { k } else { 2 * span - k };
+            let out = engine.process(takes[i % 12][k].as_ref(), i as f64 / 30.0);
+            assert_eq!(out.event, Event::None, "{name}, picture {i}");
+        }
     }
 }

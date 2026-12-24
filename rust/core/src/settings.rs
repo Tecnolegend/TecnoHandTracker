@@ -23,6 +23,37 @@ pub enum Transitions {
     Full,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CursorShape {
+    #[default]
+    Ring,
+    Dot,
+    Arrow,
+    Cross,
+    Target,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CursorStyle {
+    pub shape: CursorShape,
+    /// Red, green and blue, 8 bits each.
+    pub color: u32,
+    /// Multiplies the normal size.
+    pub size: f32,
+}
+
+impl Default for CursorStyle {
+    fn default() -> Self {
+        Self {
+            shape: CursorShape::default(),
+            color: 0xE50914,
+            size: 1.0,
+        }
+    }
+}
+
 /// What a gesture can trigger. The numbers are part of the JNI contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -93,6 +124,7 @@ pub struct Settings {
     /// Thumb to fingertip distance that counts as a pinch, in palm lengths.
     pub pinch: f32,
     pub mapping: Mapping,
+    pub cursor: CursorStyle,
     pub transitions: Transitions,
     pub reduce_motion: bool,
     pub battery_saver: bool,
@@ -109,6 +141,7 @@ impl Default for Settings {
             area: None,
             pinch: 0.27,
             mapping: Mapping::default(),
+            cursor: CursorStyle::default(),
             transitions: Transitions::default(),
             reduce_motion: false,
             battery_saver: false,
@@ -119,6 +152,7 @@ impl Default for Settings {
 }
 
 pub const SENSITIVITY: std::ops::RangeInclusive<f32> = 0.5..=2.5;
+pub const CURSOR_SIZE: std::ops::RangeInclusive<f32> = 0.6..=1.8;
 pub const PINCH: std::ops::RangeInclusive<f32> = 0.15..=0.45;
 
 impl Settings {
@@ -144,6 +178,8 @@ impl Settings {
         self.sensitivity = clamp(self.sensitivity, SENSITIVITY, default.sensitivity);
         self.smoothing = clamp(self.smoothing, 0.0..=1.0, default.smoothing);
         self.pinch = clamp(self.pinch, PINCH, default.pinch);
+        self.cursor.size = clamp(self.cursor.size, CURSOR_SIZE, 1.0);
+        self.cursor.color &= 0xFF_FFFF;
         self.area = self.area.filter(Area::is_valid);
         self
     }
