@@ -153,8 +153,13 @@ fn cursor_style(ui: &mut Ui, style: &mut CursorStyle) -> bool {
     };
     ui.painter()
         .rect_filled(light, round, Color32::from_gray(235));
+    // The arrow hangs from its tip.
+    let shift = match style.shape {
+        CursorShape::Arrow => Vec2::new(-10.0, -14.5) * style.size,
+        _ => Vec2::ZERO,
+    };
     for side in [dark, light] {
-        art::cursor(ui.painter(), side.center(), 1.0, 0.0, style);
+        art::cursor(ui.painter(), side.center() + shift, 1.0, 0.0, style);
     }
     ui.label(RichText::new("Shape").size(17.0));
     changed |= theme::choice(
