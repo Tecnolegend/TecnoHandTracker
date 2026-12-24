@@ -94,7 +94,7 @@ class LandmarkerTest {
     @Test
     fun changingTheDelegateLosesNoPicture() {
         var hands = 0
-        val choice = DelegateChoice(gpuMs = 0.001f)
+        val choice = DelegateChoice(gpuMs = 0.001f, pictures = 1)
         Landmarker(context, 120, choice) { result, _ -> if (result != null) hands++ }.use {
             it.prepare(Delegate.CPU)
             val photo = photo("victory.jpg")
@@ -103,9 +103,9 @@ class LandmarkerTest {
                 it.detect(photo, 0)
                 pictures++
             }
-            assertEquals(30, pictures)
-            repeat(3) { _ -> it.detect(photo, 0) }
-            assertEquals(33, hands)
+            assertEquals(6, pictures)
+            repeat(2) { _ -> it.detect(photo, 0) }
+            assertEquals(8, hands)
         }
     }
 

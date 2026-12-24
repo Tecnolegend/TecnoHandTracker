@@ -6,8 +6,8 @@ import com.google.mediapipe.tasks.core.Delegate
  * Finds out whether the GPU or the CPU detects hands faster. On many phones it is the GPU, but on
  * others it is far slower, above all while it also draws a 120 Hz screen. Only measuring tells.
  */
-class DelegateChoice(private var gpuMs: Float = Float.NaN) {
-    private val times = FloatArray(PICTURES)
+class DelegateChoice(private var gpuMs: Float = Float.NaN, private val pictures: Int = 25) {
+    private val times = FloatArray(pictures)
     private var count = 0
 
     var isDone = false
@@ -18,10 +18,10 @@ class DelegateChoice(private var gpuMs: Float = Float.NaN) {
         if (isDone) return current
         // The first ones include loading and compiling.
         if (count >= WARM_UP) times[count - WARM_UP] = ms
-        if (++count < WARM_UP + PICTURES) return current
+        if (++count < WARM_UP + pictures) return current
         count = 0
         times.sort()
-        val median = times[PICTURES / 2]
+        val median = times[pictures / 2]
         if (current == Delegate.GPU) {
             if (gpuMs.isNaN() && median > FAST_MS) {
                 gpuMs = median
@@ -41,7 +41,6 @@ class DelegateChoice(private var gpuMs: Float = Float.NaN) {
 
     private companion object {
         const val WARM_UP = 5
-        const val PICTURES = 25
 
         /** Faster than a 60 fps camera: nothing to gain. */
         const val FAST_MS = 16f
