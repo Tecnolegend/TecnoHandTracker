@@ -16,23 +16,24 @@ enum Lesson {
     Drag,
     ScrollDown,
     ScrollUp,
-    ThumbUp,
-    Palm,
-    Victory,
-    Fist,
+    Hold(Hold),
 }
 
-const LESSONS: [Lesson; 10] = [
+const LESSONS: [Lesson; 14] = [
     Lesson::Move,
     Lesson::Tap,
     Lesson::LongPress,
     Lesson::Drag,
     Lesson::ScrollDown,
     Lesson::ScrollUp,
-    Lesson::ThumbUp,
-    Lesson::Palm,
-    Lesson::Victory,
-    Lesson::Fist,
+    Lesson::Hold(Hold::ThumbUp),
+    Lesson::Hold(Hold::Palm),
+    Lesson::Hold(Hold::Victory),
+    Lesson::Hold(Hold::Fist),
+    Lesson::Hold(Hold::Three),
+    Lesson::Hold(Hold::Rock),
+    Lesson::Hold(Hold::Call),
+    Lesson::Hold(Hold::ThumbDown),
 ];
 
 #[derive(Default)]
@@ -241,7 +242,7 @@ impl Practice {
             Lesson::Drag => self.dragged >= DRAG,
             Lesson::ScrollDown => frame.event == LiveFrame::UP && frame.fling.y < 0.0,
             Lesson::ScrollUp => frame.event == LiveFrame::UP && frame.fling.y > 0.0,
-            Lesson::ThumbUp | Lesson::Palm | Lesson::Victory | Lesson::Fist => {
+            Lesson::Hold(_) => {
                 frame.event == LiveFrame::TRIGGER
                     && lesson.hold().is_some_and(|h| h as u8 == frame.hold)
             }
@@ -267,10 +268,7 @@ impl Practice {
 impl Lesson {
     fn hold(self) -> Option<Hold> {
         match self {
-            Self::ThumbUp => Some(Hold::ThumbUp),
-            Self::Palm => Some(Hold::Palm),
-            Self::Victory => Some(Hold::Victory),
-            Self::Fist => Some(Hold::Fist),
+            Self::Hold(hold) => Some(hold),
             _ => None,
         }
     }
@@ -283,7 +281,10 @@ impl Lesson {
             Self::Drag => "Drag",
             Self::ScrollDown => "Scroll down",
             Self::ScrollUp => "Scroll up",
-            _ => action.map_or("", super::settings::action_name),
+            Self::Hold(_) => match action {
+                None | Some(Action::None) => "Not used now",
+                Some(action) => super::settings::action_name(action),
+            },
         }
     }
 
@@ -303,10 +304,20 @@ impl Lesson {
             Self::ScrollUp => {
                 "Keep thumb and ring finger together, with the middle finger stretched out, and curl your index finger."
             }
-            Self::ThumbUp => "Hold your thumb up for half a second.",
-            Self::Palm => "Show your open palm with spread fingers for 1 second.",
-            Self::Victory => "Hold up index and middle finger for 1 second.",
-            Self::Fist => "Make a fist for 2 seconds. Do the same to continue.",
+            Self::Hold(Hold::ThumbUp) => "Hold your thumb up for half a second.",
+            Self::Hold(Hold::Palm) => "Show your open palm with spread fingers for 1 second.",
+            Self::Hold(Hold::Victory) => "Hold up index and middle finger for 1 second.",
+            Self::Hold(Hold::Fist) => "Make a fist for 2 seconds. Do the same to continue.",
+            Self::Hold(Hold::Three) => {
+                "Hold up three fingers for a moment. The thumb keeps the little finger down."
+            }
+            Self::Hold(Hold::Rock) => {
+                "Hold up index and little finger. Louder and quieter go on as long as you hold it."
+            }
+            Self::Hold(Hold::Call) => {
+                "Stretch thumb and little finger, like a telephone, with the others folded."
+            }
+            Self::Hold(Hold::ThumbDown) => "Hold your thumb down for a moment.",
         }
     }
 }
@@ -374,21 +385,12 @@ fn draw(ui: &Ui, on: Rect, rect: Rect, lesson: Lesson, now: f64, lit: f32, setti
             });
             active = &[INDEX_TIP];
         }
-        Lesson::ThumbUp => {
-            hand = pose(Shape::ThumbUp, 0.5);
-            active = &[THUMB_TIP];
-        }
-        Lesson::Palm => {
-            hand = pose(Shape::Palm, 1.0);
-            active = &[];
-        }
-        Lesson::Victory => {
-            hand = pose(Shape::Victory, 1.0);
-            active = &[];
-        }
-        Lesson::Fist => {
-            hand = pose(Shape::Fist, 2.0);
-            active = &[];
+        Lesson::Hold(hold) => {
+            hand = pose(super::settings::shape(hold), hold.duration());
+            active = match hold {
+                Hold::ThumbUp | Hold::ThumbDown => &[THUMB_TIP],
+                _ => &[],
+            };
         }
     }
     let (painter, behind) = art::stage(ui, on, lit);
@@ -404,7 +406,14 @@ fn draw(ui: &Ui, on: Rect, rect: Rect, lesson: Lesson, now: f64, lit: f32, setti
     let side = if left_handed { -1.0 } else { 1.0 };
     let beside = egui::pos2(
         rect.center().x + side * (rect.height() * 0.52).min(rect.width() / 2.0 - 36.0),
-        rect.top() + rect.height() * 0.3,
+        // The little finger of the phone sign reaches far out.
+        rect.top()
+            + rect.height()
+                * if lesson == Lesson::Hold(Hold::Call) {
+                    0.08
+                } else {
+                    0.3
+                },
     );
     match lesson {
         Lesson::Move | Lesson::Tap | Lesson::Drag => {
@@ -445,11 +454,11 @@ mod tests {
         assert!(made(Lesson::Tap, frame(LiveFrame::TAP, 0, 0.5)));
         assert!(!made(Lesson::Tap, frame(LiveFrame::DOWN, 0, 0.5)));
         assert!(made(
-            Lesson::Palm,
+            Lesson::Hold(Hold::Palm),
             frame(LiveFrame::TRIGGER, Hold::Palm as u8, 0.5)
         ));
         assert!(!made(
-            Lesson::Palm,
+            Lesson::Hold(Hold::Palm),
             frame(LiveFrame::TRIGGER, Hold::Fist as u8, 0.5)
         ));
         assert!(!made(Lesson::ScrollDown, frame(LiveFrame::UP, 0, 0.5)));

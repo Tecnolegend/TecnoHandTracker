@@ -3,7 +3,7 @@
 use egui::{Ui, Vec2};
 use tht_core::Settings;
 
-use crate::pages::{Calibration, Guide, Onboarding, benchmark, home, settings};
+use crate::pages::{Calibration, Guide, Onboarding, benchmark, home, modes, settings};
 use crate::state::{Command, Model, RunState};
 use crate::theme::BACKGROUND;
 
@@ -15,6 +15,7 @@ pub enum Page {
     Guide,
     Calibration,
     Settings,
+    Modes,
     Benchmark,
 }
 
@@ -121,6 +122,7 @@ impl App {
                     Page::Guide => self.guide.show(ui, &mut cx),
                     Page::Calibration => self.calibration.show(ui, &mut cx),
                     Page::Settings => settings(ui, &mut cx),
+                    Page::Modes => modes(ui, &mut cx),
                     Page::Benchmark => benchmark(ui, &mut cx),
                 }
             });

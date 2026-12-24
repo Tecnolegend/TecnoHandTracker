@@ -61,10 +61,10 @@ pub fn home(ui: &mut Ui, cx: &mut Context) {
                 "Learn and practise every gesture",
             ),
             (
-                Page::Calibration,
-                Icon::Corners,
-                "Calibrate",
-                "Fit the cursor to your hand",
+                Page::Modes,
+                Icon::Mode,
+                "Modes",
+                super::modes::in_use(&cx.settings.mapping),
             ),
             (
                 Page::Settings,

@@ -11,14 +11,30 @@ pub enum Hold {
     Palm = 2,
     Victory = 3,
     Fist = 4,
+    ThumbDown = 5,
+    Call = 6,
+    Rock = 7,
+    Three = 8,
 }
 
 impl Hold {
+    pub const ALL: [Self; 8] = [
+        Self::ThumbUp,
+        Self::Palm,
+        Self::Victory,
+        Self::Fist,
+        Self::ThumbDown,
+        Self::Call,
+        Self::Rock,
+        Self::Three,
+    ];
+
     /// Seconds the shape has to be held.
     pub fn duration(self) -> f64 {
         match self {
             // Used all the time, so it has to be quick.
             Self::ThumbUp => 0.5,
+            Self::ThumbDown | Self::Call | Self::Rock | Self::Three => 0.7,
             Self::Palm | Self::Victory => 1.0,
             Self::Fist => 2.0,
         }
@@ -30,6 +46,10 @@ impl Hold {
             Self::Palm => Pose::Palm,
             Self::Victory => Pose::Victory,
             Self::Fist => Pose::Fist,
+            Self::ThumbDown => Pose::ThumbDown,
+            Self::Call => Pose::Call,
+            Self::Rock => Pose::Rock,
+            Self::Three => Pose::Three,
         }
     }
 }
@@ -41,6 +61,10 @@ impl From<Pose> for Hold {
             Pose::Palm => Self::Palm,
             Pose::Victory => Self::Victory,
             Pose::Fist => Self::Fist,
+            Pose::ThumbDown => Self::ThumbDown,
+            Pose::Call => Self::Call,
+            Pose::Rock => Self::Rock,
+            Pose::Three => Self::Three,
         }
     }
 }
@@ -334,7 +358,12 @@ impl HoldDetector {
         }
         let progress = ((time - a.since) / a.hold.duration()).min(1.0) as f32;
         // Pausing does no harm, and a fist is hard to hold perfectly still.
-        let sure = a.hold == Hold::Fist || a.exact > a.hold.duration() * EXACT;
+        let sure = match a.hold {
+            Hold::Fist => true,
+            Hold::ThumbUp | Hold::Palm | Hold::Victory => a.exact > a.hold.duration() * EXACT,
+            // Hands pass through these shapes, so they also have to be there right now.
+            _ => exact && a.exact > a.hold.duration() * EXACT,
+        };
         let fired = !a.fired && progress >= 1.0 && wanted == Some(a.hold) && sure;
         a.fired |= fired;
         Some(Holding {

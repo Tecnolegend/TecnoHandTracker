@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,6 +15,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -329,11 +331,43 @@ class ControlService : AccessibilityService() {
             Frame.RECENTS -> GLOBAL_ACTION_RECENTS
             Frame.NOTIFICATIONS -> GLOBAL_ACTION_NOTIFICATIONS
             Frame.QUICK_SETTINGS -> GLOBAL_ACTION_QUICK_SETTINGS
+            Frame.SCREENSHOT -> GLOBAL_ACTION_TAKE_SCREENSHOT
+            Frame.LOCK_SCREEN -> GLOBAL_ACTION_LOCK_SCREEN
+            Frame.PLAY_PAUSE -> return mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            Frame.NEXT_TRACK -> return mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+            Frame.PREVIOUS_TRACK -> return mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            Frame.VOLUME_UP -> return changeVolume(AudioManager.ADJUST_RAISE)
+            Frame.VOLUME_DOWN -> return changeVolume(AudioManager.ADJUST_LOWER)
+            Frame.PAGE_DOWN -> return turnPage(0f, -1f)
+            Frame.PAGE_UP -> return turnPage(0f, 1f)
+            Frame.NEXT_PAGE -> return turnPage(-1f, 0f)
+            Frame.PREVIOUS_PAGE -> return turnPage(1f, 0f)
             else -> return // Pausing already happened in the engine.
         }
         if (!performGlobalAction(global)) Log.w(TAG, "Global action $global was refused")
         // Starts the wave with the gesture instead of waiting for the launcher to report.
         if (action == Frame.HOME && frontPackage !in launchers) wave(opening = false)
+    }
+
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+
+    /** Goes to the app that plays, or played last, like the button of a headset. */
+    private fun mediaKey(code: Int) {
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    }
+
+    private fun changeVolume(direction: Int) =
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+
+    /** A swipe across the middle of the screen. Up and down it stops at the end, so nobody loses the line. */
+    private fun turnPage(wayX: Float, wayY: Float) {
+        val now = SystemClock.uptimeMillis()
+        if (now < blockedUntil) return
+        ownTouchUntil = now + OWN_TOUCH_MS
+        val fromX = screenWidth * (0.5f - wayX * PAGE_SWIPE)
+        val fromY = screenHeight * (0.5f - wayY * PAGE_SWIPE)
+        injector?.swipe(fromX, fromY, screenWidth - fromX, screenHeight - fromY, rolls = wayX != 0f)
     }
 
     /** A touch in progress ended outside a camera frame. Main thread. */
@@ -459,6 +493,8 @@ class ControlService : AccessibilityService() {
     }
 
     private companion object {
+        /** Half the length of a page swipe, as a share of the screen. The edges belong to Android. */
+        const val PAGE_SWIPE = 0.28f
         const val TAG = "ControlService"
         const val SYSTEM_UI = "com.android.systemui"
         const val FINGER_PRIORITY_MS = 600L

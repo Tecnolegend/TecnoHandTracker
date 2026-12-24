@@ -303,6 +303,8 @@ fn held_shapes_fire_once_after_their_time() {
         (Shape::ThumbUp, 0.5, Action::Back),
         (Shape::Palm, 1.0, Action::Home),
         (Shape::Victory, 1.0, Action::Recents),
+        (Shape::ThumbDown, 0.7, Action::Notifications),
+        (Shape::Three, 0.7, Action::PlayPause),
     ] {
         let mut p = Player::new();
         point(&mut p);
@@ -315,6 +317,60 @@ fn held_shapes_fire_once_after_their_time() {
         point(&mut p);
         p.hold(shape, CENTER, seconds + 0.2);
         assert_eq!(p.events().len(), 2, "{shape:?} works again after release");
+    }
+}
+
+#[test]
+fn volume_goes_on_while_the_gesture_is_held() {
+    for (shape, action) in [
+        (Shape::Rock, Action::VolumeUp),
+        (Shape::Call, Action::VolumeDown),
+    ] {
+        let mut p = Player::new();
+        point(&mut p);
+        p.hold(shape, CENTER, 0.6);
+        assert_eq!(p.events(), [], "{shape:?} too early");
+        p.hold(shape, CENTER, 0.5);
+        assert_eq!(p.events(), [Event::Trigger(action)], "{shape:?}: one step");
+        let still = p.log.last().unwrap().cursor;
+        p.hold(shape, CENTER, 1.2);
+        let steps = p.events();
+        assert!((5..=8).contains(&steps.len()), "{shape:?}: {}", steps.len());
+        assert!(steps.iter().all(|e| *e == Event::Trigger(action)));
+        assert_eq!(p.log.last().unwrap().cursor, still);
+        point(&mut p);
+        assert_eq!(p.events().len(), steps.len(), "{shape:?} ends");
+    }
+}
+
+/// Measured on a hand that leaves the picture: for a moment an open hand looks like three fingers.
+#[test]
+fn a_new_sign_has_to_be_there_when_it_fires() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.hold(Shape::Three, CENTER, 0.5);
+    // Still similar enough to go on, but no longer the sign.
+    for _ in 0..12 {
+        let points = pose::blend(Shape::Three, Shape::Palm, 0.55);
+        let hand = pose::place(&points, CENTER, PALM);
+        assert_eq!(hand.pose(), None);
+        p.feed(Some(&hand));
+    }
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn a_scroll_grip_is_not_one_of_the_signs() {
+    for (from, to) in [
+        (Shape::Point, Shape::RingPinch),
+        (Shape::Point, Shape::MiddlePinch),
+        (Shape::Point, Shape::IndexPinch),
+    ] {
+        for i in 0..=8 {
+            let points = pose::blend(from, to, i as f32 / 8.0);
+            let hand = pose::place(&points, CENTER, PALM);
+            assert_eq!(hand.pose(), None, "{from:?} to {to:?}, {i} of 8");
+        }
     }
 }
 

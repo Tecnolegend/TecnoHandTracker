@@ -7,10 +7,14 @@ use egui::{Color32, Pos2, RawInput, Rect, Shape, Vec2, epaint::ColorMode};
 use tht_core::Settings;
 use tht_ui::{App, Command, Model, Page, RunState, apply_theme};
 
-/// In points, as on a common phone. Settings are drawn in full length.
+/// In points, as on a common phone. Long pages are drawn in full length.
 fn size(page: Page) -> Vec2 {
-    let long = page == Page::Settings;
-    Vec2::new(392.0, if long { 2150.0 } else { 830.0 })
+    let height = match page {
+        Page::Settings => 2660.0,
+        Page::Modes => 1130.0,
+        _ => 830.0,
+    };
+    Vec2::new(392.0, height)
 }
 
 fn color(c: Color32) -> String {
@@ -117,15 +121,20 @@ fn main() {
         ("onboarding", Page::Onboarding, 0, 1.0),
         ("calibration", Page::Calibration, 0, 1.0),
         ("settings", Page::Settings, 0, 1.0),
+        ("modes", Page::Modes, 0, 1.0),
         ("benchmark", Page::Benchmark, 0, 1.0),
         ("guide-move", Page::Guide, 0, 1.0),
         ("guide-tap", Page::Guide, 1, 0.8),
         ("guide-hold", Page::Guide, 2, 1.0),
         ("guide-scroll", Page::Guide, 4, 0.6),
-        ("guide-thumb", Page::Guide, 5, 0.8),
-        ("guide-palm", Page::Guide, 6, 1.2),
-        ("guide-victory", Page::Guide, 7, 1.2),
-        ("guide-fist", Page::Guide, 8, 1.5),
+        ("guide-thumb", Page::Guide, 6, 0.8),
+        ("guide-palm", Page::Guide, 7, 1.2),
+        ("guide-victory", Page::Guide, 8, 1.2),
+        ("guide-fist", Page::Guide, 9, 1.5),
+        ("guide-three", Page::Guide, 10, 1.0),
+        ("guide-rock", Page::Guide, 11, 1.0),
+        ("guide-call", Page::Guide, 12, 1.0),
+        ("guide-down", Page::Guide, 13, 1.0),
     ];
     for (name, page, taps, time) in shots {
         let whole = size(page);
@@ -146,7 +155,7 @@ fn main() {
         }
         if name == "home" {
             model.status.state = RunState::Running;
-            (model.status.fps, model.status.inference_ms) = (30.0, 12.0);
+            (model.status.fps, model.status.inference_ms) = (30.0, 24.0);
         }
         let mut frame = |app: &mut App, time: f64, events: Vec<egui::Event>| {
             let raw = RawInput {

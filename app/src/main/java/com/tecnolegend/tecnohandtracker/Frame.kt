@@ -59,6 +59,17 @@ object Frame {
     const val PAUSE_RESUME = 4
     const val NOTIFICATIONS = 5
     const val QUICK_SETTINGS = 6
+    const val PLAY_PAUSE = 7
+    const val NEXT_TRACK = 8
+    const val PREVIOUS_TRACK = 9
+    const val VOLUME_UP = 10
+    const val VOLUME_DOWN = 11
+    const val PAGE_DOWN = 12
+    const val PAGE_UP = 13
+    const val NEXT_PAGE = 14
+    const val PREVIOUS_PAGE = 15
+    const val SCREENSHOT = 16
+    const val LOCK_SCREEN = 17
 
     fun putHand(input: FloatBuffer, result: HandLandmarkerResult) {
         val points = result.landmarks()[0]

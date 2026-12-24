@@ -1,0 +1,19 @@
+scene              |  found  exact wrong | tip med  p95 | cursor med  p95  jerk on icon | actions
+Held still         | 100.0%  98.3%     0 |    2.9%  3.5% |      17     21     2  100.0% | 0 wrong
+Slow               | 100.0%  96.7%     0 |    2.8%  4.2% |      20     34     5   98.1% | 0 wrong
+Waving             | 100.0%  83.1%     0 |    3.7%  6.8% |      22     59    25   93.3% | 0 wrong
+Fast waving        |  96.1%  58.8%     0 |    4.2%  9.9% |      67    270   177   42.9% | 0 wrong
+Icon to icon       | 100.0%  93.3%     0 |    3.5%  5.8% |      19     54    25   95.2% | 0 wrong
+Still, dim         | 100.0%  98.3%     0 |    2.8%  4.1% |      16     20     2  100.0% | 0 wrong
+Waving, dim        | 100.0%  88.1%     0 |    3.3%  6.9% |      21     58    27   93.3% | 0 wrong
+Waving, dark       |  78.0%  45.8%     0 |    4.3% 10.3% |      33     92    31   56.2% | 0 wrong
+Far away           |  95.0%  78.3%     0 |    3.9%  5.9% |      12     61    17   93.3% | 0 wrong
+Very close         | 100.0%  80.0%     0 |    4.0%  6.2% |      39     67    14   87.6% | 0 wrong
+Skin color behind  | 100.0%  55.9%     0 |    4.8% 10.0% |      26     52    12   98.1% | 0 wrong
+Flickering lamp    | 100.0%  86.4%     0 |    3.4%  5.6% |      24     45    20   97.1% | 0 wrong
+Turning            | 100.0%  90.0%     0 |    3.2%  5.7% |      19     30     5  100.0% | 0 wrong
+Comes and goes     | 100.0%  93.1%     0 |    3.3%  5.8% |      23     36    23  100.0% | 0 wrong
+Nobody there       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
+Two fingers, dim   | 100.0% 100.0%     0 |    2.3%  2.8% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
+Thumb up, dim      | 100.0% 100.0%     0 |    1.8%  3.1% |       0      0     0    0.0% | yes 0.9 s, 0 wrong
+Summary { found: 97.9661, exact: 83.61582, control: 89.10394, wrong: 0, false_actions: 0, gestures: 2, all_gestures: 2, jerk: 27.402445, detect_median: 40.0, detect_p95: 80.0, follow_median: 0.24842899 }

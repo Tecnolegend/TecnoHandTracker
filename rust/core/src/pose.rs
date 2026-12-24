@@ -16,6 +16,10 @@ pub enum Shape {
     Victory,
     Fist,
     ThumbUp,
+    ThumbDown,
+    Call,
+    Rock,
+    Three,
 }
 
 type Finger = [(f32, f32); 4];
@@ -105,6 +109,20 @@ const THUMB_ASIDE: Finger = [
     (-1.22, -0.60),
 ];
 
+/// The average of 28,000 photographed call signs, turned upright.
+const CALL: [Finger; 5] = [
+    [
+        (-0.29, -0.32),
+        (-0.48, -0.72),
+        (-0.65, -1.02),
+        (-0.87, -1.16),
+    ],
+    [(-0.23, -1.08), (0.16, -1.28), (0.21, -1.10), (0.12, -0.97)],
+    [(0.0, -1.0), (0.38, -1.16), (0.39, -0.97), (0.30, -0.85)],
+    [(0.24, -0.87), (0.58, -1.05), (0.58, -0.88), (0.48, -0.75)],
+    [(0.48, -0.71), (0.75, -1.02), (0.94, -1.19), (1.08, -1.35)],
+];
+
 /// The 21 landmarks of a shape.
 pub fn points(shape: Shape) -> [Vec2; COUNT] {
     let fingers = match shape {
@@ -127,7 +145,10 @@ pub fn points(shape: Shape) -> [Vec2; COUNT] {
         Shape::Palm => [THUMB_OUT, INDEX_OUT, MIDDLE_OUT, RING_OUT, PINKY_OUT],
         Shape::Victory => [THUMB_IN, INDEX_OUT, MIDDLE_OUT, RING_IN, PINKY_IN],
         Shape::Fist => FIST,
-        Shape::ThumbUp => [THUMB_ASIDE, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
+        Shape::Call => CALL,
+        Shape::Rock => [THUMB_IN, INDEX_OUT, MIDDLE_IN, RING_IN, PINKY_OUT],
+        Shape::Three => [THUMB_IN, INDEX_OUT, MIDDLE_OUT, RING_OUT, PINKY_IN],
+        Shape::ThumbUp | Shape::ThumbDown => [THUMB_ASIDE, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
     };
     let mut out = [Vec2::default(); COUNT];
     for (f, finger) in fingers.iter().enumerate() {
@@ -135,8 +156,10 @@ pub fn points(shape: Shape) -> [Vec2; COUNT] {
             out[1 + f * 4 + j] = Vec2::new(x, y);
         }
     }
-    if shape == Shape::ThumbUp {
-        out = out.map(|p| Vec2::new(-p.y - 0.7, p.x - 0.7));
+    match shape {
+        Shape::ThumbUp => out = out.map(|p| Vec2::new(-p.y - 0.7, p.x - 0.7)),
+        Shape::ThumbDown => out = out.map(|p| Vec2::new(-p.y - 0.7, -p.x - 0.7)),
+        _ => {}
     }
     out
 }

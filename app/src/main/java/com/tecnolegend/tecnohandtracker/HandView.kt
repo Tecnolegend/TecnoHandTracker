@@ -108,7 +108,9 @@ class HandView(context: Context) : View(context) {
         const val THUMB_TIP = 4
 
         /** In the order of the values of [Frame.HOLD]. */
-        val HOLDS = arrayOf("Thumb up", "Open hand", "Two fingers", "Fist")
+        val HOLDS = arrayOf(
+            "Thumb up", "Open hand", "Two fingers", "Fist", "Thumb down", "Phone sign", "Horns", "Three fingers",
+        )
 
         /** Start and end of every line. */
         val BONES = intArrayOf(

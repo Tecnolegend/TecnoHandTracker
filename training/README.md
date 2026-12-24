@@ -1,7 +1,8 @@
 # Hand shape network
 
-`rust/core/src/shapes.bin` holds a network of 1,231,269 numbers (4.9 MB). It looks at the 21 hand points
-and says whether they show a palm, a V, a fist, a thumb up, or none of these. It is trained on a
+`rust/core/src/shapes.bin` holds a network of 1,231,465 numbers (4.9 MB). It looks at the 21 hand points
+and says whether they show a palm, a V, a fist, a thumb up, a thumb down, the phone sign (HaGRID: call), horns (rock), three fingers,
+or none of these. It is trained on a
 computer, once. The app learns nothing on the phone and sends nothing anywhere.
 
 ## Data
@@ -21,13 +22,13 @@ them from `pose.rs`, and they count as "none of these".
 
 ## Steps
 
-Python 3.13 with numpy and torch 2.16.0, about seven minutes:
+Python 3.13 with numpy and torch 2.16.0, about ten minutes:
 
     python extract.py annotations.zip hands.npz
     python sizes.py annotations.zip sizes.json
     python prep.py hands.npz sizes.json aspect.npy
     (cd ../rust && cargo run -p tht-core --example grips) > grips.txt
-    python train.py hands.npz aspect.npy ../rust/core/src/shapes.bin 45 grips.txt 1024,1024,128,48 own.npz
+    python train.py hands.npz aspect.npy ../rust/core/src/shapes.bin 16 grips.txt 1024,1024,128,48 own.npz
 
 ## Result
 
@@ -65,6 +66,8 @@ got it right in 100 %. `compare.py` on the people who were not in the training, 
 | other gestures taken for one | 0.12 % | 0.11 % | 0.12 % |
 
 The larger network is hardly better. It takes 0.08 ms on the build computer.
+
+0.6.0 added four signs, trained in 16 rounds. The old four stayed as good; all numbers are in `docs/benchmark/README.md`.
 
 ## Compact hand model
 

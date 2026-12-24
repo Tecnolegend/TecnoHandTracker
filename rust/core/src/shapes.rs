@@ -9,8 +9,8 @@ const FIRST: usize = 1024;
 const SECOND: usize = 1024;
 const THIRD: usize = 128;
 const FOURTH: usize = 48;
-/// None of the shapes, palm, victory, fist, thumb up.
-pub const CLASSES: usize = 5;
+/// None of the shapes, palm, victory, fist, thumb up, thumb down, call sign, horns, three fingers.
+pub const CLASSES: usize = 9;
 const WEIGHTS: usize = (INPUTS + 1) * FIRST
     + (FIRST + 1) * SECOND
     + (SECOND + 1) * THIRD

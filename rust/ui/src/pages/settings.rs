@@ -1,7 +1,7 @@
 use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui, Vec2, WidgetInfo};
 use tht_core::pose::{Shape, points};
 use tht_core::settings::{CURSOR_SIZE, CursorShape, CursorStyle, SENSITIVITY};
-use tht_core::{Action, Handedness, Settings, Transitions};
+use tht_core::{Action, Handedness, Hold, Settings, Transitions};
 
 use crate::app::{Context, Page};
 use crate::art::{self, HandArt};
@@ -16,6 +16,44 @@ pub fn action_name(action: Action) -> &'static str {
         Action::PauseResume => "Pause and resume",
         Action::Notifications => "Notifications",
         Action::QuickSettings => "Quick settings",
+        Action::PlayPause => "Play or pause",
+        Action::NextTrack => "Next track",
+        Action::PreviousTrack => "Previous track",
+        Action::VolumeUp => "Louder",
+        Action::VolumeDown => "Quieter",
+        Action::PageDown => "Page down",
+        Action::PageUp => "Page up",
+        Action::NextPage => "Swipe to next",
+        Action::PreviousPage => "Swipe to previous",
+        Action::Screenshot => "Screenshot",
+        Action::LockScreen => "Lock the phone",
+    }
+}
+
+/// The gesture and how long it is held.
+fn gesture_name(hold: Hold) -> &'static str {
+    match hold {
+        Hold::ThumbUp => "Thumb up, half a second",
+        Hold::ThumbDown => "Thumb down, 0.7 seconds",
+        Hold::Three => "Three fingers, 0.7 seconds",
+        Hold::Rock => "Horns, 0.7 seconds",
+        Hold::Call => "Phone sign, 0.7 seconds",
+        Hold::Victory => "Two fingers, 1 second",
+        Hold::Palm => "Open palm, 1 second",
+        Hold::Fist => "Fist, 2 seconds",
+    }
+}
+
+pub fn shape(hold: Hold) -> Shape {
+    match hold {
+        Hold::ThumbUp => Shape::ThumbUp,
+        Hold::Palm => Shape::Palm,
+        Hold::Victory => Shape::Victory,
+        Hold::Fist => Shape::Fist,
+        Hold::ThumbDown => Shape::ThumbDown,
+        Hold::Call => Shape::Call,
+        Hold::Rock => Shape::Rock,
+        Hold::Three => Shape::Three,
     }
 }
 
@@ -69,15 +107,13 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
         theme::card(ui, |ui| changed |= cursor_style(ui, &mut s.cursor));
 
         theme::heading(ui, "Gestures");
+        if theme::link_row(ui, Icon::Mode, "Modes", "Set all gestures for one purpose") {
+            cx.next = Some(Page::Modes);
+        }
         theme::card(ui, |ui| {
             let m = &mut s.mapping;
-            for (text, shape, action) in [
-                ("Thumb up, half a second", Shape::ThumbUp, &mut m.thumb_up),
-                ("Open palm, 1 second", Shape::Palm, &mut m.palm),
-                ("Two fingers, 1 second", Shape::Victory, &mut m.victory),
-                ("Fist, 2 seconds", Shape::Fist, &mut m.fist),
-            ] {
-                changed |= action_row(ui, text, shape, s.handedness, action);
+            for hold in Hold::ALL {
+                changed |= action_row(ui, hold, s.handedness, m.action_mut(hold));
             }
             theme::note(
                 ui,
@@ -238,28 +274,30 @@ fn colors(ui: &mut Ui, color: &mut u32) -> bool {
 }
 
 fn can_resume(m: &tht_core::Mapping) -> bool {
-    [m.thumb_up, m.palm, m.victory, m.fist].contains(&Action::PauseResume)
+    Hold::ALL
+        .iter()
+        .any(|h| m.action(*h) == Action::PauseResume)
 }
 
-fn action_row(
-    ui: &mut Ui,
-    text: &str,
-    shape: Shape,
-    hand: Handedness,
-    action: &mut Action,
-) -> bool {
+/// A small hand that shows the gesture.
+pub fn picture(ui: &mut Ui, size: Vec2, hold: Hold, hand: Handedness) {
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let art = HandArt {
+        points: points(shape(hold)),
+        shift: Vec2::ZERO,
+        left_handed: hand == Handedness::Left,
+        active: &[],
+        behind: theme::SURFACE,
+        awake: 1.0,
+    };
+    art.draw(&ui.painter().with_clip_rect(rect), rect);
+}
+
+fn action_row(ui: &mut Ui, hold: Hold, hand: Handedness, action: &mut Action) -> bool {
+    let text = gesture_name(hold);
     let before = *action;
     ui.horizontal(|ui| {
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(64.0, 84.0), Sense::hover());
-        let picture = HandArt {
-            points: points(shape),
-            shift: Vec2::ZERO,
-            left_handed: hand == Handedness::Left,
-            active: &[],
-            behind: theme::SURFACE,
-            awake: 1.0,
-        };
-        picture.draw(&ui.painter().with_clip_rect(rect), rect);
+        picture(ui, Vec2::new(64.0, 84.0), hold, hand);
         ui.vertical(|ui| {
             let label = ui.label(RichText::new(text).size(17.0));
             egui::ComboBox::from_id_salt(text)

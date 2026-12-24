@@ -66,10 +66,23 @@ pub enum Action {
     PauseResume = 4,
     Notifications = 5,
     QuickSettings = 6,
+    PlayPause = 7,
+    NextTrack = 8,
+    PreviousTrack = 9,
+    VolumeUp = 10,
+    VolumeDown = 11,
+    /// Moves what is on the screen by about half of it.
+    PageDown = 12,
+    PageUp = 13,
+    /// Swipes sideways, for slides, photos and books.
+    NextPage = 14,
+    PreviousPage = 15,
+    Screenshot = 16,
+    LockScreen = 17,
 }
 
 impl Action {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 18] = [
         Self::None,
         Self::Back,
         Self::Home,
@@ -77,7 +90,23 @@ impl Action {
         Self::PauseResume,
         Self::Notifications,
         Self::QuickSettings,
+        Self::PlayPause,
+        Self::NextTrack,
+        Self::PreviousTrack,
+        Self::VolumeUp,
+        Self::VolumeDown,
+        Self::PageDown,
+        Self::PageUp,
+        Self::NextPage,
+        Self::PreviousPage,
+        Self::Screenshot,
+        Self::LockScreen,
     ];
+
+    /// Goes on as long as the gesture is held.
+    pub fn repeats(self) -> bool {
+        matches!(self, Self::VolumeUp | Self::VolumeDown)
+    }
 }
 
 /// Actions for the gestures that can be remapped. The two pinches always tap and scroll.
@@ -88,16 +117,15 @@ pub struct Mapping {
     pub palm: Action,
     pub victory: Action,
     pub fist: Action,
+    pub thumb_down: Action,
+    pub call: Action,
+    pub rock: Action,
+    pub three: Action,
 }
 
 impl Default for Mapping {
     fn default() -> Self {
-        Self {
-            thumb_up: Action::Back,
-            palm: Action::Home,
-            victory: Action::Recents,
-            fist: Action::PauseResume,
-        }
+        Mode::Everyday.mapping()
     }
 }
 
@@ -108,7 +136,81 @@ impl Mapping {
             Hold::Palm => self.palm,
             Hold::Victory => self.victory,
             Hold::Fist => self.fist,
+            Hold::ThumbDown => self.thumb_down,
+            Hold::Call => self.call,
+            Hold::Rock => self.rock,
+            Hold::Three => self.three,
         }
+    }
+
+    pub fn action_mut(&mut self, hold: Hold) -> &mut Action {
+        match hold {
+            Hold::ThumbUp => &mut self.thumb_up,
+            Hold::Palm => &mut self.palm,
+            Hold::Victory => &mut self.victory,
+            Hold::Fist => &mut self.fist,
+            Hold::ThumbDown => &mut self.thumb_down,
+            Hold::Call => &mut self.call,
+            Hold::Rock => &mut self.rock,
+            Hold::Three => &mut self.three,
+        }
+    }
+}
+
+/// What a person is doing. Sets all held gestures at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Everyday,
+    Media,
+    Reading,
+    Presenting,
+}
+
+impl Mode {
+    pub const ALL: [Self; 4] = [Self::Everyday, Self::Media, Self::Reading, Self::Presenting];
+
+    /// The fist pauses in every mode, so there is always a way to stop.
+    pub fn mapping(self) -> Mapping {
+        let everyday = Mapping {
+            thumb_up: Action::Back,
+            palm: Action::Home,
+            victory: Action::Recents,
+            fist: Action::PauseResume,
+            thumb_down: Action::Notifications,
+            call: Action::VolumeDown,
+            rock: Action::VolumeUp,
+            three: Action::PlayPause,
+        };
+        match self {
+            Self::Everyday => everyday,
+            Self::Media => Mapping {
+                victory: Action::NextTrack,
+                thumb_down: Action::PreviousTrack,
+                ..everyday
+            },
+            Self::Reading => Mapping {
+                victory: Action::PageDown,
+                three: Action::PageUp,
+                thumb_down: Action::PlayPause,
+                ..everyday
+            },
+            // People talk with their hands, so everything else is off.
+            Self::Presenting => Mapping {
+                thumb_up: Action::None,
+                palm: Action::None,
+                victory: Action::NextPage,
+                fist: Action::PauseResume,
+                thumb_down: Action::None,
+                call: Action::None,
+                rock: Action::None,
+                three: Action::PreviousPage,
+            },
+        }
+    }
+
+    /// The mode with exactly these gestures, if there is one.
+    pub fn of(mapping: &Mapping) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.mapping() == *mapping)
     }
 }
 
@@ -233,6 +335,29 @@ mod tests {
         assert_eq!(Settings::from_json("{}"), Settings::default());
         let s = Settings::from_json(r#"{"smoothing":0.8,"from_the_future":1}"#);
         assert_eq!(s.smoothing, 0.8);
+    }
+
+    #[test]
+    fn older_gestures_are_kept_and_new_ones_get_a_meaning() {
+        let s = Settings::from_json(
+            r#"{"mapping":{"thumb_up":"home","palm":"back","victory":"none","fist":"pause_resume"}}"#,
+        );
+        assert_eq!(s.mapping.action(Hold::ThumbUp), Action::Home);
+        assert_eq!(s.mapping.action(Hold::Victory), Action::None);
+        assert_eq!(s.mapping.action(Hold::Rock), Action::VolumeUp);
+        assert_eq!(Mode::of(&s.mapping), None);
+    }
+
+    #[test]
+    fn every_mode_is_its_own_and_can_be_paused() {
+        for mode in Mode::ALL {
+            assert_eq!(Mode::of(&mode.mapping()), Some(mode));
+            assert_eq!(mode.mapping().fist, Action::PauseResume);
+        }
+        assert_eq!(Mode::of(&Mapping::default()), Some(Mode::Everyday));
+        for (i, action) in Action::ALL.into_iter().enumerate() {
+            assert_eq!(action as usize, i, "Kotlin knows them by number");
+        }
     }
 
     #[test]

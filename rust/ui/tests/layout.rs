@@ -123,12 +123,13 @@ fn text_rects(shape: &Shape, out: &mut Vec<(String, Rect)>) {
     }
 }
 
-const PAGES: [Page; 6] = [
+const PAGES: [Page; 7] = [
     Page::Home,
     Page::Onboarding,
     Page::Guide,
     Page::Calibration,
     Page::Settings,
+    Page::Modes,
     Page::Benchmark,
 ];
 
@@ -276,4 +277,17 @@ fn the_benchmark_shows_its_result_and_ends_with_the_page() {
     h.commands.clear();
     h.open(Page::Settings);
     assert_eq!(h.commands, [Command::Benchmark(false)]);
+}
+
+#[test]
+fn a_mode_sets_all_gestures() {
+    use tht_core::Mode;
+    let mut h = Harness::new(PORTRAIT, true);
+    h.tap("Modes");
+    assert_eq!(h.app.page(), Page::Modes);
+    h.tap("Videos and music");
+    let Some(Command::SaveSettings(saved)) = h.commands.last().cloned() else {
+        panic!("not saved: {:?}", h.commands);
+    };
+    assert_eq!(Mode::of(&saved.mapping), Some(Mode::Media));
 }

@@ -25,7 +25,7 @@ pub use filter::OneEuro;
 pub use gesture::{Event, Hold};
 pub use hand::{Hand, Pose, Rotation, landmark};
 pub use mapping::Area;
-pub use settings::{Action, Handedness, Mapping, Settings, Transitions};
+pub use settings::{Action, Handedness, Mapping, Mode, Settings, Transitions};
 
 /// Version reported across the JNI bridge.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

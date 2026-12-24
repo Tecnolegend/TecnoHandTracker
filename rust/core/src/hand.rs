@@ -69,6 +69,27 @@ pub enum Pose {
     Victory,
     Fist,
     ThumbUp,
+    ThumbDown,
+    /// Thumb and little finger stretched out, like a telephone.
+    Call,
+    /// Index and little finger up.
+    Rock,
+    /// Index, middle and ring finger up.
+    Three,
+}
+
+impl Pose {
+    /// In the order in which the network answers, after "none of these".
+    pub const ALL: [Self; 8] = [
+        Self::Palm,
+        Self::Victory,
+        Self::Fist,
+        Self::ThumbUp,
+        Self::ThumbDown,
+        Self::Call,
+        Self::Rock,
+        Self::Three,
+    ];
 }
 
 /// Landmarks in upright, mirrored image coordinates, 0 to 1 on both axes.
@@ -228,6 +249,15 @@ impl Hand {
         top - self.points[THUMB_TIP].y > by * self.palm_size()
     }
 
+    /// The thumb points down, clearly below the other fingers.
+    fn thumb_is_down(&self, by: f32) -> bool {
+        let low = [INDEX_PIP, INDEX_TIP, MIDDLE_PIP, MIDDLE_MCP, INDEX_MCP]
+            .iter()
+            .map(|i| self.points[*i].y)
+            .fold(f32::NEG_INFINITY, f32::max);
+        self.points[THUMB_TIP].y - low > by * self.palm_size()
+    }
+
     /// Thumb to middle fingertip, in palm lengths.
     pub fn middle_pinch(&self) -> f32 {
         self.gap(MIDDLE_TIP)
@@ -312,6 +342,11 @@ impl Hand {
             Pose::ThumbUp => most(curled) && self.thumb_is_up(THUMB_UP * 0.6),
             Pose::Palm => most(open),
             Pose::Victory => open[0] && open[1] && (curled[2] || curled[3]) && !most(open),
+            Pose::ThumbDown => most(curled) && self.thumb_is_down(THUMB_UP * 0.6),
+            // A straight index finger wants to move the cursor.
+            Pose::Call => open[3] && fingers[0] < EXTENDED && (curled[1] || curled[2]),
+            Pose::Rock => open[0] && open[3] && (curled[1] || curled[2]),
+            Pose::Three => open[0] && open[1] && open[2] && fingers[3] < EXTENDED,
         }
     }
 
@@ -344,18 +379,11 @@ impl Hand {
 
     /// How sure the network is that the hand shows this.
     fn shows(&self, pose: Pose) -> f32 {
-        self.shapes[match pose {
-            Pose::Palm => 1,
-            Pose::Victory => 2,
-            Pose::Fist => 3,
-            Pose::ThumbUp => 4,
-        }]
+        self.shapes[1 + pose as usize]
     }
 
     pub fn pose(&self) -> Option<Pose> {
-        [Pose::Palm, Pose::Victory, Pose::Fist, Pose::ThumbUp]
-            .into_iter()
-            .find(|p| self.shows(*p) > SURE)
+        Pose::ALL.into_iter().find(|p| self.shows(*p) > SURE)
     }
 }
 
@@ -380,6 +408,10 @@ mod tests {
             (Shape::Victory, Some(Pose::Victory)),
             (Shape::Fist, Some(Pose::Fist)),
             (Shape::ThumbUp, Some(Pose::ThumbUp)),
+            (Shape::ThumbDown, Some(Pose::ThumbDown)),
+            (Shape::Call, Some(Pose::Call)),
+            (Shape::Rock, Some(Pose::Rock)),
+            (Shape::Three, Some(Pose::Three)),
         ] {
             assert_eq!(pose::hand(shape, at, 0.15).pose(), expected, "{shape:?}");
         }

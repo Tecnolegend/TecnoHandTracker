@@ -112,6 +112,9 @@ const LEAP_MEMORY: f64 = 0.15;
 /// Hold progress from which the cursor stands still. Pointing with an open hand looks like the
 /// start of a hold, so an early stop would make the cursor stick again and again.
 const FREEZE_AT: f32 = 0.6;
+/// A gesture that goes on while it is held waits this long, in seconds, and then repeats this often.
+const REPEATS_AFTER: f64 = 0.6;
+const REPEATS_EVERY: f64 = 0.2;
 
 /// Enough for `LOOK_BACK` at 60 frames per second.
 const HISTORY: usize = 32;
@@ -231,6 +234,8 @@ pub struct Engine {
     last_frame: f64,
     paused: bool,
     holds_on: bool,
+    /// When a gesture that goes on while it is held did something last.
+    repeated_at: f64,
 }
 
 impl Engine {
@@ -275,6 +280,7 @@ impl Engine {
             last_frame: f64::NEG_INFINITY,
             paused: false,
             holds_on: true,
+            repeated_at: f64::NEG_INFINITY,
         };
         engine.set_screen(width, height);
         engine
@@ -576,14 +582,17 @@ impl Engine {
             None => hand
                 .pose()
                 .map(Hold::from)
-                .filter(|h| hand.points_up() || !matches!(h, Hold::Palm | Hold::Victory))
+                .filter(|h| {
+                    hand.points_up()
+                        || !matches!(h, Hold::Palm | Hold::Victory | Hold::Rock | Hold::Three)
+                })
                 .or(held.filter(|h| shows(*h)))
                 .filter(|h| self.is_active(*h)),
         };
         let exact = wanted.is_some() && wanted == hand.pose().map(Hold::from);
-        // Once it has fired, the hand is free to move the cursor again.
         let holding = self.holds.update(hand, wanted, exact, time);
-        let holding = holding.filter(|h| !h.done);
+        // Once it has fired, the hand is free to move the cursor again, unless it goes on.
+        let holding = holding.filter(|h| !h.done || self.settings.mapping.action(h.hold).repeats());
 
         if points || finger.is_some() || self.touch.is_some() {
             self.busy_at = time;
@@ -594,6 +603,13 @@ impl Engine {
         let mut event = Event::None;
         if let Some(h) = holding.filter(|h| h.fired) {
             event = self.trigger(h.hold);
+            self.repeated_at = time + REPEATS_AFTER - REPEATS_EVERY;
+        } else if let Some(h) = holding.filter(|h| h.done)
+            && exact
+            && time - self.repeated_at >= REPEATS_EVERY
+        {
+            event = self.trigger(h.hold);
+            self.repeated_at = time;
         }
 
         let before = self.touch;

@@ -8,7 +8,8 @@ import sys
 import numpy as np
 
 CLASS = {"palm": 1, "stop": 1, "stop_inverted": 1, "four": 1, "peace": 2, "peace_inverted": 2, "two_up": 2,
-         "two_up_inverted": 2, "three2": 2, "fist": 3, "like": 4}
+         "two_up_inverted": 2, "three2": 2, "fist": 3, "like": 4, "dislike": 5, "call": 6, "rock": 7, "three": 8}
+NAMES = "palm V fist up down phone horns three".split()
 SURE = 0.88
 
 
@@ -22,7 +23,7 @@ def norm(p):
 
 def load(path, sizes):
     raw, at, n, out = np.fromfile(path, "<f4"), 0, 42, []
-    for h in [*map(int, sizes.split(",")), 5]:
+    for h in [*map(int, sizes.split(",")), len(NAMES) + 1]:
         w = raw[at:at + n * h].reshape(h, n)
         at += n * h
         out.append((w, raw[at:at + h]))
@@ -56,6 +57,6 @@ for noise in (0, 0.03, 0.06):
         fair = np.quantile(np.where(kind != 0, sure, 0)[y == 0], 0.999)
         for limit in (SURE, fair):
             k = np.where(sure > limit, kind, 0)
-            right = " ".join(f"{(k[y == c] == c).mean() * 100:6.2f}" for c in (1, 2, 3, 4))
+            right = " ".join(f"{(k[y == c] == c).mean() * 100:6.2f}" for c in range(1, len(NAMES) + 1))
             wrong = (k[y == 0] != 0).mean() * 100
-            print(f"noise {noise:4} {path:14} limit {limit:.3f}: palm V fist thumb {right}  false {wrong:.3f} %", flush=True)
+            print(f"noise {noise:4} {path:14} limit {limit:.3f}: {" ".join(f"{n:>6}" for n in NAMES)}\n{"":32}{right}  false {wrong:.3f} %", flush=True)

@@ -1,8 +1,15 @@
 package com.tecnolegend.tecnohandtracker
 
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.WindowManager
@@ -13,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import java.nio.FloatBuffer
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -323,5 +331,98 @@ class ControlTest {
         device.waitUntil("shade closed") { log.hasWindowFocus() }
         send(Frame.TRIGGER, 0.5f, 0.5f, Frame.RECENTS)
         device.waitUntil("recents") { !log.hasWindowFocus() }
+    }
+
+    @Test
+    fun aPageMovesAndStops() {
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.PAGE_DOWN)
+        device.waitUntil("lifted") { actions().lastOrNull() == MotionEvent.ACTION_UP }
+        val touches = log.touches.toList()
+        assertEquals(1, touches.count { it.action == MotionEvent.ACTION_DOWN })
+        assertEquals(-0.56f, (touches.last().y - touches.first().y) / screen.height(), 0.03f)
+        assertTrue(abs(touches.last().x - touches.first().x) < 3)
+        // It rests at the end, so nothing goes on rolling.
+        val end = touches.last().y
+        assertTrue(touches.takeLast(2).all { abs(it.y - end) < 2 })
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.PAGE_UP)
+        device.waitUntil("back up") { actions().count { it == MotionEvent.ACTION_UP } == 2 }
+        assertTrue(log.touches.last().y > end)
+        assertEquals("never a click", 0, log.clicks + log.longClicks)
+    }
+
+    @Test
+    fun theNextPageIsSwipedIn() {
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.NEXT_PAGE)
+        device.waitUntil("lifted") { actions().lastOrNull() == MotionEvent.ACTION_UP }
+        val touches = log.touches.toList()
+        assertEquals(-0.56f, (touches.last().x - touches.first().x) / screen.width(), 0.03f)
+        assertEquals(0, log.clicks)
+    }
+
+    @Test
+    fun volumeChangesByOneStep() {
+        val audio = device.context.getSystemService(AudioManager::class.java)
+        val now = { audio.getStreamVolume(AudioManager.STREAM_MUSIC) }
+        // The first press may only bring up the control.
+        val before = now()
+        repeat(2) { send(Frame.TRIGGER, 0.5f, 0.5f, Frame.VOLUME_DOWN) }
+        device.waitUntil("quieter") { now() < before }
+        val low = now()
+        repeat(2) { send(Frame.TRIGGER, 0.5f, 0.5f, Frame.VOLUME_UP) }
+        device.waitUntil("louder") { now() > low }
+    }
+
+    @Test
+    fun mediaKeysReachThePlayer() {
+        val keys = CopyOnWriteArrayList<Int>()
+        val rate = 44_100
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+            .setAudioFormat(
+                AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+            )
+            .setBufferSizeInBytes(rate * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
+        lateinit var session: MediaSession
+        device.instrument {
+            session = MediaSession(device.context, "test")
+            session.setCallback(object : MediaSession.Callback() {
+                override fun onMediaButtonEvent(intent: Intent): Boolean {
+                    @Suppress("DEPRECATION") // The new call needs Android 13.
+                    val key = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)!!
+                    if (key.action == KeyEvent.ACTION_DOWN) keys += key.keyCode
+                    return true
+                }
+            })
+            val playing = PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY_PAUSE)
+                .setState(PlaybackState.STATE_PLAYING, 0, 1f).build()
+            session.setPlaybackState(playing)
+            session.isActive = true
+        }
+        try {
+            // Android sends the keys to the app that really played something.
+            track.write(ShortArray(rate), 0, rate)
+            track.setLoopPoints(0, rate, -1)
+            track.play()
+            SystemClock.sleep(2000)
+            for (action in listOf(Frame.PLAY_PAUSE, Frame.NEXT_TRACK, Frame.PREVIOUS_TRACK)) {
+                send(Frame.TRIGGER, 0.5f, 0.5f, action)
+            }
+            device.waitUntil("three keys, got $keys") { keys.size == 3 }
+            val wanted =
+                listOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            assertEquals(wanted, keys.toList())
+        } finally {
+            track.release()
+            session.release()
+        }
+    }
+
+    @Test
+    fun aScreenshotIsSaved() {
+        val count = { device.shell("ls /sdcard/Pictures/Screenshots").lines().count { it.endsWith(".png") } }
+        val before = count()
+        send(Frame.TRIGGER, 0.5f, 0.5f, Frame.SCREENSHOT)
+        device.waitUntil("a new picture") { count() > before }
     }
 }

@@ -39,6 +39,8 @@ class TouchInjector(
         cancel()
     }
 
+    private val lift = Runnable(::up)
+
     val isDown: Boolean get() = stroke != null
 
     private val chain = object : AccessibilityService.GestureResultCallback() {
@@ -59,6 +61,22 @@ class TouchInjector(
         if (isDown) return
         val stroke = StrokeDescription(line(tapX, tapY, tapX, tapY), 0, TAP_MS)
         service.dispatchGesture(gesture(stroke), tapResult, main)
+    }
+
+    /** One whole swipe. If it [rolls], the finger leaves while moving, which turns pages. */
+    fun swipe(fromX: Float, fromY: Float, toX: Float, toY: Float, rolls: Boolean) {
+        if (isDown) return
+        if (rolls) {
+            val stroke = StrokeDescription(line(fromX, fromY, toX, toY), 0, TURN_MS)
+            service.dispatchGesture(gesture(stroke), tapResult, main)
+            return
+        }
+        down(fromX, fromY)
+        targetX = toX
+        targetY = toY
+        moveMs = PAGE_MS
+        // Resting before it lifts takes the momentum out.
+        main.postDelayed(lift, PAGE_MS + REST_MS)
     }
 
     fun down(downX: Float, downY: Float) {
@@ -130,6 +148,7 @@ class TouchInjector(
 
     private fun finish(last: StrokeDescription) {
         main.removeCallbacks(stalled)
+        main.removeCallbacks(lift)
         stroke = null
         playing = false
         ending = false
@@ -140,6 +159,7 @@ class TouchInjector(
     private fun interrupted() {
         if (!isDown) return // Our own cancel().
         main.removeCallbacks(stalled)
+        main.removeCallbacks(lift)
         stroke = null
         playing = false
         ending = false
@@ -168,6 +188,9 @@ class TouchInjector(
         const val SEGMENT_MS = 16L
         const val LONGEST_SEGMENT_MS = 40L
         const val FLING_MS = 80L
+        const val TURN_MS = 140L
+        const val PAGE_MS = 320L
+        const val REST_MS = 160L
         const val STALLED_MS = 3000L
 
         /** Far outside every display. */
