@@ -900,7 +900,8 @@ fn auto_aim_lets_go_and_goes_on_to_the_next_icon() {
     let mut seen: Vec<_> = p.log.iter().filter_map(|o| o.target).collect();
     seen.dedup();
     assert_eq!(seen, row);
-    let back = p.log.windows(2).map(|w| w[0].cursor.x - w[1].cursor.x);
+    let shown: Vec<_> = p.log.iter().filter(|o| o.visible).collect();
+    let back = shown.windows(2).map(|w| w[0].cursor.x - w[1].cursor.x);
     assert!(back.fold(0.0, f32::max) < 0.002);
     // Crossing the screen quickly ignores what is on the way.
     let mut p = aiming(&row[1..4]);
@@ -1160,4 +1161,89 @@ fn two_fingers_count_although_the_thumb_holds_the_ring_finger() {
         p.feed(Some(&hand));
     }
     assert_eq!(p.events(), [Event::Trigger(Action::Recents)]);
+}
+
+/// A hand upside down, as on a cup or a lap: straight fingers, but nobody points.
+fn hanging(shape: Shape, at: Vec2) -> Hand {
+    pose::place(&pose::points(shape).map(|p| p * -1.0), at, PALM)
+}
+
+#[test]
+fn a_resting_hand_neither_shows_nor_moves_the_cursor() {
+    let mut p = Player::new();
+    for i in 0..60 {
+        let at = CENTER + Vec2::new((i as f32 * 0.2).sin() * 0.1, -0.2);
+        let hand = if i < 30 {
+            hanging(Shape::Point, at)
+        } else {
+            pose::hand(Shape::IndexPinch, at, PALM)
+        };
+        p.feed(Some(&hand));
+    }
+    assert!(p.log.iter().all(|o| !o.visible));
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn a_hand_seen_in_one_or_two_pictures_does_not_show_the_cursor() {
+    let mut p = Player::new();
+    for _ in 0..5 {
+        p.hold(Shape::Point, CENTER, 2.0 / FPS);
+        p.lose(0.5);
+    }
+    assert!(p.log.iter().all(|o| !o.visible));
+    assert!(p.hold(Shape::Point, CENTER, 0.1).visible);
+}
+
+#[test]
+fn bending_the_finger_stops_the_cursor_and_then_hides_it() {
+    let mut p = Player::new();
+    point(&mut p);
+    let before = p.log.last().unwrap().cursor;
+    let still = |i: usize| CENTER + Vec2::new(i as f32 * 0.004, 0.0);
+    // Shapes with a bent index finger that are no gesture.
+    let bent = pose::blend(Shape::Point, Shape::Fist, 0.45);
+    for i in 0..45 {
+        let out = p.feed(Some(&pose::place(&bent, still(i), PALM)));
+        assert!(out.cursor.distance(before) < 0.03, "{i} {:?}", out.cursor);
+    }
+    assert!(!p.log.last().unwrap().visible);
+    let again = p.hold(Shape::Point, CENTER, 0.3);
+    assert!(again.visible && again.cursor.distance(before) < 0.02);
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn between_detections_a_resting_hand_does_not_move_the_cursor() {
+    let mut p = Player::new();
+    p.feed(Some(&hanging(Shape::Point, CENTER)));
+    for i in 1..5 {
+        let tip = Vec2::new(0.5 + i as f32 * 0.02, 0.4);
+        assert!(p.engine.follow(tip, p.time + i as f64 * 0.01).is_none());
+    }
+}
+
+#[test]
+fn after_a_fist_the_cursor_is_at_the_finger_again() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.hold(Shape::Fist, CENTER, 1.2);
+    // Not long enough to pause. Meanwhile the hand sank.
+    let low = CENTER + Vec2::new(0.0, 0.1);
+    let out = p.hold(Shape::Point, low, 0.4);
+    let mut fresh = Player::new();
+    let wanted = fresh.hold(Shape::Point, low, 0.5).cursor;
+    assert!(
+        out.visible && out.cursor.distance(wanted) < 0.03,
+        "{out:?} {wanted:?}"
+    );
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn a_hand_raised_in_the_scroll_grip_scrolls_without_pointing_first() {
+    let mut p = Player::new();
+    wheel(&mut p, Shape::MiddlePinch, ramp(1.0, 1.0), 0.5);
+    wheel(&mut p, Shape::MiddlePinch, ramp(1.0, 0.4), 0.2);
+    assert!(p.events().contains(&Event::Down), "{:?}", p.story());
 }

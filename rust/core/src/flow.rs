@@ -345,7 +345,6 @@ impl Follower {
         let dt = (b.time - a.time) as f32;
         let ahead = self.speed * dt;
         let fast = ahead.length() > FAST;
-        let stands = |end: Vec2| fast && end.distance(p) < STANDS * ahead.length();
         let still = self
             .anchored
             .filter(|a| !fast && a.distance(p) < NEAR)
@@ -362,9 +361,7 @@ impl Follower {
             } else {
                 guesses.len()
             };
-            guesses[..tried]
-                .iter()
-                .find_map(|g| find(a, b, p, *g).filter(|end| !stands(*end)))
+            guesses[..tried].iter().find_map(|g| find(a, b, p, *g))
         });
         if let Some(found) = found {
             let speed = (found - p) * (1.0 / dt.max(1e-3));
@@ -393,9 +390,7 @@ const LEAST_TRUST: f32 = 0.15;
 const FULL_TRUST: f32 = 0.1;
 /// Up to this difference the detector saw the same spot of the finger.
 const SMALL: f32 = 0.06;
-/// What moved less than this share of the way the finger should have gone in one picture is the
-/// background behind a blurred finger, if that way is at least this long.
-const STANDS: f32 = 0.25;
+/// A finger that goes this far in one picture is not compared with the anchor picture.
 const FAST: f32 = 4.0;
 /// A finger this near to its place in the anchor picture, in pixels of the largest size, hardly
 /// moved.
@@ -470,6 +465,24 @@ mod tests {
         assert!(f.correct(far, 100.0, 2.0).unwrap().distance(TIP) < 2.0);
         show(&mut f, Vec2::default(), 3.0);
         assert!(f.correct(far, 100.0, 3.0).unwrap().distance(far) < 2.0);
+    }
+
+    #[test]
+    fn a_finger_that_stops_suddenly_does_not_slide_on() {
+        for late in [1, 2] {
+            let mut f = Follower::default();
+            let at = |i: usize| Vec2::new(i.min(6) as f32 * 14.0 - 42.0, 0.0);
+            for i in 0..14 {
+                show(&mut f, at(i), i as f64 / 30.0);
+                if let Some(seen) = i.checked_sub(late) {
+                    f.correct(TIP + at(seen), 100.0, seen as f64 / 30.0);
+                }
+                if i > 6 {
+                    let tip = f.tip().unwrap();
+                    assert!(tip.distance(TIP + at(i)) < 2.0, "{late} {i} {tip:?}");
+                }
+            }
+        }
     }
 
     #[test]

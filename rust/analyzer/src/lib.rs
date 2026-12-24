@@ -27,7 +27,8 @@ const PLACES: usize = 2016;
 const PER_PLACE: usize = 18;
 /// How sure the models have to be.
 const PALM: f32 = 0.5;
-const HAND: f32 = 0.5;
+/// Lower, ears and cheeks pass for hands. Higher, hands in dim light are missed.
+const HAND: f32 = 0.7;
 /// Once found, a hand is given up a little later than it is taken for one.
 const STILL_HAND: f32 = 0.35;
 /// Camera pixels per pixel of the model from which several are averaged, which also removes grain.

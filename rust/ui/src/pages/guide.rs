@@ -274,7 +274,9 @@ impl Lesson {
 
     fn text(self) -> &'static str {
         match self {
-            Self::Move => "Point with your index finger. Keep the other fingers closed.",
+            Self::Move => {
+                "Point up with your index finger. Relax the finger to let go of the cursor."
+            }
             Self::Tap => "Touch your thumb with your index finger, then let go.",
             Self::LongPress => "Touch thumb and index finger and stay still.",
             Self::Drag => {

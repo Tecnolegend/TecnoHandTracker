@@ -85,6 +85,11 @@ pub struct Hand {
 
 /// A fingertip this much farther from the wrist than its middle joint is straight.
 const EXTENDED: f32 = 1.12;
+/// The same for a finger that points, and how far its tip is above its knuckle, in palm lengths.
+const POINTING: f32 = 1.2;
+const POINTING_UP: f32 = 0.35;
+/// An index finger raised to scroll is this far above thumb and knuckle, in palm lengths.
+const RAISED: f32 = 0.5;
 /// Limits for a shape that is already being held.
 const STILL_OPEN: f32 = 1.03;
 const STILL_CURLED: f32 = 1.03;
@@ -263,6 +268,27 @@ impl Hand {
     pub fn points_up(&self) -> bool {
         let d = self.points[MIDDLE_MCP] - self.points[WRIST];
         -d.y > (d.x * self.aspect).abs() * 0.7
+    }
+
+    /// The index finger is stretched and its tip above its knuckle. Without that nobody wants to move
+    /// the cursor. A hand that already does may be less clear.
+    pub fn is_pointing(&self, already: bool) -> bool {
+        let (straight, above) = if already {
+            (EXTENDED, 0.0)
+        } else {
+            (POINTING, POINTING_UP)
+        };
+        let up = self.points[INDEX_MCP].y - self.points[INDEX_TIP].y;
+        self.straightness(INDEX_TIP, INDEX_PIP) > straight && up > above * self.palm_size()
+    }
+
+    /// Thumb and middle or ring finger are together and the index finger is raised to scroll. It is
+    /// often bent then, so it does not point.
+    pub fn is_ready_to_scroll(&self, touching: f32) -> bool {
+        let up = self.points[INDEX_MCP].y - self.points[INDEX_TIP].y;
+        let grips = (self.middle_pinch() < touching && self.middle_can_pinch())
+            || (self.ring_pinch() < touching && self.ring_can_pinch());
+        grips && self.index_lift() > RAISED && up > RAISED * self.palm_size()
     }
 
     /// How sure the network is that the hand shows this.

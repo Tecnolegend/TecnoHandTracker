@@ -72,6 +72,12 @@ const WHEEL_FLING_FROM: f32 = 1.5;
 const WHEEL_ROOM: f32 = 0.45;
 /// A hand that just appeared is still on its way, so its shapes mean nothing yet.
 const ARRIVING: f64 = 0.3;
+/// The index finger has to point, or be raised to scroll, in this many findings in a row before the cursor shows. What is
+/// taken for a hand by mistake, or rests on a chin, rarely does.
+const WAKES: u32 = 3;
+/// A hand that neither points nor holds something for this long lets go of the cursor. The next time
+/// it points, the cursor starts at the finger.
+const RELAXED: f64 = 0.7;
 /// No two pictures come quicker after each other, in seconds.
 const SHORTEST: f64 = 0.004;
 /// How quickly the measured speed of a drag follows the hand.
@@ -197,6 +203,14 @@ pub struct Engine {
     /// When the hand was seen last before it was lost.
     gone_since: f64,
     appeared: f64,
+    /// The hand has pointed, so it moves the cursor. Before that it can only hold a shape.
+    awake: bool,
+    /// It has just woken up: the cursor starts at the finger, not where it last stood.
+    fresh: bool,
+    /// Findings in a row in which it pointed while it was not awake.
+    pointing: u32,
+    /// When an awake hand last pointed or held something.
+    busy_at: f64,
     last_frame: f64,
     paused: bool,
     holds_on: bool,
@@ -237,6 +251,10 @@ impl Engine {
             last_seen: None,
             gone_since: f64::NEG_INFINITY,
             appeared: f64::NEG_INFINITY,
+            awake: false,
+            fresh: false,
+            pointing: 0,
+            busy_at: f64::NEG_INFINITY,
             last_frame: f64::NEG_INFINITY,
             paused: false,
             holds_on: true,
@@ -318,7 +336,7 @@ impl Engine {
     /// nothing moves.
     pub fn follow(&mut self, tip: Vec2, time: f64) -> Option<Output> {
         let dt = time - self.pointed_at;
-        if dt <= 0.0 || self.paused || self.last_seen.is_none() {
+        if dt <= 0.0 || self.paused || self.last_seen.is_none() || !self.awake {
             return None;
         }
         let area = self.settings.active_area();
@@ -434,7 +452,7 @@ impl Engine {
     fn output(&self, event: Event) -> Output {
         Output {
             cursor: self.cursor,
-            visible: (self.last_seen.is_some() || self.is_lingering()) && !self.paused,
+            visible: (self.awake || self.is_lingering()) && !self.paused,
             event,
             touch: self.touch.map_or(self.cursor, |t| t.finger),
             paused: self.paused,
@@ -452,7 +470,10 @@ impl Engine {
         }
         let touch = self.touch.map(|t| t.finger);
         let event = if let Some(seen) = self.last_seen.take() {
-            self.gone_since = seen;
+            if std::mem::take(&mut self.awake) {
+                self.gone_since = seen;
+            }
+            self.pointing = 0;
             self.pointer.reset();
             self.holds.reset();
             self.pinch = PinchDetector::default();
@@ -496,8 +517,24 @@ impl Engine {
         let area = self.settings.active_area();
         let map = |p| area.map(p, self.settings.sensitivity);
         let pointer = self.pointer.filter(map(tip), now);
-        if back && self.is_lingering() && clamp_unit(pointer).distance(self.cursor) < BACK_AGAIN {
+        if back
+            && self.is_lingering()
+            && hand.is_pointing(true)
+            && clamp_unit(pointer).distance(self.cursor) < BACK_AGAIN
+        {
             self.frozen = true; // Goes on from where the cursor still stands.
+            self.awake = true;
+            self.fresh = false;
+            self.busy_at = time;
+        }
+        let points = hand.is_pointing(self.awake);
+        let ready = points || hand.is_ready_to_scroll(self.settings.pinch);
+        self.pointing = if ready { self.pointing + 1 } else { 0 };
+        let wakes = !self.awake && self.pointing >= WAKES;
+        if wakes {
+            self.awake = true;
+            self.busy_at = time;
+            self.fresh = true;
         }
         // Half fingertips, half knuckle, so opening or closing the fingers hardly moves it.
         let fingertips = hand.point(INDEX_TIP).lerp(hand.point(THUMB_TIP), 0.5);
@@ -509,7 +546,7 @@ impl Engine {
         let shows = |h: Hold| hand.still_shows(h.pose());
         let is_fist = !self.pinch.is_held()
             && (hand.pose() == Some(Pose::Fist) || (held == Some(Hold::Fist) && shows(Hold::Fist)));
-        let finger = if is_fist {
+        let finger = if is_fist || !self.awake {
             self.pinch = PinchDetector::default();
             None
         } else {
@@ -529,6 +566,12 @@ impl Engine {
         // Once it has fired, the hand is free to move the cursor again.
         let holding = self.holds.update(hand, wanted, exact, time);
         let holding = holding.filter(|h| !h.done);
+
+        if points || finger.is_some() || self.touch.is_some() {
+            self.busy_at = time;
+        } else if self.awake && time - self.busy_at > RELAXED {
+            self.awake = false;
+        }
 
         let mut event = Event::None;
         if let Some(h) = holding.filter(|h| h.fired) {
@@ -561,6 +604,8 @@ impl Engine {
         let frozen = self.touch.is_some()
             || event != Event::None
             || finger.is_some()
+            || !points
+            || !self.awake
             || self.is_closing(hand, time)
             || holding.is_some_and(|h| h.progress >= FREEZE_AT);
         let step = pointer - self.pointed.replace(pointer).unwrap_or(pointer);
@@ -568,7 +613,12 @@ impl Engine {
             self.frozen = true;
         } else {
             // `follow` leaves a cursor that stands still alone, but has already used up the time.
-            if now_dt > 0.0 || self.frozen {
+            let fresh = std::mem::take(&mut self.fresh);
+            if fresh {
+                self.frozen = false;
+                self.offset = Vec2::default();
+            }
+            if now_dt > 0.0 || self.frozen || fresh {
                 self.point(pointer, step, now, now_dt.max(SHORTEST));
             }
             self.history[self.history_next] = Past {
@@ -587,6 +637,8 @@ impl Engine {
         let open = self.settings.pinch * 2.5;
         let closing = (open - hand.index_pinch()) / (open - self.settings.pinch);
         Output {
+            // The ring that shows how long to hold needs a cursor around it.
+            visible: (self.awake || self.is_lingering() || holding.is_some()) && !self.paused,
             pinch: if finger.is_some() {
                 1.0
             } else {

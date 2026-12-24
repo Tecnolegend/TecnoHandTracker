@@ -370,7 +370,8 @@ mod tests {
     fn a_fast_finger_is_not_mistaken_for_the_wall() {
         let r = perfect(3, 0.025);
         println!("{} {} {}", r.cursor_median, r.cursor_p95, r.jerk_p95);
-        assert!(r.jerk_p95 < 55.0, "{r:?}");
+        // Wide enough that a finger that really stops is believed at once, see `flow.rs`.
+        assert!(r.jerk_p95 < 65.0, "{r:?}");
     }
 
     #[test]
