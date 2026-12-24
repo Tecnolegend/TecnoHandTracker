@@ -1,6 +1,7 @@
 package com.tecnolegend.tecnohandtracker
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.mediapipe.tasks.core.Delegate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -9,19 +10,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A 30 fps camera, detection that takes 50 ms, and a 120 Hz screen. */
+/** Detection that takes 50 ms, and a 120 Hz screen. */
 @RunWith(AndroidJUnit4::class)
 class GlideTest {
     private val steps = ArrayList<Float>()
 
-    private fun play(seconds: Double, hand: (Double) -> Float): Glide {
+    private fun play(seconds: Double, camera: Double = 30.0, hand: (Double) -> Float): Glide {
         val glide = Glide()
         var picture = 0
         var last = Float.NaN
         for (refresh in 0 until (seconds * 120).toInt()) {
             val now = refresh / 120.0
-            while (picture / 30.0 + 0.05 <= now) {
-                val taken = picture / 30.0
+            while (picture / camera + 0.05 <= now) {
+                val taken = picture / camera
                 glide.sample(hand(taken), 0f, ns(taken) + 1, ns(taken + 0.05), 3f)
                 picture++
             }
@@ -41,6 +42,33 @@ class GlideTest {
         play(1.0) { (it * 600).toFloat() }
         val moving = steps.drop(24)
         assertTrue("$moving", moving.all { it > 2f && it < 8f }) // 5 px per refresh is ideal.
+    }
+
+    /** What the owner's phone does: about 12 positions per second. */
+    @Test
+    fun aSlowCameraDoesNotMakeItJumpAndStop() {
+        play(2.0, camera = 12.0) { (it * 600).toFloat() }
+        val moving = steps.drop(60)
+        assertTrue("$moving", moving.all { it > 3f && it < 7f })
+        steps.clear()
+        // Speeding up and slowing down, a refresh never moves much more than the one before.
+        play(3.0, camera = 12.0) { t -> (300 - 300 * cos(PI * t)).toFloat() }
+        val jerk = steps.zipWithNext { a, b -> abs(b - a) }.max()
+        assertTrue("$jerk", jerk < 3.5f) // 2.7 when written. Before the spring it was 12.
+    }
+
+    @Test
+    fun theFasterDelegateIsKept() {
+        fun play(gpuMs: Float, cpuMs: Float): Delegate {
+            val choice = DelegateChoice()
+            var now = Delegate.GPU
+            for (i in 0 until 200) now = choice.add(now, if (now == Delegate.GPU) gpuMs else cpuMs)
+            assertTrue(choice.isDone)
+            return now
+        }
+        assertEquals(Delegate.GPU, play(12f, 5f))
+        assertEquals(Delegate.CPU, play(70f, 30f))
+        assertEquals(Delegate.GPU, play(30f, 70f))
     }
 
     @Test

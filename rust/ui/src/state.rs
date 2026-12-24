@@ -133,6 +133,8 @@ pub enum Command {
     SaveSettings(Box<Settings>),
     /// While on, gestures are reported but do not control the phone.
     Practice(bool),
+    /// Like practice, and held shapes mean nothing. Ends with `Practice(false)`.
+    Calibrate,
     AskCamera,
     AskNotifications,
     OpenAccessibility,
@@ -149,6 +151,7 @@ impl Command {
             Self::Resume => "resume",
             Self::SaveSettings(s) => return ("save_settings", s.to_json()),
             Self::Practice(true) => "practice_on",
+            Self::Calibrate => "calibrate_on",
             Self::Practice(false) => "practice_off",
             Self::AskCamera => "ask_camera",
             Self::AskNotifications => "ask_notifications",

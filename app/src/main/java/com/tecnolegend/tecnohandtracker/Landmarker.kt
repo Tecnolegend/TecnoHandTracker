@@ -32,6 +32,9 @@ class Landmarker(
     private val rotations = HashMap<Int, ImageProcessingOptions>()
     private var lastTimestamp = 0L
 
+    private val choice = DelegateChoice()
+    @Volatile private var lastHandMs = 0f
+
     @Volatile private var startedNs = 0L
     @Volatile private var failure: RuntimeException? = null
 
@@ -49,6 +52,7 @@ class Landmarker(
                 return
             } catch (e: RuntimeException) {
                 Log.w(TAG, "No GPU support, using the CPU", e)
+                choice.onlyCpu()
             }
         }
         create(Delegate.CPU)
@@ -62,10 +66,24 @@ class Landmarker(
         } catch (e: RuntimeException) {
             if (delegate != Delegate.GPU) throw e
             Log.w(TAG, "GPU detection failed, switching to the CPU", e)
+            choice.onlyCpu()
             close()
             create(Delegate.CPU)
             run(bitmap, rotation)
         }
+        chooseFaster()
+    }
+
+    private fun chooseFaster() {
+        val current = delegate ?: return
+        val ms = lastHandMs
+        if (choice.isDone || ms == 0f) return
+        lastHandMs = 0f
+        val next = choice.add(current, ms)
+        if (next == current) return
+        Log.i(TAG, "Switching from $current to $next, the last picture took $ms ms")
+        close()
+        prepare(next)
     }
 
     private fun run(bitmap: Bitmap, rotation: Int) {
@@ -95,6 +113,7 @@ class Landmarker(
             .setNumHands(1)
             .setResultListener { result, _ ->
                 val elapsed = System.nanoTime() - startedNs
+                if (result.landmarks().isNotEmpty()) lastHandMs = elapsed / 1e6f
                 try {
                     onResult(result.takeIf { it.landmarks().isNotEmpty() }, elapsed)
                 } catch (e: RuntimeException) {

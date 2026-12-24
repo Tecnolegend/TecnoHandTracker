@@ -939,3 +939,26 @@ fn auto_aim_prefers_the_smaller_of_two() {
         assert_eq!(p.log.last().unwrap().target, Some(button));
     }
 }
+
+/// Seen in the owner's video: pointing with an open hand froze the cursor for seconds.
+#[test]
+fn a_hold_that_has_fired_lets_the_cursor_move_again() {
+    let mut p = Player::new();
+    p.hold(Shape::Palm, CENTER, 1.6);
+    assert_eq!(p.events().len(), 1);
+    let before = p.log.last().unwrap().cursor;
+    p.slide(Shape::Palm, CENTER, CENTER + Vec2::new(0.1, 0.0), 15);
+    let after = *p.log.last().unwrap();
+    assert!(after.cursor.x - before.x > 0.08, "{before:?} {after:?}");
+    assert_eq!(p.events().len(), 1, "it must not fire twice");
+}
+
+#[test]
+fn held_shapes_mean_nothing_while_calibrating() {
+    let mut p = Player::new();
+    p.engine.set_holds(false);
+    p.hold(Shape::Palm, CENTER, 1.6);
+    p.hold(Shape::Fist, CENTER, 2.6);
+    assert_eq!(p.events(), []);
+    assert!(p.log.iter().all(|o| o.hold.is_none()));
+}

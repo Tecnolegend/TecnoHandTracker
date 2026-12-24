@@ -28,6 +28,7 @@ class Stats {
 
     data class Summary(
         val fps: Float,
+        val cameraFps: Float,
         val inferenceMedian: Float,
         val inferenceP95: Float,
         val totalMedian: Float,
@@ -39,6 +40,8 @@ class Stats {
     private val total = Series()
     private val scratch = FloatArray(WINDOW)
     private var lastFrame = 0L
+    private val cameraInterval = Series()
+    private var lastCamera = 0L
 
     /** [sensorNs] is the camera timestamp of a processed frame. */
     @Synchronized
@@ -47,6 +50,14 @@ class Stats {
         if (lastFrame != 0L && gap in 0f..MAX_GAP_MS) interval.add(gap)
         lastFrame = sensorNs
         inference.add(inferenceNs / 1e6f)
+    }
+
+    /** The camera took a picture, processed or not. */
+    @Synchronized
+    fun camera(sensorNs: Long) {
+        val gap = (sensorNs - lastCamera) / 1e6f
+        if (lastCamera != 0L && gap in 0f..MAX_GAP_MS) cameraInterval.add(gap)
+        lastCamera = sensorNs
     }
 
     /** Time from the camera sensor to the frame that shows the cursor. */
@@ -59,6 +70,8 @@ class Stats {
         inference.clear()
         total.clear()
         lastFrame = 0L
+        cameraInterval.clear()
+        lastCamera = 0L
     }
 
     @Synchronized
@@ -67,6 +80,7 @@ class Stats {
         for (i in 0 until interval.count) sum += interval.values[i]
         return Summary(
             fps = if (sum > 0) interval.count * 1000f / sum else 0f,
+            cameraFps = 1000f / cameraInterval.percentile(scratch, 50),
             inferenceMedian = inference.percentile(scratch, 50),
             inferenceP95 = inference.percentile(scratch, 95),
             totalMedian = total.percentile(scratch, 50),

@@ -1,6 +1,6 @@
 import numpy as np,sys,torch,time
 from torch import nn
-torch.set_num_threads(2);torch.manual_seed(1);np.random.seed(1)
+torch.set_num_threads(3);torch.manual_seed(1);np.random.seed(1)
 d=np.load(sys.argv[1]);X,L,S,names=d['X'],d['L'],d['S'],list(d['names']);a=np.load(sys.argv[2])
 cls={'palm':1,'stop':1,'stop_inverted':1,'peace':2,'peace_inverted':2,'fist':3,'like':4,'four':1,'two_up':2,'two_up_inverted':2,'three2':2}
 skip=()
@@ -20,7 +20,9 @@ T=torch.from_numpy(P);Yt=torch.from_numpy(Y)
 # The app's own clicking and scrolling grips are not in the data and must not look like a pose.
 G=torch.from_numpy(np.loadtxt(sys.argv[5],dtype=np.float32).reshape(-1,21,2))
 tr=np.where((S==0)&(Y>=0))[0]; N=norm(T)
-H=(48,32);net=nn.Sequential(nn.Linear(42,H[0]),nn.ReLU(),nn.Linear(H[0],H[1]),nn.ReLU(),nn.Linear(H[1],5))
+H=tuple(int(v) for v in sys.argv[6].split(','));L_=[];n=42
+for h in H: L_+=[nn.Linear(n,h),nn.ReLU()];n=h
+net=nn.Sequential(*L_,nn.Linear(n,5))
 print('weights',sum(p.numel() for p in net.parameters()))
 E=int(sys.argv[4]);B=2048;steps=E*(len(tr)//B);opt=torch.optim.AdamW(net.parameters(),3e-3,weight_decay=1e-4)
 sch=torch.optim.lr_scheduler.OneCycleLR(opt,6e-3,total_steps=steps);lf=nn.CrossEntropyLoss(label_smoothing=.02)
@@ -36,6 +38,9 @@ for e in range(E):
 # Layer by layer: weights by output, then biases. Read by rust/core/src/shapes.rs.
 np.concatenate([v.numpy().ravel() for v in net.state_dict().values()]).astype('<f4').tofile(sys.argv[3])
 with torch.no_grad(): pr=net(N.flatten(1)).softmax(1).numpy()
-t=S==2;l=L[t];q=pr[t];k=q.argmax(1);k[q.max(1)<.8]=0
-print('%-16s none palm vict fist thumb'%'')
-for i,n in enumerate(names): print('%-16s'%n,*(f'{(k[l==i]==c).mean()*100:5.1f}' for c in range(5)))
+t=torch.from_numpy(np.where((S==2))[0]);y=Yt[t].numpy()
+for noise in(0,.03,.06):
+    torch.manual_seed(5)
+    with torch.no_grad(): q=net(norm(N[t]+torch.randn_like(N[t])*noise).flatten(1)).softmax(1).numpy()
+    k=q.argmax(1);k[q.max(1)<.8]=0
+    print('noise',noise,'recognized',*(f'{(k[y==c]==c).mean()*100:.2f}' for c in(1,2,3,4)),'false',f'{(k[y==0]!=0).mean()*100:.3f}',flush=True)

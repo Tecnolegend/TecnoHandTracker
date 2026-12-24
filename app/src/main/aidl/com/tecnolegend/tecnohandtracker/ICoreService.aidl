@@ -8,8 +8,11 @@ interface ICoreService {
     /** Reports status and settings at once and then on every change. */
     void register(ICoreListener listener);
     void unregister(ICoreListener listener);
-    /** While on, gestures are only reported to the listener and do not control the phone. */
-    void setPractice(boolean enabled);
+    /**
+     * While on, gestures are only reported to the listener and do not control the phone.
+     * Without holds, a shape that is held means nothing.
+     */
+    void setPractice(boolean enabled, boolean holds);
     void saveSettings(String json);
     void setPaused(boolean paused);
     void stopTracking();

@@ -174,6 +174,7 @@ pub struct Engine {
     appeared: f64,
     last_frame: f64,
     paused: bool,
+    holds_on: bool,
 }
 
 impl Engine {
@@ -206,6 +207,7 @@ impl Engine {
             appeared: f64::NEG_INFINITY,
             last_frame: f64::NEG_INFINITY,
             paused: false,
+            holds_on: true,
         };
         engine.set_screen(width, height);
         engine
@@ -236,6 +238,12 @@ impl Engine {
 
     pub fn paused(&self) -> bool {
         self.paused
+    }
+
+    /// While calibrating, an open hand held still in a corner is no gesture.
+    pub fn set_holds(&mut self, on: bool) {
+        self.holds_on = on;
+        self.holds.reset();
     }
 
     /// Returns the event that ends a touch in progress, if any.
@@ -356,7 +364,7 @@ impl Engine {
         };
         let wanted = match finger {
             Some(_) => None,
-            None if arriving => None,
+            None if arriving || !self.holds_on => None,
             None => hand
                 .pose()
                 .map(Hold::from)
@@ -365,7 +373,9 @@ impl Engine {
                 .filter(|h| self.is_active(*h)),
         };
         let exact = wanted.is_some() && wanted == hand.pose().map(Hold::from);
+        // Once it has fired, the hand is free to move the cursor again.
         let holding = self.holds.update(hand, wanted, exact, time);
+        let holding = holding.filter(|h| !h.done);
 
         let mut event = Event::None;
         if let Some(h) = holding.filter(|h| h.fired) {

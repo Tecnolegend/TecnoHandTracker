@@ -35,7 +35,8 @@ class CoreService : Service() {
             if (listener?.asBinder() == oldListener.asBinder()) detach()
         }
 
-        override fun setPractice(enabled: Boolean) = onMain {
+        override fun setPractice(enabled: Boolean, holds: Boolean) = onMain {
+            Tracker.service?.tracker?.setHolds(holds || !enabled)
             LandmarkFeed.target = if (enabled) listener else null
             if (enabled) Tracker.control?.releaseTouch()
         }

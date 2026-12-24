@@ -35,8 +35,8 @@ struct Steady {
     leave: Option<Point>,
 }
 
-const HOLD_S: f64 = 1.0;
-const POINT_SPREAD: f32 = 0.025;
+const HOLD_S: f64 = 0.9;
+const POINT_SPREAD: f32 = 0.045;
 const PINCH_SPREAD: f32 = 0.12;
 const LEAVE: f32 = 0.06;
 
@@ -52,6 +52,8 @@ impl Steady {
             self.sum = Point::default();
             self.count = 0;
         }
+        // Nobody holds a hand perfectly still in the air: slow drift is fine.
+        self.anchor = self.anchor.map(|a| a.lerp(value, 0.1));
         self.sum = self.sum + value;
         self.count += 1;
         (now - self.since >= HOLD_S && self.count >= 5)
@@ -150,7 +152,7 @@ impl Calibration {
             if theme::primary(ui, "Start calibration") {
                 self.step = Step::Corner(0);
                 self.steady = Steady::default();
-                cx.send(Command::Practice(true));
+                cx.send(Command::Calibrate);
             }
         } else if theme::primary(ui, "Turn on tracking") {
             let ready = cx.model.permissions.camera;

@@ -404,8 +404,8 @@ class ControlService : AccessibilityService() {
                 val s = tracker.stats.summary()
                 hud.text = String.format(
                     Locale.ROOT,
-                    "%.0f fps  %s\ninference %.0f ms (p95 %.0f)\ntotal     %.0f ms (p95 %.0f)",
-                    s.fps, tracker.delegateName,
+                    "%.0f fps  %s  camera %.0f\ninference %.0f ms (p95 %.0f)\ntotal     %.0f ms (p95 %.0f)",
+                    s.fps, tracker.delegateName, s.cameraFps,
                     s.inferenceMedian, s.inferenceP95,
                     s.totalMedian, s.totalP95,
                 )

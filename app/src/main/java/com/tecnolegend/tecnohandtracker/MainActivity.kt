@@ -34,6 +34,7 @@ import com.google.androidgamesdk.GameActivity
 class MainActivity : GameActivity() {
     private var core: ICoreService? = null
     private var practice = false
+    private var practiseHolds = true
     private var askedForCamera = false
     private var askedForNotifications = false
 
@@ -76,12 +77,12 @@ class MainActivity : GameActivity() {
     override fun onResume() {
         super.onResume()
         reportPermissions()
-        if (practice) callCore { setPractice(true) }
+        if (practice) callCore { setPractice(true, practiseHolds) }
     }
 
     override fun onPause() {
         // Gestures must work normally as soon as another app is in front.
-        if (practice) callCore { setPractice(false) }
+        if (practice) callCore { setPractice(false, true) }
         super.onPause()
     }
 
@@ -113,13 +114,15 @@ class MainActivity : GameActivity() {
             "pause" -> callCore { setPaused(true) }
             "resume" -> callCore { setPaused(false) }
             "save_settings" -> callCore { saveSettings(argument) }
-            "practice_on" -> {
+            "practice_on", "calibrate_on" -> {
                 practice = true
-                callCore { setPractice(true) }
+                practiseHolds = name == "practice_on"
+                val holds = practiseHolds
+                callCore { setPractice(true, holds) }
             }
             "practice_off" -> {
                 practice = false
-                callCore { setPractice(false) }
+                callCore { setPractice(false, true) }
             }
             "ask_camera" -> {
                 askFor(Manifest.permission.CAMERA, askedForCamera)

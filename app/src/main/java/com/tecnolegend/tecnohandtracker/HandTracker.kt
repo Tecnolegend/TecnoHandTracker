@@ -2,6 +2,7 @@ package com.tecnolegend.tecnohandtracker
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
@@ -69,6 +70,16 @@ class HandTracker(
     }
     private val landmarker = Landmarker(context, onResult = ::onLandmarks)
 
+    /** In poor light the camera itself slows down, whatever rate it was asked for. */
+    private val cameraClock = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureStarted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            timestamp: Long,
+            frameNumber: Long,
+        ) = stats.camera(timestamp)
+    }
+
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
     private var wanted = false
@@ -108,6 +119,11 @@ class HandTracker(
         targets.clear()
         targets.put(edges)
         NativeCore.setTargets(engine, targetBytes, edges.size / 4)
+    }
+
+    /** See [NativeCore.setHolds]. */
+    fun setHolds(on: Boolean) {
+        if (!closed) NativeCore.setHolds(engine, on)
     }
 
     /** Returns the event that ends a touch in progress. */
@@ -176,10 +192,11 @@ class HandTracker(
         val ranges = camera.getCameraCharacteristic(
             CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES,
         )
+        val extender = Camera2Interop.Extender(builder)
         pickFrameRate(ranges.orEmpty())?.let {
-            Camera2Interop.Extender(builder)
-                .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it)
+            extender.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it)
         }
+        extender.setSessionCaptureCallback(cameraClock)
         val useCase = builder.build()
         useCase.setAnalyzer(executor, ::analyze)
         provider.bindToLifecycle(owner, selector, useCase)

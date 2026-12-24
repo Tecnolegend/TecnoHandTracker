@@ -225,6 +225,8 @@ pub struct Holding {
     pub progress: f32,
     /// True on exactly one frame.
     pub fired: bool,
+    /// It fired earlier and the hand has not changed since.
+    pub done: bool,
 }
 
 impl HoldDetector {
@@ -289,6 +291,7 @@ impl HoldDetector {
             hold: a.hold,
             progress,
             fired,
+            done: a.fired && !fired,
         })
     }
 }

@@ -204,6 +204,16 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setTarge
 
 /// Returns the code of the event that ends a touch in progress, or 0.
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setHolds<'l>(
+    _env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    on: jboolean,
+) {
+    with_bridge(handle, |b| b.engine.set_holds(on));
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setPaused<'l>(
     _env: EnvUnowned<'l>,
     _class: JClass<'l>,
