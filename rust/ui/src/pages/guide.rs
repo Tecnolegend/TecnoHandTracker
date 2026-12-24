@@ -1,8 +1,7 @@
 use egui::{Rect, Sense, Ui, Vec2};
 use tht_core::landmark::{COUNT, INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use tht_core::pose::{Shape, blend, points};
-use tht_core::settings::CursorStyle;
-use tht_core::{Action, Handedness, Hold};
+use tht_core::{Action, Handedness, Hold, Settings};
 
 use crate::app::{Context, Page};
 use crate::art::{self, HandArt};
@@ -71,16 +70,29 @@ impl Guide {
             }
         }
         super::scroll(ui, ("guide", self.index), |ui| {
-            if theme::page_header(ui, "Guide") {
-                cx.next = Some(Page::Home);
-            }
-            self.dots(ui);
-            let height = (ui.ctx().content_rect().height() * 0.34).clamp(150.0, 300.0);
+            let height = (ui.ctx().content_rect().height() * 0.5).clamp(240.0, 460.0);
             let size = Vec2::new(ui.available_width(), height);
             let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-            let left_handed = cx.settings.handedness == Handedness::Left;
-            draw(ui, rect, lesson, now, left_handed, &cx.settings.cursor);
+            let watching = self.practising && self.practice.visible;
+            let lit = if cx.settings.reduce_motion { 0.0 } else { 0.25 };
+            let lit = ui
+                .ctx()
+                .animate_bool_with_time(ui.scope_id().with("lit"), watching, lit);
+            let hand = Rect::from_min_max(rect.min + Vec2::new(0.0, 84.0), rect.max);
+            draw(ui, rect, hand, lesson, now, lit, cx.settings);
             ui.ctx().request_repaint(); // Endless animation, only on this page.
+            // In a child of its own, so what follows still starts below the stage.
+            let top = &mut ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            top.horizontal(|ui| {
+                if theme::page_header(ui, "Guide") {
+                    cx.next = Some(Page::Home);
+                }
+                let count = format!("{} of {}", self.index + 1, LESSONS.len());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(egui::RichText::new(count).size(16.0));
+                });
+            });
+            self.dots(top);
 
             let action = lesson.hold().map(|h| cx.settings.mapping.action(h));
             theme::title(ui, lesson.title(action));
@@ -92,15 +104,18 @@ impl Guide {
             }
             ui.add_space(4.0);
             let last = self.index + 1 == LESSONS.len();
-            if last {
-                if theme::primary(ui, "Finish") {
-                    cx.next = Some(Page::Home);
-                }
-            } else if theme::primary(ui, "Next gesture") {
-                self.go(self.index + 1);
-            }
-            if self.index > 0 && theme::secondary(ui, "Previous") {
+            let forward = if last { "Finish" } else { "Next gesture" };
+            let (back, next) = if self.index == 0 {
+                (false, theme::primary(ui, forward))
+            } else {
+                theme::back_and_next(ui, "Previous", forward)
+            };
+            if back {
                 self.go(self.index - 1);
+            } else if next && last {
+                cx.next = Some(Page::Home);
+            } else if next {
+                self.go(self.index + 1);
             }
         });
     }
@@ -174,14 +189,14 @@ impl Guide {
                 egui::pos2(left, rect.center().y - 2.0),
                 Vec2::new(width, 4.0),
             );
-            let color = if self.done[i] {
-                ACCENT
-            } else if i == self.index {
+            // Learned ones are full, the open one is thicker.
+            let bar = bar.expand2(Vec2::new(0.0, if i == self.index { 1.5 } else { 0.0 }));
+            let color = if self.done[i] || i == self.index {
                 TEXT
             } else {
-                RAISED
+                TEXT.gamma_multiply(0.25)
             };
-            ui.painter().rect_filled(bar, 2, color);
+            ui.painter().rect_filled(bar, 3, color);
         }
     }
 }
@@ -304,7 +319,9 @@ fn swing(t: f64, period: f64) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool, style: &CursorStyle) {
+fn draw(ui: &Ui, on: Rect, rect: Rect, lesson: Lesson, now: f64, lit: f32, settings: &Settings) {
+    let left_handed = settings.handedness == Handedness::Left;
+    let style = &art::on_stage(&settings.cursor, lit);
     let mut shift = Vec2::ZERO;
     let mut ring = 0.0;
     let mut pinch = 0.0;
@@ -374,17 +391,19 @@ fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool, style:
             active = &[];
         }
     }
-    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let (painter, behind) = art::stage(ui, on, lit);
     let drawn = HandArt {
         points: hand,
         shift,
         left_handed,
         active,
+        behind,
+        awake: 1.0,
     }
     .draw(&painter, rect);
     let side = if left_handed { -1.0 } else { 1.0 };
     let beside = egui::pos2(
-        rect.center().x + side * (rect.height() * 0.52).min(rect.width() / 2.0 - 40.0),
+        rect.center().x + side * (rect.height() * 0.52).min(rect.width() / 2.0 - 36.0),
         rect.top() + rect.height() * 0.3,
     );
     match lesson {

@@ -1,7 +1,10 @@
 use egui::{Ui, Vec2};
+use tht_core::landmark::INDEX_TIP;
+use tht_core::pose::{Shape, points};
+use tht_core::{Handedness, Settings};
 
 use crate::app::{Context, Page};
-use crate::art;
+use crate::art::{self, HandArt};
 use crate::state::Command;
 use crate::theme;
 
@@ -24,12 +27,10 @@ pub struct Onboarding {
 impl Onboarding {
     pub fn show(&mut self, ui: &mut Ui, cx: &mut Context) {
         super::scroll(ui, ("onboarding", self.step as u8), |ui| {
-            let size = Vec2::new(ui.available_width(), 110.0);
-            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-            if self.step == Step::Done {
-                art::check_mark(ui.painter(), rect.center(), 40.0);
-            } else {
-                art::cursor(ui.painter(), rect.center(), 3.0, 0.0, &cx.settings.cursor);
+            // What the service does and the button to agree belong on one screen, so there is no
+            // room for a picture.
+            if self.step != Step::Accessibility || cx.model.permissions.accessibility {
+                self.hand(ui, cx.settings);
             }
             match self.step {
                 Step::Welcome => self.welcome(ui),
@@ -39,6 +40,36 @@ impl Onboarding {
                 Step::Done => self.done(ui, cx),
             }
         });
+    }
+
+    /// Each step has its own gesture. The last one is lit.
+    fn hand(&self, ui: &mut Ui, settings: &Settings) {
+        let height = (ui.ctx().content_rect().height() * 0.33).clamp(150.0, 320.0);
+        let size = Vec2::new(ui.available_width(), height);
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        let shape = match self.step {
+            Step::Welcome => Shape::Point,
+            Step::Camera => Shape::Palm,
+            Step::Notifications => Shape::Victory,
+            Step::Accessibility => Shape::IndexPinch,
+            Step::Done => Shape::ThumbUp,
+        };
+        let lit = f32::from(self.step == Step::Done);
+        let (painter, behind) = art::stage(ui, rect, lit);
+        let frame = egui::Rect::from_min_max(rect.min + Vec2::new(0.0, 26.0), rect.max);
+        let drawn = HandArt {
+            points: points(shape),
+            shift: Vec2::ZERO,
+            left_handed: settings.handedness == Handedness::Left,
+            active: &[],
+            behind,
+            awake: 1.0,
+        }
+        .draw(&painter, frame);
+        if self.step == Step::Welcome {
+            let at = drawn[INDEX_TIP] + Vec2::new(0.0, -24.0);
+            art::cursor(&painter, at, 1.2, 0.0, &settings.cursor);
+        }
     }
 
     fn welcome(&mut self, ui: &mut Ui) {

@@ -1,8 +1,22 @@
+<!-- The pointing hand of the app, with the cursor above its finger. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#E50914" android:strokeWidth="7"
-        android:pathData="M54,34a20,20 0,1 1,0 40a20,20 0,1 1,0 -40z" />
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M54,47a7,7 0,1 1,0 14a7,7 0,1 1,0 -14z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="5.1"
+        android:strokeLineJoin="round"
+        android:pathData="M51.0,78.7 L48.0,71.7 L48.4,58.7 L61.8,60.5 L58.3,78.7z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M48.0,72.5 L44.0,68.4 L38.5,62.2" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5.7"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M48.4,59.7 L47.0,50.5 L45.8,43.1" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.7"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54.3,58.7 L54.5,54.9" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.7"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M59.5,60.0 L59.9,57.0" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.8"
+        android:pathData="M44.2,24.4a5.4,5.4 0,1 1,0 10.8a5.4,5.4 0,1 1,0 -10.8z" />
 </vector>

@@ -21,12 +21,12 @@ pub fn benchmark(ui: &mut Ui, cx: &mut Context) {
         );
         ui.add_space(8.0);
         if running {
-            let size = Vec2::new(ui.available_width(), 8.0);
+            let size = Vec2::new(ui.available_width(), 12.0);
             let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-            ui.painter().rect_filled(rect, 4, theme::RAISED);
+            ui.painter().rect_filled(rect, 6, theme::RAISED);
             let part = size.x * status.benchmark_progress.clamp(0.0, 1.0);
             let part = Rect::from_min_size(rect.min, Vec2::new(part, size.y));
-            ui.painter().rect_filled(part, 4, theme::ACCENT);
+            ui.painter().rect_filled(part, 6, theme::ACCENT);
             ui.add_space(8.0);
         }
         if !status.benchmark.is_empty() {

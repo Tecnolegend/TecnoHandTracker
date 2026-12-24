@@ -1,8 +1,9 @@
 use egui::{Align2, Rect, Ui, Vec2};
-use tht_core::{Area, Vec2 as Point, area_from_corners, pinch_threshold};
+use tht_core::pose::{Shape, points};
+use tht_core::{Area, Handedness, Vec2 as Point, area_from_corners, pinch_threshold};
 
 use crate::app::{Context, Page};
-use crate::art;
+use crate::art::{self, HandArt};
 use crate::state::{Command, LiveFrame};
 use crate::theme::{self, ACCENT, RAISED};
 
@@ -143,6 +144,7 @@ impl Calibration {
     }
 
     fn intro(&mut self, ui: &mut Ui, cx: &mut Context) {
+        picture(ui, cx);
         theme::body(
             ui,
             "Sit or stand the way you normally use the phone. You will point to the four corners, then pinch once.",
@@ -270,6 +272,38 @@ impl Calibration {
             .map_err(|_| "Open and pinched looked the same. Turn your hand to the camera.")?;
         Ok((area, pinch))
     }
+}
+
+/// The four corners the hand will point to.
+fn picture(ui: &mut Ui, cx: &Context) {
+    let height = (ui.ctx().content_rect().height() * 0.36).clamp(150.0, 340.0);
+    let size = Vec2::new(ui.available_width(), height);
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, 24, theme::SURFACE);
+    let inside = rect.shrink(22.0);
+    let line = egui::Stroke::new(4.0, ACCENT);
+    for corner in [
+        inside.left_top(),
+        inside.right_top(),
+        inside.right_bottom(),
+        inside.left_bottom(),
+    ] {
+        let to = inside.center() - corner;
+        let inward = Vec2::new(to.x.signum(), to.y.signum()) * 26.0;
+        painter.line_segment([corner, corner + Vec2::new(inward.x, 0.0)], line);
+        painter.line_segment([corner, corner + Vec2::new(0.0, inward.y)], line);
+        painter.circle_filled(corner, 2.0, ACCENT);
+    }
+    HandArt {
+        points: points(Shape::Point),
+        shift: Vec2::ZERO,
+        left_handed: cx.settings.handedness == Handedness::Left,
+        active: &[],
+        behind: theme::SURFACE,
+        awake: 1.0,
+    }
+    .draw(&painter, rect.with_min_y(rect.top() + 30.0));
 }
 
 #[cfg(test)]

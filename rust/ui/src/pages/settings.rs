@@ -1,9 +1,11 @@
 use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui, Vec2, WidgetInfo};
+use tht_core::pose::{Shape, points};
 use tht_core::settings::{CURSOR_SIZE, CursorShape, CursorStyle, SENSITIVITY};
 use tht_core::{Action, Handedness, Settings, Transitions};
 
 use crate::app::{Context, Page};
-use crate::{art, theme};
+use crate::art::{self, HandArt};
+use crate::theme::{self, Icon};
 
 pub fn action_name(action: Action) -> &'static str {
     match action {
@@ -54,7 +56,12 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
                 &[(Handedness::Left, "Left"), (Handedness::Right, "Right")],
             );
         });
-        if theme::link_row(ui, "Calibrate", "Reach every corner, pinch reliably") {
+        if theme::link_row(
+            ui,
+            Icon::Corners,
+            "Calibrate",
+            "Reach every corner, pinch reliably",
+        ) {
             cx.next = Some(Page::Calibration);
         }
 
@@ -64,13 +71,13 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
         theme::heading(ui, "Gestures");
         theme::card(ui, |ui| {
             let m = &mut s.mapping;
-            for (text, action) in [
-                ("Thumb up, half a second", &mut m.thumb_up),
-                ("Open palm, 1 second", &mut m.palm),
-                ("Two fingers, 1 second", &mut m.victory),
-                ("Fist, 2 seconds", &mut m.fist),
+            for (text, shape, action) in [
+                ("Thumb up, half a second", Shape::ThumbUp, &mut m.thumb_up),
+                ("Open palm, 1 second", Shape::Palm, &mut m.palm),
+                ("Two fingers, 1 second", Shape::Victory, &mut m.victory),
+                ("Fist, 2 seconds", Shape::Fist, &mut m.fist),
             ] {
-                changed |= action_row(ui, text, action);
+                changed |= action_row(ui, text, shape, s.handedness, action);
             }
             theme::note(
                 ui,
@@ -125,7 +132,7 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
                 &mut s.show_hand,
             );
         });
-        if theme::link_row(ui, "Benchmark", "Test speed, accuracy and battery use") {
+        if theme::link_row(ui, Icon::Gauge, "Benchmark", "Speed, accuracy and battery") {
             cx.next = Some(Page::Benchmark);
         }
         ui.add_space(8.0);
@@ -164,11 +171,11 @@ fn cursor_style(ui: &mut Ui, style: &mut CursorStyle) -> bool {
     // Half dark, half light, because the cursor has to show up on both.
     let size = Vec2::new(ui.available_width(), 104.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter().rect_filled(rect, 12, theme::RAISED);
+    ui.painter().rect_filled(rect, 16, theme::RAISED);
     let (dark, light) = rect.split_left_right_at_fraction(0.5);
     let round = CornerRadius {
-        ne: 12,
-        se: 12,
+        ne: 16,
+        se: 16,
         ..CornerRadius::ZERO
     };
     ui.painter()
@@ -230,19 +237,39 @@ fn can_resume(m: &tht_core::Mapping) -> bool {
     [m.thumb_up, m.palm, m.victory, m.fist].contains(&Action::PauseResume)
 }
 
-fn action_row(ui: &mut Ui, text: &str, action: &mut Action) -> bool {
+fn action_row(
+    ui: &mut Ui,
+    text: &str,
+    shape: Shape,
+    hand: Handedness,
+    action: &mut Action,
+) -> bool {
     let before = *action;
-    let label = ui.label(RichText::new(text).size(17.0));
-    egui::ComboBox::from_id_salt(text)
-        .width(ui.available_width())
-        .height(400.0)
-        .selected_text(RichText::new(action_name(*action)).size(17.0))
-        .show_ui(ui, |ui| {
-            for a in Action::ALL {
-                ui.selectable_value(action, a, RichText::new(action_name(a)).size(17.0));
-            }
-        })
-        .response
-        .labelled_by(label.id);
+    ui.horizontal(|ui| {
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(64.0, 84.0), Sense::hover());
+        let picture = HandArt {
+            points: points(shape),
+            shift: Vec2::ZERO,
+            left_handed: hand == Handedness::Left,
+            active: &[],
+            behind: theme::SURFACE,
+            awake: 1.0,
+        };
+        picture.draw(&ui.painter().with_clip_rect(rect), rect);
+        ui.vertical(|ui| {
+            let label = ui.label(RichText::new(text).size(17.0));
+            egui::ComboBox::from_id_salt(text)
+                .width(ui.available_width())
+                .height(400.0)
+                .selected_text(RichText::new(action_name(*action)).size(17.0))
+                .show_ui(ui, |ui| {
+                    for a in Action::ALL {
+                        ui.selectable_value(action, a, RichText::new(action_name(a)).size(17.0));
+                    }
+                })
+                .response
+                .labelled_by(label.id);
+        });
+    });
     *action != before
 }

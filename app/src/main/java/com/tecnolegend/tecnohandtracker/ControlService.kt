@@ -70,9 +70,12 @@ class ControlService : AccessibilityService() {
         init {
             val dp = resources.displayMetrics.density
             hud.setTextColor(getColor(R.color.white))
-            hud.setBackgroundColor(0xB30B0B0D.toInt())
+            hud.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xE60B0B0D.toInt())
+                cornerRadius = 16 * dp
+            }
             hud.textSize = 12f
-            hud.typeface = android.graphics.Typeface.MONOSPACE
+            hud.fontFeatureSettings = "tnum" // Digits of one width, so nothing jumps.
             val pad = (8 * dp).toInt()
             hud.setPadding(pad, pad, pad, pad)
             hud.visibility = GONE

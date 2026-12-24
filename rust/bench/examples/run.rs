@@ -79,7 +79,7 @@ fn main() {
             (found.map(|f| (f.points, f.world)), seconds)
         })
     };
-    // For `training/glide.py`.
+    // To plot or replay the cursor elsewhere.
     let mut trace = std::env::var("TRACE")
         .ok()
         .map(|path| std::fs::File::create(path).unwrap());

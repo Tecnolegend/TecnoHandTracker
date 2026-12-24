@@ -7,7 +7,11 @@ use egui::{Color32, Pos2, RawInput, Rect, Shape, Vec2, epaint::ColorMode};
 use tht_core::Settings;
 use tht_ui::{App, Command, Model, Page, RunState, apply_theme};
 
-const SIZE: Vec2 = Vec2::new(392.0, 830.0);
+/// In points, as on a common phone. Settings are drawn in full length.
+fn size(page: Page) -> Vec2 {
+    let long = page == Page::Settings;
+    Vec2::new(392.0, if long { 2150.0 } else { 830.0 })
+}
 
 fn color(c: Color32) -> String {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
@@ -60,13 +64,15 @@ fn svg(shape: &Shape, out: &mut String) {
         }
         Shape::Rect(r) => writeln!(
             out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{}"/>"#,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{}" stroke="{}" stroke-width="{}"/>"#,
             r.rect.left(),
             r.rect.top(),
             r.rect.width(),
             r.rect.height(),
             r.corner_radius.nw,
-            color(r.fill)
+            color(r.fill),
+            color(r.stroke.color),
+            r.stroke.width
         ),
         Shape::Text(t) => {
             for row in &t.galley.rows {
@@ -80,13 +86,18 @@ fn svg(shape: &Shape, out: &mut String) {
                     c
                 };
                 let size = section.format.font_id.size;
+                // The page that shows this has to know the two files in `fonts/` by these names.
+                let family = match section.format.font_id.family {
+                    egui::FontFamily::Name(_) => "Archivo Bold",
+                    _ => "Archivo",
+                };
                 let at = t.pos + row.pos.to_vec2();
                 let text: String = row.glyphs.iter().map(|g| g.chr).collect();
                 let _ = writeln!(
                     out,
-                    r#"<text x="{}" y="{}" font-size="{size}" font-family="Ubuntu,sans-serif" font-weight="300" fill="{}" textLength="{}">{text}</text>"#,
+                    r#"<text x="{}" y="{}" font-size="{size}" font-family="{family}" fill="{}" textLength="{}">{text}</text>"#,
                     at.x,
-                    at.y + size * 0.93,
+                    at.y + row.glyphs.first().map_or(0.0, |g| g.pos.y),
                     color(c),
                     row.size.x,
                 );
@@ -101,6 +112,8 @@ fn main() {
     let folder = std::env::args().nth(1).expect("output folder");
     let shots = [
         ("home", Page::Home, 0, 1.0),
+        ("home-off", Page::Home, 0, 1.0),
+        ("home-paused", Page::Home, 0, 1.0),
         ("onboarding", Page::Onboarding, 0, 1.0),
         ("calibration", Page::Calibration, 0, 1.0),
         ("settings", Page::Settings, 0, 1.0),
@@ -115,6 +128,7 @@ fn main() {
         ("guide-fist", Page::Guide, 8, 1.5),
     ];
     for (name, page, taps, time) in shots {
+        let whole = size(page);
         let ctx = egui::Context::default();
         apply_theme(&ctx);
         let mut app = App::default();
@@ -127,13 +141,16 @@ fn main() {
             ..Default::default()
         };
         model.permissions.accessibility = true;
+        if name == "home-paused" {
+            model.status.state = RunState::Paused;
+        }
         if name == "home" {
             model.status.state = RunState::Running;
             (model.status.fps, model.status.inference_ms) = (30.0, 12.0);
         }
         let mut frame = |app: &mut App, time: f64, events: Vec<egui::Event>| {
             let raw = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, whole)),
                 time: Some(time),
                 events,
                 ..Default::default()
@@ -141,7 +158,9 @@ fn main() {
             let output = ctx.run_ui(raw, |ui| app.show(ui, &model, &mut commands));
             let mut body = String::new();
             for (i, s) in output.shapes.iter().enumerate() {
-                let c = s.clip_rect.intersect(Rect::from_min_size(Pos2::ZERO, SIZE));
+                let c = s
+                    .clip_rect
+                    .intersect(Rect::from_min_size(Pos2::ZERO, whole));
                 let (x, y, w, h) = (c.left(), c.top(), c.width().max(0.0), c.height().max(0.0));
                 let _ = write!(
                     body,
@@ -176,7 +195,7 @@ fn main() {
         }
         frame(&mut app, time, vec![]);
         let (body, _) = frame(&mut app, time, vec![]);
-        let (w, h) = (SIZE.x, SIZE.y);
+        let (w, h) = (whole.x, whole.y);
         let text = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">{body}</svg>"#
         );
