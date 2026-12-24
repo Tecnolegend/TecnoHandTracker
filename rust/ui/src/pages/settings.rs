@@ -74,16 +74,6 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             }
         });
 
-        theme::heading(ui, "Scrolling");
-        theme::card(ui, |ui| {
-            changed |= theme::switch(
-                ui,
-                "Reverse direction",
-                "Curling your index finger goes up instead of down.",
-                &mut s.reverse_scroll,
-            );
-        });
-
         theme::heading(ui, "Animations");
         theme::card(ui, |ui| {
             ui.label(RichText::new("When apps open and close").size(17.0));

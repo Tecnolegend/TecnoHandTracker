@@ -221,12 +221,9 @@ fn wobbling_near_the_threshold_does_not_double_click() {
     assert_eq!(downs, 1, "{:?}", p.events());
 }
 
-/// Thumb and middle finger together; the index finger is raised by `lift`, 0 to 1.
-fn wheel(p: &mut Player, lift: impl Fn(f64) -> f32, seconds: f64) {
-    let (up, down) = (
-        pose::points(Shape::MiddlePinch),
-        pose::points(Shape::IndexPinch),
-    );
+/// Thumb on the finger of `grip`; the index finger is raised by `lift`, 0 to 1.
+fn wheel(p: &mut Player, grip: Shape, lift: impl Fn(f64) -> f32, seconds: f64) {
+    let (up, down) = (pose::points(grip), pose::points(Shape::IndexPinch));
     for i in 1..=(seconds * FPS).round() as usize {
         let mut points = up;
         for j in 5..=8 {
@@ -251,28 +248,41 @@ fn a_still_thumb_and_middle_finger_do_nothing() {
     assert_eq!(p.events(), []);
 }
 
+fn directions(p: &Player) -> Vec<f32> {
+    let ups = p.log.iter().filter(|o| o.event == Event::Up);
+    ups.map(|o| o.fling.y.signum()).collect()
+}
+
+/// The way back is ignored, also after a rest, so a grip only ever scrolls one way.
 #[test]
-fn the_finger_wheel_scrolls_on_and_after_a_rest_back() {
-    let flings = |p: &Player| -> Vec<f32> {
-        let ups = p.log.iter().filter(|o| o.event == Event::Up);
-        ups.map(|o| o.fling.y.signum()).collect()
-    };
+fn the_middle_finger_scrolls_down_and_the_ring_finger_up() {
+    for (grip, way) in [(Shape::MiddlePinch, -1.0), (Shape::RingPinch, 1.0)] {
+        let mut p = Player::new();
+        point(&mut p);
+        p.morph(Shape::Point, grip, CENTER, 4);
+        p.hold(grip, CENTER, 0.3);
+        for rest in [0.3, 0.3, 1.2, 0.3, 1.2] {
+            wheel(&mut p, grip, ramp(1.0, 0.0), rest);
+            wheel(&mut p, grip, ramp(0.0, 1.0), rest);
+        }
+        assert_eq!(directions(&p), [way; 5], "{grip:?}");
+        assert_eq!(p.story().len(), 15, "nothing but strokes: {:?}", p.story());
+    }
+}
+
+#[test]
+fn changing_the_grip_changes_the_direction() {
     let mut p = Player::new();
     point(&mut p);
-    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
-    p.hold(Shape::MiddlePinch, CENTER, 0.3);
-    for _ in 0..5 {
-        wheel(&mut p, ramp(1.0, 0.0), 0.3);
-        wheel(&mut p, ramp(0.0, 1.0), 0.3);
+    let mut from = Shape::Point;
+    for grip in [Shape::MiddlePinch, Shape::RingPinch, Shape::MiddlePinch] {
+        p.morph(from, grip, CENTER, 6);
+        p.hold(grip, CENTER, 0.25);
+        wheel(&mut p, grip, ramp(1.0, 0.0), 0.3);
+        wheel(&mut p, grip, ramp(0.0, 1.0), 0.3);
+        from = grip;
     }
-    assert_eq!(flings(&p), [-1.0; 5]);
-    // Resting with the finger down first, lifting it goes back up, again and again.
-    wheel(&mut p, ramp(1.0, 0.0), 1.2);
-    for _ in 0..3 {
-        wheel(&mut p, ramp(0.0, 1.0), 0.3);
-        wheel(&mut p, ramp(1.0, 0.0), 0.3);
-    }
-    assert_eq!(flings(&p)[6..], [1.0; 3]);
+    assert_eq!(directions(&p), [-1.0, 1.0, -1.0]);
 }
 
 #[test]
@@ -281,7 +291,7 @@ fn a_hand_that_vanishes_while_scrolling_lifts_the_finger() {
     point(&mut p);
     p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
     p.hold(Shape::MiddlePinch, CENTER, 0.3);
-    wheel(&mut p, ramp(1.0, 0.0), 0.12);
+    wheel(&mut p, Shape::MiddlePinch, ramp(1.0, 0.0), 0.12);
     assert!(p.events().contains(&Event::Down));
     p.lose(0.6);
     assert_eq!(p.events().last(), Some(&Event::Cancel));
@@ -593,7 +603,7 @@ fn a_moving_thumb_does_not_stop_the_cursor() {
 }
 
 #[test]
-fn the_cursor_stays_still_while_scrolling_but_carries_after_a_long_press() {
+fn the_cursor_stays_still_while_scrolling_and_carrying() {
     let mut p = Player::new();
     point(&mut p);
     let aimed = p.log.last().unwrap().cursor;
@@ -623,7 +633,7 @@ fn the_cursor_stays_still_while_scrolling_but_carries_after_a_long_press() {
         12,
     );
     let last = p.log.last().unwrap();
-    assert!(last.cursor.distance(aimed) > 0.1 && last.cursor == last.touch);
+    assert!(last.cursor.distance(aimed) < 0.02 && last.touch.distance(aimed) > 0.1);
 }
 
 /// One quick flick has to turn the page, as in short video apps. Stopping first must not.
@@ -647,4 +657,115 @@ fn a_flick_keeps_its_speed_and_a_stop_does_not() {
     p.hold(Shape::IndexPinch, to, 0.4);
     p.morph(Shape::IndexPinch, Shape::Point, to, 3);
     assert_eq!(up(&p).fling, Vec2::default());
+}
+
+/// Index pinch, then the hand moves by `by`, easing in and out like a real one, and lets go.
+fn swipe(p: &mut Player, wait: f64, by: Vec2, seconds: f64) {
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, wait);
+    let frames = (seconds * FPS).round() as usize;
+    for i in 1..=frames {
+        let t = i as f32 / frames as f32;
+        let at = CENTER + by * (t * t * (3.0 - 2.0 * t));
+        p.feed(Some(&pose::hand(Shape::IndexPinch, at, PALM)));
+    }
+    p.morph(Shape::IndexPinch, Shape::Point, CENTER + by, 3);
+}
+
+fn end(p: &Player) -> Output {
+    *p.log
+        .iter()
+        .rfind(|o| o.event == Event::Up)
+        .expect("an end")
+}
+
+/// Changing the home screen page. People slow down before they let go, and it still has to turn.
+#[test]
+fn a_side_swipe_turns_the_page() {
+    for (seconds, by) in [(0.2, 0.1), (0.35, 0.12), (0.6, 0.15), (0.35, -0.12)] {
+        let mut p = Player::new();
+        point(&mut p);
+        swipe(&mut p, 0.1, Vec2::new(by, by * 0.25), seconds);
+        assert_eq!(
+            p.story(),
+            [Event::Down, Event::Move, Event::Up],
+            "{seconds}"
+        );
+        let fling = end(&p).fling;
+        assert!(fling.x * by.signum() > 1.0, "{seconds} s: {fling:?}");
+        let down = p.log.iter().find(|o| o.event == Event::Down).unwrap().touch;
+        let travel = end(&p).touch - down;
+        assert!(travel.x.abs() > 0.2, "{seconds}: {travel:?}");
+        // Slightly slanted, but the list or app drawer below must not react.
+        assert_eq!((travel.y, fling.y), (0.0, 0.0), "{seconds}");
+    }
+}
+
+/// Starting slowly must not become a long press, which edits the home screen.
+#[test]
+fn moving_slowly_is_a_swipe_and_not_a_long_press() {
+    let mut p = Player::new();
+    point(&mut p);
+    let aimed = p.log.last().unwrap().cursor;
+    swipe(&mut p, 0.2, Vec2::new(0.15, 0.0), 1.2);
+    let down = p.log.iter().position(|o| o.event == Event::Down).unwrap();
+    assert_eq!(p.log[down + 1].event, Event::Move, "moves at once");
+    assert!(p.log[down].cursor.distance(aimed) < 0.03);
+}
+
+#[test]
+fn the_cursor_stays_still_during_every_drag() {
+    for wait in [0.1, 1.0] {
+        let mut p = Player::new();
+        point(&mut p);
+        swipe(&mut p, wait, Vec2::new(0.12, 0.0), 0.4);
+        let down = p.log.iter().position(|o| o.event == Event::Down).unwrap();
+        let up = p.log.iter().rposition(|o| o.event == Event::Up).unwrap();
+        let at = p.log[down].cursor;
+        assert!(p.log[down..=up].iter().all(|o| o.cursor == at), "{wait}");
+        let away = p.log[up].touch.distance(at);
+        assert!(away > 0.12, "{wait}: {away}");
+    }
+}
+
+/// After a drag the hand is somewhere else. The cursor must not fly there.
+#[test]
+fn the_cursor_does_not_jump_after_a_drag() {
+    let by = Vec2::new(0.14, 0.0);
+    let mut p = Player::new();
+    point(&mut p);
+    swipe(&mut p, 0.1, by, 0.4);
+    let at = p.log.last().unwrap().cursor;
+    p.hold(Shape::Point, CENTER + by, 1.0);
+    let after = p.log.last().unwrap().cursor;
+    assert!(after.distance(at) < 0.03, "{at:?} to {after:?}");
+    // It still follows, and every edge stays reachable.
+    for (dx, x) in [(-0.3, 0.0), (0.3, 1.0)] {
+        p.slide(Shape::Point, CENTER, CENTER + Vec2::new(dx, 0.0), 15);
+        let c = p
+            .hold(Shape::Point, CENTER + Vec2::new(dx, 0.0), 1.0)
+            .cursor;
+        assert!((c.x - x).abs() < 0.01, "{c:?}");
+    }
+}
+
+/// The detector sometimes sees the hand somewhere else for one picture.
+#[test]
+fn one_wrong_picture_does_not_move_the_cursor() {
+    let mut p = Player::new();
+    point(&mut p);
+    let at = p.log.last().unwrap().cursor;
+    for _ in 0..3 {
+        p.feed(Some(&pose::hand(
+            Shape::Point,
+            CENTER + Vec2::new(-0.2, 0.1),
+            PALM,
+        )));
+        p.hold(Shape::Point, CENTER, 0.3);
+    }
+    let farthest = p.log[15..]
+        .iter()
+        .map(|o| o.cursor.distance(at))
+        .fold(0.0, f32::max);
+    assert!(farthest < 0.02, "{farthest}");
 }

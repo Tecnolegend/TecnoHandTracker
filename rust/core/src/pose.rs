@@ -11,6 +11,7 @@ pub enum Shape {
     Point,
     IndexPinch,
     MiddlePinch,
+    RingPinch,
     Palm,
     Victory,
     Fist,
@@ -69,6 +70,13 @@ const THUMB_TO_MIDDLE: Finger = [
     (-0.42, -1.06),
 ];
 const MIDDLE_TO_THUMB: Finger = [(0.0, -1.0), (-0.14, -1.36), (-0.32, -1.34), (-0.42, -1.16)];
+const THUMB_TO_RING: Finger = [
+    (-0.26, -0.22),
+    (-0.40, -0.52),
+    (-0.26, -0.82),
+    (-0.04, -1.00),
+];
+const RING_TO_THUMB: Finger = [(0.24, -0.93), (0.22, -1.32), (0.10, -1.28), (-0.02, -1.10)];
 
 /// Sideways from the palm; the whole hand is turned so that it points up.
 const THUMB_ASIDE: Finger = [
@@ -89,6 +97,13 @@ pub fn points(shape: Shape) -> [Vec2; COUNT] {
             MIDDLE_TO_THUMB,
             RING_IN,
             PINKY_IN,
+        ],
+        Shape::RingPinch => [
+            THUMB_TO_RING,
+            INDEX_OUT,
+            MIDDLE_OUT,
+            RING_TO_THUMB,
+            PINKY_OUT,
         ],
         Shape::Palm => [THUMB_OUT, INDEX_OUT, MIDDLE_OUT, RING_OUT, PINKY_OUT],
         Shape::Victory => [THUMB_IN, INDEX_OUT, MIDDLE_OUT, RING_IN, PINKY_IN],

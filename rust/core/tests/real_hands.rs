@@ -115,14 +115,3 @@ fn every_filmed_finger_stroke_scrolls_once_and_only_down() {
         );
     }
 }
-
-#[test]
-fn scrolling_can_be_reversed() {
-    let settings = Settings {
-        reverse_scroll: true,
-        ..Settings::default()
-    };
-    let log = play(CURL, settings);
-    assert!(log.iter().any(|(_, o)| o.fling.y > 0.0));
-    assert!(log.iter().all(|(_, o)| o.fling.y >= 0.0));
-}

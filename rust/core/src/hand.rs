@@ -185,6 +185,11 @@ impl Hand {
         self.gap(MIDDLE_TIP)
     }
 
+    /// Thumb to ring fingertip, in palm lengths.
+    pub fn ring_pinch(&self) -> f32 {
+        self.gap(RING_TIP)
+    }
+
     /// Touching fingers are close in the image and in space. The image alone is fooled when one
     /// fingertip is in front of the other; space alone is not exact enough.
     fn gap(&self, tip: usize) -> f32 {
@@ -212,6 +217,10 @@ impl Hand {
 
     pub fn middle_can_pinch(&self) -> bool {
         self.straightness(MIDDLE_TIP, MIDDLE_PIP) > CAN_PINCH
+    }
+
+    pub fn ring_can_pinch(&self) -> bool {
+        self.straightness(RING_TIP, RING_PIP) > CAN_PINCH
     }
 
     fn straightness(&self, tip: usize, pip: usize) -> f32 {
@@ -280,6 +289,7 @@ mod tests {
             (Shape::Point, None),
             (Shape::IndexPinch, None),
             (Shape::MiddlePinch, None),
+            (Shape::RingPinch, None),
             (Shape::Palm, Some(Pose::Palm)),
             (Shape::Victory, Some(Pose::Victory)),
             (Shape::Fist, Some(Pose::Fist)),

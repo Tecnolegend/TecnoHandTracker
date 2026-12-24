@@ -66,6 +66,7 @@ pub enum Event {
 pub enum Finger {
     Index = 0,
     Middle = 1,
+    Ring = 2,
 }
 
 /// Consecutive frames before a pinch counts, or ends.
@@ -81,6 +82,9 @@ const WIDE_OPEN: f32 = 1.8;
 const OPENING_BY: f32 = 0.07;
 /// Fingers have to close this much again before the next pinch, so noise cannot double-click.
 const CLOSED_BY: f32 = 0.08;
+/// The ring finger has to be nearer to the thumb than the middle finger by this much. On a tilted
+/// hand they look almost equally near, and scrolling down must never turn into scrolling up.
+const CLEARLY_RING: f32 = 0.15;
 /// How quickly the tightest distance is forgotten, per frame. Grip changes during a long drag.
 const FORGET: f32 = 0.05;
 
@@ -96,8 +100,8 @@ struct Pinch {
 pub struct PinchDetector {
     held: Option<Pinch>,
     closed: u8,
-    /// Widest index and middle distance since the last pinch.
-    widest: [f32; 2],
+    /// Widest distance of each finger since the last pinch.
+    widest: [f32; 3],
 }
 
 impl Default for PinchDetector {
@@ -105,25 +109,21 @@ impl Default for PinchDetector {
         Self {
             held: None,
             closed: 0,
-            widest: [f32::INFINITY; 2],
+            widest: [f32::INFINITY; 3],
         }
     }
 }
 
 impl PinchDetector {
     pub fn update(&mut self, hand: &Hand, threshold: f32) -> Option<Finger> {
-        let distances = [hand.index_pinch(), hand.middle_pinch()];
+        let distances = [hand.index_pinch(), hand.middle_pinch(), hand.ring_pinch()];
         if let Some(p) = &mut self.held {
             p.distance = distances[p.finger as usize];
             p.tightest = p
                 .distance
                 .min(p.tightest + (p.distance - p.tightest) * FORGET);
             // The moving index finger shakes the grip of the others while scrolling.
-            let slack = if p.finger == Finger::Middle {
-                0.08
-            } else {
-                0.0
-            };
+            let slack = if p.finger == Finger::Index { 0.0 } else { 0.08 };
             let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY) + slack;
             p.opened = if p.distance > limit { p.opened + 1 } else { 0 };
             if p.opened >= FRAMES || p.distance > threshold * WIDE_OPEN {
@@ -139,8 +139,11 @@ impl PinchDetector {
         }
         let closed = |i: usize| distances[i] < threshold.min(self.widest[i] - CLOSED_BY);
         let index = closed(0) && hand.index_can_pinch();
-        let middle = closed(1) && hand.middle_can_pinch();
-        if !index && !middle {
+        let ring = closed(2)
+            && hand.ring_can_pinch()
+            && distances[2] + CLEARLY_RING < distances[1].min(distances[0]);
+        let middle = !ring && closed(1) && hand.middle_can_pinch();
+        if !index && !middle && !ring {
             self.closed = 0;
             return None;
         }
@@ -148,7 +151,9 @@ impl PinchDetector {
         if self.closed < FRAMES {
             return None;
         }
-        let finger = if index && (distances[0] <= distances[1] || !middle) {
+        let finger = if ring {
+            Finger::Ring
+        } else if index && (distances[0] <= distances[1] || !middle) {
             Finger::Index
         } else {
             Finger::Middle

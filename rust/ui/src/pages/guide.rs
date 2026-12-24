@@ -14,19 +14,21 @@ enum Lesson {
     Tap,
     LongPress,
     Drag,
-    Scroll,
+    ScrollDown,
+    ScrollUp,
     ThumbUp,
     Palm,
     Victory,
     Fist,
 }
 
-const LESSONS: [Lesson; 9] = [
+const LESSONS: [Lesson; 10] = [
     Lesson::Move,
     Lesson::Tap,
     Lesson::LongPress,
     Lesson::Drag,
-    Lesson::Scroll,
+    Lesson::ScrollDown,
+    Lesson::ScrollUp,
     Lesson::ThumbUp,
     Lesson::Palm,
     Lesson::Victory,
@@ -221,7 +223,8 @@ impl Practice {
             Lesson::Tap => frame.event == LiveFrame::TAP,
             Lesson::LongPress => held >= LONG_PRESS_S && self.dragged == 0.0,
             Lesson::Drag => self.dragged >= DRAG,
-            Lesson::Scroll => frame.event == LiveFrame::UP && frame.fling.y != 0.0,
+            Lesson::ScrollDown => frame.event == LiveFrame::UP && frame.fling.y < 0.0,
+            Lesson::ScrollUp => frame.event == LiveFrame::UP && frame.fling.y > 0.0,
             Lesson::ThumbUp | Lesson::Palm | Lesson::Victory | Lesson::Fist => {
                 frame.event == LiveFrame::TRIGGER
                     && lesson.hold().is_some_and(|h| h as u8 == frame.hold)
@@ -262,7 +265,8 @@ impl Lesson {
             Self::Tap => "Tap",
             Self::LongPress => "Long press",
             Self::Drag => "Drag",
-            Self::Scroll => "Scroll",
+            Self::ScrollDown => "Scroll down",
+            Self::ScrollUp => "Scroll up",
             _ => action.map_or("", super::settings::action_name),
         }
     }
@@ -275,8 +279,11 @@ impl Lesson {
             Self::Drag => {
                 "Keep thumb and index finger together and move your hand. Let go to drop."
             }
-            Self::Scroll => {
-                "Keep thumb and middle finger together and curl your index finger, again and again. To go back up, rest it curled for a moment, then lift it."
+            Self::ScrollDown => {
+                "Keep thumb and middle finger together and curl your index finger, again and again."
+            }
+            Self::ScrollUp => {
+                "Keep thumb and ring finger together, with the middle finger stretched out, and curl your index finger."
             }
             Self::ThumbUp => "Hold your thumb up for half a second.",
             Self::Palm => "Show your open palm with spread fingers for 1 second.",
@@ -333,10 +340,14 @@ fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool) {
             hand = points(Shape::IndexPinch);
             active = &[THUMB_TIP, INDEX_TIP];
         }
-        Lesson::Scroll => {
+        Lesson::ScrollDown | Lesson::ScrollUp => {
             let curl = swing(now, 1.2);
             let down = points(Shape::IndexPinch);
-            let up = points(Shape::MiddlePinch);
+            let up = points(if lesson == Lesson::ScrollUp {
+                Shape::RingPinch
+            } else {
+                Shape::MiddlePinch
+            });
             hand = std::array::from_fn(|i| match i {
                 INDEX_MCP..=INDEX_TIP => up[i].lerp(down[i], curl * 0.8),
                 _ => up[i],
@@ -383,7 +394,7 @@ fn draw(ui: &Ui, rect: Rect, lesson: Lesson, now: f64, left_handed: bool) {
             };
             art::cursor(&painter, at, 1.6, pinch);
         }
-        Lesson::Scroll => {}
+        Lesson::ScrollDown | Lesson::ScrollUp => {}
         _ => {
             art::cursor(&painter, beside, 1.6, pinch);
             art::progress_ring(&painter, beside, 34.0, ring, TEXT);
@@ -419,12 +430,13 @@ mod tests {
             Lesson::Palm,
             frame(LiveFrame::TRIGGER, Hold::Fist as u8, 0.5)
         ));
-        assert!(!made(Lesson::Scroll, frame(LiveFrame::UP, 0, 0.5)));
+        assert!(!made(Lesson::ScrollDown, frame(LiveFrame::UP, 0, 0.5)));
         let flick = LiveFrame {
             fling: tht_core::Vec2::new(0.0, -1.0),
             ..frame(LiveFrame::UP, 0, 0.5)
         };
-        assert!(made(Lesson::Scroll, flick));
+        assert!(made(Lesson::ScrollDown, flick));
+        assert!(!made(Lesson::ScrollUp, flick));
     }
 
     #[test]

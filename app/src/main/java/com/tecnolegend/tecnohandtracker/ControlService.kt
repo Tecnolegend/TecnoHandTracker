@@ -228,18 +228,24 @@ class ControlService : AccessibilityService() {
             Frame.DOWN -> if (!blocked) {
                 rememberTap(x, y, now)
                 injector.down(x, y)
+                overlay?.cursor?.press(0f, 0f)
             }
 
-            Frame.MOVE -> injector.move(x, y)
+            Frame.MOVE -> {
+                if (injector.isDown) overlay?.cursor?.press(x - cursorX, y - cursorY)
+                injector.move(x, y)
+            }
 
             Frame.UP -> {
                 ownTouchUntil = now + OWN_TOUCH_MS
                 injector.up()
+                overlay?.cursor?.release()
             }
 
             Frame.CANCEL -> {
                 ownTouchUntil = now + OWN_TOUCH_MS
                 injector.cancel()
+                overlay?.cursor?.release()
             }
 
             Frame.TRIGGER -> trigger(action)
@@ -278,6 +284,7 @@ class ControlService : AccessibilityService() {
         mailbox.clear()
         main.removeCallbacks(apply)
         injector?.cancel()
+        overlay?.cursor?.release()
         overlay?.cursor?.hide()
         requestSmoothScreen(false)
         overlay?.hud?.visibility = android.view.View.GONE
@@ -292,6 +299,7 @@ class ControlService : AccessibilityService() {
 
     private fun blockTouches() {
         blockedUntil = SystemClock.uptimeMillis() + FINGER_PRIORITY_MS
+        overlay?.cursor?.release()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {

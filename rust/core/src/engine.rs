@@ -40,6 +40,24 @@ const PRESS_AFTER: f64 = 0.4;
 const SETTLE: f64 = 0.1;
 /// Movement that turns a press into a drag, as a share of the shorter screen side.
 const DRAG_SLOP: f32 = 0.08;
+/// A hand that moves is about to drag, however slowly. In short screen sides behind the hand.
+const STEADY: f32 = 0.012;
+const STEADY_MEMORY: f64 = 0.15;
+/// Android's long press comes this long after the finger went down. Dragging sooner scrolls.
+const LONG_PRESS: f64 = 0.4;
+/// Scrolling keeps to one axis if the movement across is less than this share of it.
+const ON_AXIS: f32 = 0.7;
+/// Sideways, pages have to follow a small movement of the hand.
+const SIDE_GAIN: f32 = 2.0;
+/// A sideways scroll starts at least this far from the edge it moves to, and stops before the
+/// edge, because the finger still has to be moving when it leaves the screen.
+const SIDE_ROOM: f32 = 0.45;
+const SIDE_EDGE: f32 = 0.12;
+/// People slow down before they let go. If a sideways scroll was still moving this recently, it
+/// leaves at least this fast, in screens per second, so launchers turn the page.
+const SIDE_RECENT: f64 = 0.35;
+const SIDE_FLING: f32 = 2.0;
+const SIDE_MOVING: f32 = 0.4;
 /// Slower than this at the end, in short screen sides per second, content just stops.
 const FLING_FROM: f32 = 0.5;
 const FLING_MAX: f32 = 6.0;
@@ -53,8 +71,14 @@ const WHEEL_ROOM: f32 = 0.45;
 const SPEED_MEMORY: f64 = 0.05;
 /// The hand may disappear this long before the cursor hides and touches end.
 const LOST_AFTER: f64 = 0.35;
-/// How quickly the cursor catches up with the finger after being locked.
-const CATCH_UP: f64 = 0.12;
+/// After being locked the cursor goes on from where it stands. Its distance to the finger shrinks
+/// only while the hand moves, over about this share of the screen, so it never moves by itself.
+const CATCH_UP: f32 = 0.35;
+/// A hand that is this many palm lengths away from where it should be was probably misdetected.
+/// It only counts if the next picture agrees.
+const LEAP: f32 = 0.9;
+/// Older positions say little about where the hand should be.
+const LEAP_MEMORY: f64 = 0.15;
 /// Hold progress from which the cursor stands still. Pointing with an open hand looks like the
 /// start of a hold, so an early stop would make the cursor stick again and again.
 const FREEZE_AT: f32 = 0.6;
@@ -80,10 +104,31 @@ struct Touch {
     /// Where the virtual finger is.
     finger: Vec2,
     speed: Vec2,
-    down: bool,
+    /// When the finger went down.
+    down: Option<f64>,
     dragging: bool,
-    /// Dragging without a long press first: the content moves and the cursor stays.
+    /// Dragging without a long press first.
     scrolling: bool,
+    /// Follows the hand slowly, to tell a moving hand from a steady one.
+    rest: Vec2,
+    /// How much of the movement in each direction counts.
+    gain: Vec2,
+    /// Sideways scrolling: when it last moved for real, and which way.
+    moved: Option<(f64, f32)>,
+}
+
+impl Touch {
+    fn is_sideways(&self) -> bool {
+        self.scrolling && self.gain.y == 0.0
+    }
+}
+
+/// Where the hand was, to notice leaps.
+#[derive(Clone, Copy, Debug)]
+struct Seen {
+    time: f64,
+    center: Vec2,
+    speed: Vec2,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -108,9 +153,13 @@ pub struct Engine {
     touch: Option<Touch>,
     scroll: Option<Scroll>,
     cursor: Vec2,
-    /// Distance between the shown cursor and the finger, fading after a lock.
+    /// Distance between the shown cursor and the finger after a lock.
     offset: Vec2,
+    /// Mapped finger position in the last picture.
+    pointed: Option<Vec2>,
     frozen: bool,
+    seen: Option<Seen>,
+    doubted: bool,
     last_seen: Option<f64>,
     last_frame: f64,
     paused: bool,
@@ -136,7 +185,10 @@ impl Engine {
             scroll: None,
             cursor: Vec2::new(0.5, 0.5),
             offset: Vec2::default(),
+            pointed: None,
             frozen: false,
+            seen: None,
+            doubted: false,
             last_seen: None,
             last_frame: f64::NEG_INFINITY,
             paused: false,
@@ -179,9 +231,35 @@ impl Engine {
         let dt = (time - self.last_frame).min(1.0);
         self.last_frame = time;
         match hand.filter(|h| h.is_valid()) {
+            Some(hand) if self.is_leap(hand, time) => self.output(Event::None),
             Some(hand) => self.track(hand, time, dt),
             None => self.lost(time),
         }
+    }
+
+    /// The detector sometimes sees the hand somewhere else for one picture.
+    fn is_leap(&mut self, hand: &Hand, time: f64) -> bool {
+        let center = hand.center();
+        let last = self.seen.filter(|s| time - s.time < LEAP_MEMORY);
+        if let Some(s) = last {
+            let expected = s.center + s.speed * (time - s.time) as f32;
+            let away = hand.moved_from(expected).min(hand.moved_from(s.center));
+            if away > LEAP && !self.doubted {
+                self.doubted = true;
+                return true;
+            }
+        }
+        // After a leap that turned out to be real, the speed would be nonsense.
+        let speed = last.filter(|_| !self.doubted).map_or(Vec2::default(), |s| {
+            (center - s.center) * (1.0 / (time - s.time) as f32)
+        });
+        self.doubted = false;
+        self.seen = Some(Seen {
+            time,
+            center,
+            speed,
+        });
+        false
     }
 
     fn output(&self, event: Event) -> Output {
@@ -205,6 +283,7 @@ impl Engine {
             self.holds.reset();
             self.pinch = PinchDetector::default();
             self.offset = Vec2::default();
+            self.pointed = None;
             self.frozen = false;
             // A drag ends where it is. A press must not click by accident.
             self.end_touch(true)
@@ -222,8 +301,8 @@ impl Engine {
             return Event::Cancel;
         }
         match self.touch.take() {
-            Some(t) if t.down && t.dragging && finish_drag => Event::Up,
-            Some(t) if t.down => Event::Cancel,
+            Some(t) if t.down.is_some() && t.dragging && finish_drag => Event::Up,
+            Some(t) if t.down.is_some() => Event::Cancel,
             _ => Event::None,
         }
     }
@@ -272,15 +351,15 @@ impl Engine {
         } else if self.touch.is_some() {
             event = self.release(hand);
             if event == Event::Up {
-                fling = before.map_or(fling, |t| self.fling(&t));
+                fling = before.map_or(fling, |t| self.fling(&t, time));
             }
         }
 
         let mut scrolled = None;
         if self.paused {
             self.scroll = None;
-        } else if finger == Some(Finger::Middle) {
-            (event, scrolled, fling) = self.wheel(hand, time);
+        } else if let Some(grip @ (Finger::Middle | Finger::Ring)) = finger {
+            (event, scrolled, fling) = self.wheel(hand, grip == Finger::Ring, time);
         } else if let Some(s) = self.scroll.take().filter(|s| s.down) {
             (event, scrolled) = (Event::Cancel, Some(s.finger));
         }
@@ -291,14 +370,23 @@ impl Engine {
             || finger.is_some()
             || self.is_closing(hand, time)
             || holding.is_some_and(|h| h.progress >= FREEZE_AT);
+        let step = pointer - self.pointed.replace(pointer).unwrap_or(pointer);
         if frozen {
             self.frozen = true;
         } else {
+            let target = clamp_unit(pointer);
             if std::mem::take(&mut self.frozen) {
-                self.offset = self.cursor - clamp_unit(pointer);
+                self.offset = self.cursor - target;
+            } else {
+                // Pushing on at an edge of the screen or of the hand area uses the distance up.
+                let pushed = clamp_unit(self.cursor + step) - target;
+                let keep = (-step.length() / CATCH_UP).exp();
+                self.offset = Vec2::new(
+                    shrink(self.offset.x, pushed.x) * keep,
+                    shrink(self.offset.y, pushed.y) * keep,
+                );
             }
-            self.offset = self.offset * (-dt / CATCH_UP).exp() as f32;
-            self.cursor = clamp_unit(clamp_unit(pointer) + self.offset);
+            self.cursor = clamp_unit(target + self.offset);
             self.history[self.history_next] = Past {
                 time,
                 cursor: self.cursor,
@@ -325,8 +413,9 @@ impl Engine {
         }
     }
 
-    /// Thumb and middle finger are together: the index finger is a mouse wheel.
-    fn wheel(&mut self, hand: &Hand, time: f64) -> (Event, Option<Vec2>, Vec2) {
+    /// The index finger is a mouse wheel. Which finger the thumb holds decides the direction:
+    /// the middle finger for down, the ring finger for up.
+    fn wheel(&mut self, hand: &Hand, up: bool, time: f64) -> (Event, Option<Vec2>, Vec2) {
         let lift = hand.index_lift();
         let mut s = self.scroll.unwrap_or(Scroll {
             wheel: WheelDetector::new(lift, time),
@@ -335,21 +424,16 @@ impl Engine {
             down: false,
         });
         // Further down in the content means that the finger on the glass moves up.
-        let direction = if self.settings.reverse_scroll {
-            1.0
-        } else {
-            -1.0
-        };
+        let direction = if up { 1.0 } else { -1.0 };
         let on_screen = |v: f32| Vec2::new(0.0, v * direction * WHEEL_GAIN / self.screen.y);
         let mut fling = Vec2::default();
         let event = match s.wheel.update(lift, time) {
             Wheel::Still => Event::None,
-            Wheel::Start(curls) => {
-                let up = curls != self.settings.reverse_scroll;
+            Wheel::Start => {
                 let y = if up {
-                    self.cursor.y.clamp(WHEEL_ROOM, 0.9)
-                } else {
                     self.cursor.y.clamp(0.1, 1.0 - WHEEL_ROOM)
+                } else {
+                    self.cursor.y.clamp(WHEEL_ROOM, 0.9)
                 };
                 // The very edges belong to system gestures.
                 s.start = Vec2::new(self.cursor.x.clamp(0.1, 0.9), y);
@@ -363,8 +447,7 @@ impl Engine {
             }
             Wheel::End(speed) => {
                 let from = WHEEL_FLING_FROM / WHEEL_GAIN;
-                let size = speed.abs().clamp(from, FLING_MAX / WHEEL_GAIN);
-                fling = on_screen(size.copysign(speed));
+                fling = on_screen(speed.clamp(from, FLING_MAX / WHEEL_GAIN));
                 s.down = false;
                 Event::Up
             }
@@ -403,9 +486,12 @@ impl Engine {
                 start: grab,
                 finger: lock,
                 speed: Vec2::default(),
-                down: false,
+                down: None,
                 dragging: false,
                 scrolling: false,
+                rest: grab,
+                gain: Vec2::new(1.0, 1.0),
+                moved: None,
             });
             return Event::None;
         };
@@ -415,31 +501,41 @@ impl Engine {
         if !touch.dragging && time - touch.since < SETTLE && !far(grip - touch.start) {
             touch.grab = grip;
         }
+        let follow = 1.0 - (-dt / STEADY_MEMORY).exp() as f32;
+        touch.rest = touch.rest.lerp(grip, follow);
+        let steady = self.short_sides(grip - touch.rest).length() < STEADY;
         let starts_drag = !touch.dragging && (far(grip - touch.grab) || far(grip - touch.start));
         if starts_drag {
             touch.dragging = true;
-            touch.scrolling = !touch.down;
+            touch.scrolling = touch.down.is_none_or(|at| time - at < LONG_PRESS);
+            if touch.scrolling {
+                self.start_scroll(&mut touch, grip);
+            }
             // Starts from here, or the content would jump.
             touch.grab = grip;
         }
         let moved = grip - touch.grab;
-        let event = if !touch.down {
-            if touch.dragging || time - touch.since >= PRESS_AFTER {
-                // Always lands on the locked point; movement follows on the next frame.
-                touch.down = true;
+        let event = if touch.down.is_none() {
+            if touch.dragging || (steady && time - touch.since >= PRESS_AFTER) {
+                // Lands first; movement follows on the next frame.
+                touch.down = Some(time);
                 Event::Down
             } else {
                 Event::None
             }
         } else if touch.dragging && !starts_drag && !self.pinch.is_opening() {
-            let next = clamp_unit(touch.lock + moved);
+            let moved = Vec2::new(moved.x * touch.gain.x, moved.y * touch.gain.y);
+            let mut next = clamp_unit(touch.lock + moved);
+            if touch.is_sideways() {
+                next.x = next.x.clamp(SIDE_EDGE, 1.0 - SIDE_EDGE);
+            }
             let speed = (next - touch.finger) * (1.0 / dt as f32);
             touch.speed = touch
                 .speed
                 .lerp(speed, 1.0 - (-dt / SPEED_MEMORY).exp() as f32);
             touch.finger = next;
-            if !touch.scrolling {
-                self.cursor = next;
+            if speed.x.abs() > SIDE_MOVING {
+                touch.moved = Some((time, speed.x.signum()));
             }
             Event::Move
         } else {
@@ -449,6 +545,25 @@ impl Engine {
         event
     }
 
+    /// Decides the direction, so a slightly slanted swipe does not also move what is below.
+    fn start_scroll(&self, touch: &mut Touch, grip: Vec2) {
+        let way = self.short_sides(grip - touch.start);
+        if way.y.abs() < way.x.abs() * ON_AXIS {
+            touch.gain = Vec2::new(SIDE_GAIN, 0.0);
+            // A finger that is already down cannot start anywhere else.
+            if touch.down.is_none() {
+                touch.lock.x = if way.x > 0.0 {
+                    touch.lock.x.clamp(SIDE_EDGE, 1.0 - SIDE_ROOM)
+                } else {
+                    touch.lock.x.clamp(SIDE_ROOM, 1.0 - SIDE_EDGE)
+                };
+                touch.finger = touch.lock;
+            }
+        } else if way.x.abs() < way.y.abs() * ON_AXIS {
+            touch.gain = Vec2::new(0.0, 1.0);
+        }
+    }
+
     /// In units of the shorter screen side, so distances mean the same in every direction.
     fn short_sides(&self, v: Vec2) -> Vec2 {
         Vec2::new(v.x * self.screen.x, v.y * self.screen.y)
@@ -456,7 +571,13 @@ impl Engine {
 
     /// Letting go while moving keeps the content moving, and turns the page in apps that show
     /// one video or picture at a time.
-    fn fling(&self, touch: &Touch) -> Vec2 {
+    fn fling(&self, touch: &Touch, time: f64) -> Vec2 {
+        if touch.is_sideways()
+            && let Some((_, way)) = touch.moved.filter(|(at, _)| time - at < SIDE_RECENT)
+        {
+            let speed = (touch.speed.x * way).clamp(SIDE_FLING, FLING_MAX);
+            return Vec2::new(speed * way, 0.0);
+        }
         let speed = self.short_sides(touch.speed).length();
         if !touch.scrolling || speed < FLING_FROM {
             return Vec2::default();
@@ -470,7 +591,7 @@ impl Engine {
         };
         // Closing the hand to a fist passes through a pinch. That is not a click.
         let fist = hand.pose() == Some(Pose::Fist);
-        match (touch.down, fist && !touch.dragging) {
+        match (touch.down.is_some(), fist && !touch.dragging) {
             (true, true) => Event::Cancel,
             (true, false) => Event::Up,
             (false, true) => Event::None,
@@ -503,5 +624,14 @@ impl Engine {
             .filter(|p| p.pinch >= widest * STILL_OPEN)
             .max_by(|a, b| a.time.total_cmp(&b.time))
             .map_or(self.cursor, |p| p.cursor)
+    }
+}
+
+/// Moves an offset towards `new`, but never lets it grow or change its side.
+fn shrink(old: f32, new: f32) -> f32 {
+    if old * new <= 0.0 {
+        0.0
+    } else {
+        old.signum() * old.abs().min(new.abs())
     }
 }

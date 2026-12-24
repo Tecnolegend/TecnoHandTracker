@@ -93,8 +93,6 @@ pub struct Settings {
     /// Thumb to fingertip distance that counts as a pinch, in palm lengths.
     pub pinch: f32,
     pub mapping: Mapping,
-    /// Curling the finger goes back up instead of further down.
-    pub reverse_scroll: bool,
     pub transitions: Transitions,
     pub reduce_motion: bool,
     pub battery_saver: bool,
@@ -111,7 +109,6 @@ impl Default for Settings {
             area: None,
             pinch: 0.27,
             mapping: Mapping::default(),
-            reverse_scroll: false,
             transitions: Transitions::default(),
             reduce_motion: false,
             battery_saver: false,
@@ -158,10 +155,10 @@ impl Settings {
 
     /// One Euro parameters for the smoothing setting.
     pub fn filter(&self) -> (f32, f32) {
-        // Geometric, so each step feels equally large: 4 Hz down to 0.5 Hz.
+        // Geometric, so each step feels equally large: 2.8 Hz down to 0.35 Hz.
         (
-            4.0 * 0.125f32.powf(self.smoothing),
-            20.0 - 16.0 * self.smoothing,
+            2.83 * 0.125f32.powf(self.smoothing),
+            45.0 - 30.0 * self.smoothing,
         )
     }
 }

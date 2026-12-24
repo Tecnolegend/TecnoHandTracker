@@ -8,6 +8,9 @@ import android.os.Build
 import android.view.Choreographer
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.min
 
 /**
  * Red ring with a white core. Moves on every refresh of the screen, not only when a camera picture
@@ -31,6 +34,10 @@ class CursorView(context: Context) : View(context) {
         color = 0x66000000
     }
     private val core = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accent
+        alpha = 130
+    }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 4 * dp
@@ -49,10 +56,18 @@ class CursorView(context: Context) : View(context) {
             val moving = glide.advance(frameTimeNanos)
             translationX = glide.x - width / 2f
             translationY = glide.y - height / 2f
+            followFinger()
             gliding = moving && isAttachedToWindow
             if (gliding) Choreographer.getInstance().postFrameCallback(this)
         }
     }
+
+    // While something is dragged the ring stands still, and the core leans towards the finger.
+    private var pressed = false
+    private var wantedX = 0f
+    private var wantedY = 0f
+    private var leanX = 0f
+    private var leanY = 0f
 
     private var pinch = 0f
     private var hold = 0f
@@ -103,6 +118,34 @@ class CursorView(context: Context) : View(context) {
         }
     }
 
+    /** A virtual finger is down, [dx] and [dy] pixels away from the cursor. */
+    fun press(dx: Float, dy: Float) {
+        val distance = hypot(dx, dy)
+        val reach = min(1f, distance / (LEAN_FULL_DP * dp)) * LEAN_DP * dp
+        wantedX = if (distance > 0f) dx / distance * reach else 0f
+        wantedY = if (distance > 0f) dy / distance * reach else 0f
+        if (pressed) return
+        pressed = true
+        invalidate()
+    }
+
+    fun release() {
+        wantedX = 0f
+        wantedY = 0f
+        if (!pressed) return
+        pressed = false
+        invalidate()
+    }
+
+    private fun followFinger() {
+        val x = (wantedX - leanX) * LEAN_FOLLOW
+        val y = (wantedY - leanY) * LEAN_FOLLOW
+        if (abs(x) + abs(y) < 0.1f) return
+        leanX += x
+        leanY += y
+        invalidate()
+    }
+
     fun hide() = update(0f, 0f, 0L, visible = false, pinch = 0f, hold = 0f, paused = false)
 
     fun ripple() {
@@ -116,7 +159,8 @@ class CursorView(context: Context) : View(context) {
         canvas.drawCircle(c, c, r, outline)
         ring.color = if (paused) pausedColor else accent
         canvas.drawCircle(c, c, r, ring)
-        canvas.drawCircle(c, c, 4 * dp * (1f + 0.25f * pinch), core)
+        if (pressed) canvas.drawCircle(c, c, r, pressPaint)
+        canvas.drawCircle(c + leanX, c + leanY, 4 * dp * (1f + 0.25f * pinch), core)
         if (hold > 0f) {
             val h = radius + 9 * dp
             canvas.drawCircle(c, c, h, outline)
@@ -134,5 +178,10 @@ class CursorView(context: Context) : View(context) {
     private companion object {
         /** Room for the ripple. */
         const val SIZE_DP = 96
+
+        /** How far the core leans, and the finger distance at which it leans all the way. */
+        const val LEAN_DP = 20
+        const val LEAN_FULL_DP = 120
+        const val LEAN_FOLLOW = 0.3f
     }
 }

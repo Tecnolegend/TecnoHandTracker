@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import java.nio.FloatBuffer
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,11 +48,12 @@ class ControlTest {
         device.setControlService(false)
     }
 
-    private fun send(event: Int, x: Float, y: Float, action: Int = 0, flingY: Float = 0f) {
+    private fun send(event: Int, x: Float, y: Float, action: Int = 0, flingX: Float = 0f, flingY: Float = 0f) {
         frame.put(Frame.X, x)
         frame.put(Frame.Y, y)
         frame.put(Frame.TOUCH_X, x)
         frame.put(Frame.TOUCH_Y, y)
+        frame.put(Frame.FLING_X, flingX)
         frame.put(Frame.FLING_Y, flingY)
         frame.put(Frame.VISIBLE, 1f)
         frame.put(Frame.EVENT, event.toFloat())
@@ -95,6 +97,18 @@ class ControlTest {
         assertTrue("${actions()}", MotionEvent.ACTION_CANCEL !in actions())
         assertEquals(screen.height() * 0.3f, log.touches.last().y, 4f)
         assertEquals("A drag must not click", 0, log.clicks)
+    }
+
+    /** What turns a home screen page: sideways, and still quick when the finger leaves near the edge. */
+    @Test
+    fun aSideSwipeLeavesTheScreenMoving() {
+        send(Frame.DOWN, 0.5f, 0.4f)
+        for (i in 1..4) send(Frame.MOVE, 0.5f - i * 0.095f, 0.4f)
+        send(Frame.UP, 0.12f, 0.4f, flingX = -2f)
+        device.waitUntil("up") { MotionEvent.ACTION_UP in actions() }
+        assertEquals(0f, log.touches.last().x, 6f)
+        assertTrue(log.touches.all { abs(it.y - screen.height() * 0.4f) < 6f })
+        assertTrue("${actions()}", MotionEvent.ACTION_CANCEL !in actions())
     }
 
     /** What scrolling with the index finger sends, twice in a row. */

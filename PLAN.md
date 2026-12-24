@@ -69,7 +69,8 @@ All distances are divided by palm size, so distance from the camera does not mat
 | Long press | Held 500 ms without moving. Stays pressed until release, so icons can be dragged. |
 | Drag / scroll | Moves past a small threshold while pinched. Sent as linked `continueStroke` segments. |
 | Back | Thumb up, held for 0.5 s. |
-| Endless scroll | Thumb and middle finger together, index finger curls like on a mouse wheel. |
+| Endless scroll down | Thumb and middle finger together, index finger curls like on a mouse wheel. |
+| Endless scroll up | The same with thumb and ring finger. |
 | Home / Recents / Pause | Palm 1 s, V 1 s, fist 2 s, with a progress ring. Each fires once and must be released first. |
 
 - **Fist pause:** the cursor hides and the camera continues at a low rate, because it must see the fist that resumes tracking.

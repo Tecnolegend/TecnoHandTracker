@@ -48,5 +48,7 @@ class GlideTest {
         val glide = play(2.0) { t -> if (t < 0.5) (300 - 300 * cos(PI * t / 0.5)).toFloat() else 600f }
         assertEquals(600f, glide.x, 0.5f)
         assertTrue(steps.takeLast(60).all { abs(it) < 0.1f })
+        // It must not shoot past and come back.
+        assertTrue("${steps.min()}", steps.min() > -0.75f)
     }
 }
