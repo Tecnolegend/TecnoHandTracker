@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["analyzer", "core", "jni", "ui"]
+members = ["analyzer", "bench", "core", "jni", "ui"]
 
 [workspace.package]
 version = "0.3.0"
@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 tht-core = { path = "core" }
 tht-analyzer = { path = "analyzer" }
+tht-bench = { path = "bench" }
 jni = "=0.22.5"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }

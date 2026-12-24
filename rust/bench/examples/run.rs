@@ -1,0 +1,107 @@
+//! `run libLiteRt.so models.task [points.tflite|-] [threads] [slower]`: the benchmark on this
+//! computer. `slower` multiplies the measured time, to see what a slower phone would do.
+//!
+//! `run pipe` lets another program detect: per picture it writes the time in seconds (8 bytes) and the
+//! RGBA pixels, and reads back the seconds it took, whether there was a hand, and 21 points and
+//! 21 points in space as 32-bit numbers. A new scene starts with time 0 and no pixels.
+use std::io::{Read, Write, stdin, stdout};
+use std::time::Instant;
+use tht_analyzer::{Analyzer, Runtime, package};
+use tht_bench::scene::{HEIGHT, SCENES, WIDTH};
+use tht_bench::{Next, Points, Run, summary};
+use tht_core::Vec2;
+use tht_core::grain::Picture;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut detect: Box<dyn FnMut(&Run, bool) -> (Option<Points>, f64)> = if args[0] == "pipe" {
+        let slower: f64 = args.get(1).map_or(1.0, |s| s.parse().unwrap());
+        Box::new(move |run, is_new| {
+            let mut out = stdout().lock();
+            if is_new {
+                out.write_all(&0f64.to_le_bytes()).unwrap();
+            }
+            out.write_all(&run.time().to_le_bytes()).unwrap();
+            out.write_all(run.picture()).unwrap();
+            out.flush().unwrap();
+            let mut bytes = [0; (2 + 21 * 5) * 4];
+            stdin().read_exact(&mut bytes).unwrap();
+            let v: Vec<f32> = bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b))
+                .collect();
+            let points = std::array::from_fn(|i| Vec2::new(v[2 + i * 2], v[3 + i * 2]));
+            let space = std::array::from_fn(|i| std::array::from_fn(|c| v[44 + i * 3 + c]));
+            (
+                (v[1] > 0.0).then_some((points, space)),
+                f64::from(v[0]) * slower,
+            )
+        })
+    } else {
+        let runtime = Runtime::open(&args[0]).unwrap();
+        let models = std::fs::read(&args[1]).unwrap();
+        let finder = package::file(&models, "hand_detector.tflite").unwrap();
+        let points = match args.get(2).filter(|p| *p != "-") {
+            Some(path) => std::fs::read(path).unwrap(),
+            None => package::file(&models, "hand_landmarks_detector.tflite")
+                .unwrap()
+                .to_vec(),
+        };
+        let threads = args.get(3).map_or(2, |t| t.parse().unwrap());
+        let slower: f64 = args.get(4).map_or(1.0, |s| s.parse().unwrap());
+        let mut analyzer = Analyzer::new(&runtime, finder, &points, threads).unwrap();
+        Box::new(move |run, is_new| {
+            if is_new {
+                analyzer.forget();
+            }
+            let picture = Picture::new(run.picture(), WIDTH, HEIGHT, WIDTH * 4).unwrap();
+            let from = Instant::now();
+            let found = analyzer.find(picture, 0, run.time()).unwrap();
+            let took = from.elapsed().as_secs_f64();
+            (found.map(|f| (f.points, f.world)), took * slower)
+        })
+    };
+    let mut results = vec![];
+    eprintln!(
+        "scene              |  found  exact wrong | tip med  p95 | cursor med  p95  jerk on icon | actions"
+    );
+    for scene in 0..SCENES.len() {
+        let mut run = Run::new(scene);
+        let mut is_new = true;
+        loop {
+            match run.next() {
+                Next::Done => break,
+                Next::Wait => {}
+                Next::Detect => {
+                    let (hand, seconds) = detect(&run, std::mem::take(&mut is_new));
+                    run.detected(hand, seconds);
+                }
+            }
+        }
+        let r = run.finish();
+        let percent = |a: u32, b: u32| a as f32 * 100.0 / b.max(1) as f32;
+        eprintln!(
+            "{:18} | {:5.1}% {:5.1}% {:5} | {:6.1}% {:4.1}% | {:7.0} {:6.0} {:5.0} {:6.1}% | {}{} wrong",
+            r.name,
+            percent(r.found, r.there),
+            percent(r.exact, r.there),
+            r.wrong,
+            r.tip_median,
+            r.tip_p95,
+            r.cursor_median,
+            r.cursor_p95,
+            r.jerk_p95,
+            percent(r.on_icon, r.watched),
+            r.gesture.map_or(String::new(), |g| if g {
+                format!("yes {:.1} s, ", r.gesture_after)
+            } else {
+                "NO, ".into()
+            }),
+            r.false_actions,
+        );
+        results.push(r);
+    }
+    eprintln!("{:?}", summary(&results));
+}

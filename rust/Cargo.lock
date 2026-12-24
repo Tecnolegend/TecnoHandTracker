@@ -2436,6 +2436,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tht-bench"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tht-analyzer",
+ "tht-core",
+]
+
+[[package]]
 name = "tht-core"
 version = "0.3.0"
 dependencies = [
