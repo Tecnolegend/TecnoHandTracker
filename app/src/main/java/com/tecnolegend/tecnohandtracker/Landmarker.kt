@@ -14,7 +14,6 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import java.nio.ByteBuffer
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
-import java.util.zip.ZipInputStream
 
 /** An RGBA picture in a direct buffer. [rotation] is the clockwise turn that makes it upright. */
 class CameraPicture(
@@ -124,17 +123,8 @@ class Landmarker(
 
     /** Our analyzer, see `rust/analyzer`. */
     private inner class Own(detector: Detector) : Finder {
-        private val handle: Long
-
-        init {
-            val models = readModels()
-            val points = if (detector.isExact) {
-                checkNotNull(models[POINTS])
-            } else {
-                context.assets.open(COMPACT_POINTS).use { direct(it.readBytes()) }
-            }
-            handle = NativeCore.createAnalyzer(checkNotNull(models[FINDER]), points)
-        }
+        private val handle =
+            NativeCore.createAnalyzer(read(MODEL), if (detector.isExact) null else read(COMPACT_POINTS))
 
         override val grain get() = NativeCore.analyzerGrain(handle)
 
@@ -144,14 +134,10 @@ class Landmarker(
 
         override fun close() = NativeCore.destroyAnalyzer(handle)
 
-        /** The two models inside MediaPipe's file, which is a zip file. */
-        private fun readModels(): Map<String, ByteBuffer> = context.assets.open(MODEL).use { file ->
-            ZipInputStream(file).use { zip ->
-                generateSequence { zip.nextEntry }.associate { it.name to direct(zip.readBytes()) }
-            }
+        private fun read(name: String): ByteBuffer {
+            val bytes = context.assets.open(name).use { it.readBytes() }
+            return ByteBuffer.allocateDirect(bytes.size).put(bytes)
         }
-
-        private fun direct(bytes: ByteArray): ByteBuffer = ByteBuffer.allocateDirect(bytes.size).put(bytes)
     }
 
     private inner class MediaPipe(detector: Detector) : Finder {
@@ -228,8 +214,6 @@ class Landmarker(
     private companion object {
         const val TAG = "Landmarker"
         const val MODEL = "hand_landmarker.task"
-        const val FINDER = "hand_detector.tflite"
-        const val POINTS = "hand_landmarks_detector.tflite"
         const val COMPACT_POINTS = "hand_points_compact.tflite"
     }
 }

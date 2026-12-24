@@ -7,7 +7,7 @@ use jni::EnvUnowned;
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteBuffer, JClass};
 use jni::sys::{jboolean, jfloat, jint, jlong};
-use tht_analyzer::{Analyzer, Runtime, cores};
+use tht_analyzer::{Analyzer, Runtime, cores, package};
 use tht_core::grain::Picture;
 use tht_core::landmark::COUNT;
 
@@ -47,17 +47,21 @@ fn runtime() -> Result<Arc<Runtime>, String> {
     Ok(kept.clone().expect("just set"))
 }
 
+/// `package` is MediaPipe's model file. `points` may take the place of the second model in it.
 /// Also ties the calling thread, and the ones LiteRT starts from it, to the fast cores.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_createAnalyzer<'l>(
     mut env: EnvUnowned<'l>,
     _class: JClass<'l>,
-    finder: JByteBuffer<'l>,
+    package: JByteBuffer<'l>,
     points: JByteBuffer<'l>,
 ) -> jlong {
     env.with_env(|env| -> Result<jlong, Failure> {
         let mut bytes = [&[][..]; 2];
-        for (to, from) in bytes.iter_mut().zip([&finder, &points]) {
+        for (to, from) in bytes.iter_mut().zip([&package, &points]) {
+            if from.is_null() {
+                continue;
+            }
             // SAFETY: a direct buffer of this size, and Kotlin waits for this call.
             *to = unsafe {
                 std::slice::from_raw_parts(
@@ -66,8 +70,17 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_createAn
                 )
             };
         }
+        let [package, points] = bytes;
+        let model = |name| package::file(package, name).ok_or_else(|| format!("{name} is missing"));
+        let finder = model("hand_detector.tflite")?;
+        let points = if points.is_empty() {
+            model("hand_landmarks_detector.tflite")?
+        } else {
+            points
+        };
+        let runtime = runtime()?;
         let threads = cores::use_fast_ones();
-        let analyzer = Analyzer::new(&runtime()?, bytes[0], bytes[1], threads);
+        let analyzer = Analyzer::new(&runtime, finder, points, threads);
         if analyzer.is_err() {
             cores::use_all();
         }

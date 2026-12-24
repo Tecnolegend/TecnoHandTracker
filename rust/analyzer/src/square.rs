@@ -19,6 +19,9 @@ const STEADY: [usize; 12] = [0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18];
 const SAME_PLACE: f32 = 0.03;
 const SAME_SIZE: f32 = 0.06;
 const SAME_ANGLE: f32 = 0.07;
+/// The same up to which the model still sees the hand well.
+const FAR_OFF: f32 = 0.12;
+const TURNED_OFF: f32 = 0.35;
 
 /// The turn that brings the direction from `wrist` to `fingers` straight up.
 fn upright(wrist: Vec2, fingers: Vec2) -> f32 {
@@ -85,6 +88,13 @@ impl Square {
         self.middle.distance(other.middle) < SAME_PLACE * self.side
             && (self.side - other.side).abs() < SAME_SIZE * self.side
             && normal(self.angle - other.angle).abs() < SAME_ANGLE
+    }
+
+    /// Whether a hand that needs `other` is seen well enough in this one.
+    pub fn fits(&self, other: &Self) -> bool {
+        self.middle.distance(other.middle) < FAR_OFF * other.side
+            && (0.7..1.45).contains(&(self.side / other.side))
+            && normal(self.angle - other.angle).abs() < TURNED_OFF
     }
 
     /// From 0 to 1 inside the square to pixels of the picture.

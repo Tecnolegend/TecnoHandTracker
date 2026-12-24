@@ -8,6 +8,7 @@
 
 pub mod cores;
 mod litert;
+pub mod package;
 mod square;
 
 use litert::Model;
@@ -116,8 +117,19 @@ impl Analyzer {
                     Vec2::default()
                 }
             });
-            if let Some(found) = self.mark(&picture, square.moved(ahead), STILL_HAND, time)? {
-                return Ok(Some(found));
+            let square = square.moved(ahead);
+            let before = self.last;
+            if let Some(found) = self.mark(&picture, square, STILL_HAND, time)? {
+                match self.square {
+                    // It moved too far to be cut out well. A second look costs less than a jump.
+                    Some(better) if !square.fits(&better) => {
+                        self.last = before;
+                        if let Some(found) = self.mark(&picture, better, HAND, time)? {
+                            return Ok(Some(found));
+                        }
+                    }
+                    _ => return Ok(Some(found)),
+                }
             }
         }
         self.last = None;

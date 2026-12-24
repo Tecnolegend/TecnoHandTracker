@@ -42,10 +42,11 @@ object NativeCore {
     external fun clean(from: ByteBuffer, stride: Int, width: Int, height: Int, to: ByteBuffer): Float
 
     /**
-     * Starts the hand analyzer with its two models. From then on the calling thread belongs to it and
+     * Starts the hand analyzer with the models in MediaPipe's file. [points] may replace the one that
+     * marks the points. From then on the calling thread belongs to it and
      * runs on the fast cores; no other may use the handle.
      */
-    @JvmStatic external fun createAnalyzer(finder: ByteBuffer, points: ByteBuffer): Long
+    @JvmStatic external fun createAnalyzer(models: ByteBuffer, points: ByteBuffer?): Long
 
     @JvmStatic external fun destroyAnalyzer(handle: Long)
 
