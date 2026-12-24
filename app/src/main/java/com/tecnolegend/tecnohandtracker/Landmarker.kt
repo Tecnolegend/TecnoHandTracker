@@ -25,6 +25,7 @@ class Landmarker(
     private val context: Context,
     /** Only for a stuck graph. The first run is slow while the GPU compiles the model. */
     private val timeoutSeconds: Long = 20,
+    private val choice: DelegateChoice = DelegateChoice(),
     private val onResult: (result: HandLandmarkerResult?, inferenceNs: Long) -> Unit,
 ) : AutoCloseable {
     private var landmarker: HandLandmarker? = null
@@ -32,7 +33,6 @@ class Landmarker(
     private val rotations = HashMap<Int, ImageProcessingOptions>()
     private var lastTimestamp = 0L
 
-    private val choice = DelegateChoice()
     @Volatile private var lastHandMs = 0f
 
     @Volatile private var startedNs = 0L

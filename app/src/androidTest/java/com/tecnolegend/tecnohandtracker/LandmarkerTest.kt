@@ -6,6 +6,7 @@ import android.graphics.Matrix
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.core.logging.TasksStatsDummyLogger
 import com.google.mediapipe.tasks.core.logging.TasksStatsLoggerFactory
 import java.nio.ByteBuffer
@@ -83,6 +84,28 @@ class LandmarkerTest {
         for ((x, y) in tips) {
             assertEquals("$tips", tips[0].first, x, 0.04f)
             assertEquals("$tips", tips[0].second, y, 0.04f)
+        }
+    }
+
+    /**
+     * Hands are found while and after the model is loaded again for the other delegate. The emulator
+     * has no usable GPU, so this starts on the CPU and claims that the GPU was faster.
+     */
+    @Test
+    fun changingTheDelegateLosesNoPicture() {
+        var hands = 0
+        val choice = DelegateChoice(gpuMs = 0.001f)
+        Landmarker(context, 120, choice) { result, _ -> if (result != null) hands++ }.use {
+            it.prepare(Delegate.CPU)
+            val photo = photo("victory.jpg")
+            var pictures = 0
+            while (!choice.isDone && pictures < 60) {
+                it.detect(photo, 0)
+                pictures++
+            }
+            assertEquals(30, pictures)
+            repeat(3) { _ -> it.detect(photo, 0) }
+            assertEquals(33, hands)
         }
     }
 
