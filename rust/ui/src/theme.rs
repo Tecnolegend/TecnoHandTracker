@@ -217,6 +217,7 @@ pub enum Icon {
     Corners,
     Sliders,
     Gauge,
+    Missing,
 }
 
 /// A full-width row that opens another page.

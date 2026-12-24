@@ -199,6 +199,26 @@ fn onboarding_asks_one_thing_at_a_time_and_explains_accessibility_first() {
     assert!(matches!(h.commands.last(), Some(Command::SaveSettings(s)) if s.onboarded));
 }
 
+/// Found on the emulator: a notice pushed the last row off the first page.
+#[test]
+fn every_way_on_is_in_sight_at_home() {
+    // The owner's phone and the emulator, in points.
+    for size in [Vec2::new(360.0, 800.0), Vec2::new(360.0, 760.0)] {
+        for accessibility in [false, true] {
+            let mut h = Harness::new(size, true);
+            h.model.permissions.accessibility = accessibility;
+            h.frame(vec![]);
+            h.frame(vec![]);
+            let (_, row) = h
+                .texts
+                .iter()
+                .find(|(t, _)| t == "Settings")
+                .expect("a row for the settings");
+            assert!(row.bottom() < size.y - 90.0, "{row:?} at {size:?}");
+        }
+    }
+}
+
 #[test]
 fn start_and_stop() {
     let mut h = Harness::new(PORTRAIT, true);

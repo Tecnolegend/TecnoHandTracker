@@ -206,6 +206,10 @@ pub fn icon(painter: &Painter, c: Pos2, icon: Icon) {
                 painter.circle_filled(at(x, y), 3.4, ACCENT);
             }
         }
+        Icon::Missing => {
+            draw(&[(0.0, -9.0), (0.0, 2.0)]);
+            painter.circle_filled(at(0.0, 8.0), 3.4, ACCENT);
+        }
         Icon::Gauge => {
             let arc = (0..=20)
                 .map(|i| {

@@ -41,20 +41,18 @@ pub fn home(ui: &mut Ui, cx: &mut Context) {
                 });
             }
         }
-        if !cx.model.permissions.accessibility {
-            theme::card(ui, |ui| {
-                theme::body(ui, "The cursor is off");
-                theme::note(
-                    ui,
-                    "Turn on the accessibility service so your hand can control other apps.",
-                );
-                if theme::secondary(ui, "Set up") {
-                    cx.next = Some(Page::Onboarding);
-                }
-            });
-        }
         ui.add_space(4.0);
         ui.spacing_mut().item_spacing.y = 2.0;
+        if !cx.model.permissions.accessibility
+            && theme::link_row(
+                ui,
+                Icon::Missing,
+                "Turn on the cursor",
+                "Needs the accessibility service",
+            )
+        {
+            cx.next = Some(Page::Onboarding);
+        }
         for (page, icon, text, detail) in [
             (
                 Page::Guide,
@@ -88,7 +86,13 @@ fn hand(ui: &mut Ui, cx: &Context) {
     let state = cx.model.status.state;
     let sees = matches!(state, RunState::Running | RunState::Paused);
     let paused = matches!(state, RunState::Paused | RunState::CameraOff);
-    let height = (ui.ctx().content_rect().height() * 0.4).clamp(170.0, 380.0);
+    // All rows below have to stay in sight, also with the one about the cursor.
+    let share = if cx.model.permissions.accessibility {
+        0.38
+    } else {
+        0.28
+    };
+    let height = (ui.ctx().content_rect().height() * share).clamp(170.0, 380.0);
     let size = Vec2::new(ui.available_width(), height);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let time = if cx.settings.reduce_motion { 0.0 } else { 0.35 };

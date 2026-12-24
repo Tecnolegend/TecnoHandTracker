@@ -149,6 +149,10 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             ui,
             "Hand shapes were trained with changed annotations of HaGRIDv2 by Alexander Kapitanov and others, github.com/hukenovs/hagrid, under a variant of CC BY-SA 4.0 that is linked there.",
         );
+        theme::note(
+            ui,
+            "Typeface: Archivo by the Archivo Project Authors, SIL Open Font License 1.1, openfontlicense.org.",
+        );
         if changed {
             cx.save();
         }
