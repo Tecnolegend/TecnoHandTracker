@@ -101,6 +101,8 @@ const DEPTH_ERROR: f32 = 0.12;
 /// A finger curled tighter than this cannot be pinching. When pointing, the thumb often
 /// rests on the curled middle finger, which must not count.
 const CAN_PINCH: f32 = 0.78;
+/// An index finger that holds a pinch is straighter than this. In a fist it is below 0.8.
+const CURLED: f32 = 0.9;
 /// Middle and ring finger may be bent this much if the thumb is at the very tip.
 const BENT: f32 = 0.66;
 /// At the tip means that it is this much nearer than the next joints. The thumb of a pointing hand
@@ -253,6 +255,10 @@ impl Hand {
 
     pub fn center(&self) -> Vec2 {
         self.points[WRIST].lerp(self.points[MIDDLE_MCP], 0.5)
+    }
+
+    pub fn index_is_curled(&self) -> bool {
+        self.straightness(INDEX_TIP, INDEX_PIP) < CURLED
     }
 
     pub fn index_can_pinch(&self) -> bool {

@@ -1359,3 +1359,103 @@ fn a_bent_or_tilted_hand_scrolls_too() {
         }
     }
 }
+
+/// Half closed like a relaxed hand: all fingertips are near the thumb.
+fn claw() -> Hand {
+    let mut points = pose::points(Shape::IndexPinch);
+    let index = points[8];
+    for (tip, by) in [(12, 0.07), (16, 0.13), (20, 0.2)] {
+        points[tip] = index + Vec2::new(by, -0.02);
+        points[tip - 1] = points[tip] + Vec2::new(0.02, -0.12);
+    }
+    pose::place(&points, CENTER, PALM)
+}
+
+/// Filmed: the owner relaxed the hand between two gestures and the app held a drag for 3 seconds.
+#[test]
+fn a_relaxed_hand_neither_clicks_nor_drags() {
+    let mut p = Player::new();
+    point(&mut p);
+    for _ in 0..45 {
+        p.feed(Some(&claw()));
+    }
+    p.hold(Shape::Point, CENTER, 0.3);
+    assert_eq!(p.events(), []);
+}
+
+#[test]
+fn a_drag_ends_when_the_hand_relaxes_or_closes() {
+    let to = CENTER + Vec2::new(0.0, -0.12);
+    for relaxed in [Some(claw()), None] {
+        let mut p = Player::new();
+        point(&mut p);
+        p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+        p.slide(Shape::IndexPinch, CENTER, to, 12);
+        for _ in 0..8 {
+            match &relaxed {
+                Some(hand) => p.feed(Some(hand)),
+                None => p.feed(Some(&pose::hand(Shape::Fist, to, PALM))),
+            };
+        }
+        assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
+    }
+}
+
+/// The limit must not follow fingers that open slowly.
+#[test]
+fn opening_slowly_ends_a_drag() {
+    let to = CENTER + Vec2::new(0.0, -0.12);
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.slide(Shape::IndexPinch, CENTER, to, 12);
+    let gap = |t: f32| pose::place(&pose::blend(Shape::IndexPinch, Shape::Point, t), to, PALM);
+    let open = (0..100).map(|i| i as f32 / 100.0);
+    let last = open
+        .into_iter()
+        .find(|t| gap(*t).index_pinch() > 0.33)
+        .unwrap();
+    for i in 0..90 {
+        p.feed(Some(&gap(last * (i as f32 / 60.0).min(1.0))));
+    }
+    assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
+}
+
+/// The owner wants to drag in every direction, also in a circle, not only up and sideways.
+#[test]
+fn a_drag_follows_the_hand_in_a_circle() {
+    for (first, then) in [((0.0, -1.0), (1.0, 0.0)), ((1.0, 0.0), (0.0, 1.0))] {
+        let at = |i: usize| {
+            // A line first, which starts as a swipe, then a full circle.
+            let line = 0.1 * (i as f32 / 10.0).min(1.0);
+            let turn = (i.saturating_sub(10) as f32 / 60.0).min(1.0) * std::f32::consts::TAU;
+            let (sin, cos) = turn.sin_cos();
+            let (a, b) = (line + 0.07 * sin, 0.07 * (1.0 - cos));
+            CENTER + Vec2::new(first.0 * a + then.0 * b, first.1 * a + then.1 * b)
+        };
+        let mut p = Player::new();
+        point(&mut p);
+        p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+        let from = p.log.len();
+        for i in 0..80 {
+            p.feed(Some(&pose::hand(Shape::IndexPinch, at(i), PALM)));
+        }
+        let moves = || p.log[from + 20..].iter().filter(|o| o.event == Event::Move);
+        let range = |f: fn(&Output) -> f32| {
+            moves().map(f).fold(f32::MIN, f32::max) - moves().map(f).fold(f32::MAX, f32::min)
+        };
+        let (wide, high) = (range(|o| o.touch.x), range(|o| o.touch.y));
+        assert!(wide > 0.15 && high > 0.2, "{first:?}: {wide} x {high}");
+    }
+}
+
+/// Thirty degrees off is meant to be slanted.
+#[test]
+fn a_slanted_drag_goes_slanted() {
+    let mut p = Player::new();
+    point(&mut p);
+    swipe(&mut p, 0.1, Vec2::new(0.12, -0.09), 0.5);
+    let down = p.log.iter().find(|o| o.event == Event::Down).unwrap().touch;
+    let by = end(&p).touch - down;
+    assert!(by.x > 0.1 && by.y < -0.08, "{by:?}");
+}

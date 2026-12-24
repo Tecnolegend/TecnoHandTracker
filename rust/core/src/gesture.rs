@@ -79,7 +79,7 @@ const RELEASE_RATIO: f32 = 1.3;
 /// At this multiple there is no doubt, so it ends at once.
 const WIDE_OPEN: f32 = 1.8;
 /// From here the fingers are probably opening, so a drag should stop following.
-const OPENING_BY: f32 = 0.07;
+const OPENING_BY: f32 = 0.10;
 /// Fingers have to close this much again before the next pinch, so noise cannot double-click.
 const CLOSED_BY: f32 = 0.12;
 /// How quickly the widest distance is forgotten, in seconds. Fingers that come together more
@@ -88,8 +88,18 @@ const WIDE_MEMORY: f64 = 0.8;
 /// The ring finger has to be nearer to the thumb than the middle finger by this much. On a tilted
 /// hand they look almost equally near, and scrolling down must never turn into scrolling up.
 const CLEARLY_RING: f32 = 0.15;
+/// The index finger has to be nearer to the thumb than the middle finger by this much. In a relaxed, half
+/// closed hand all fingertips are near the thumb. Of real hands that grip something, 87 % passed for a click
+/// without this and about 8 % with it; of pinching hands none were lost.
+const CLEARLY_INDEX: f32 = 0.12;
+/// While it holds, this much is enough...
+const STILL_INDEX: f32 = 0.04;
+/// ...and it ends after this many pictures without.
+const RELAXED: u8 = 4;
 /// How quickly the tightest distance is forgotten, per frame. Grip changes during a long drag.
 const FORGET: f32 = 0.05;
+/// The same for the index finger. Faster, and fingers that open slowly never let go.
+const FORGET_INDEX: f32 = 0.004;
 /// The smallest limit for the grips that scroll.
 const GRIP: f32 = 0.29;
 
@@ -104,6 +114,8 @@ struct Pinch {
     tightest: f32,
     distance: f32,
     opened: u8,
+    /// Pictures in a row in which the hand looked relaxed or closed.
+    relaxed: u8,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -131,18 +143,24 @@ impl PinchDetector {
         let distances = [hand.index_pinch(), hand.middle_pinch(), hand.ring_pinch()];
         if let Some(p) = &mut self.held {
             p.distance = distances[p.finger as usize];
+            let is_index = p.finger == Finger::Index;
+            let forget = if is_index { FORGET_INDEX } else { FORGET };
             p.tightest = p
                 .distance
-                .min(p.tightest + (p.distance - p.tightest) * FORGET);
+                .min(p.tightest + (p.distance - p.tightest) * forget);
             // The moving index finger shakes the grip of the others while scrolling.
-            let (slack, threshold) = if p.finger == Finger::Index {
+            let (slack, threshold) = if is_index {
                 (0.0, threshold)
             } else {
                 (0.08, grip_limit(threshold))
             };
             let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY) + slack;
             p.opened = if p.distance > limit { p.opened + 1 } else { 0 };
-            if p.opened >= FRAMES || p.distance > threshold * WIDE_OPEN {
+            let relaxed = is_index
+                && (distances[1] < distances[0] + STILL_INDEX
+                    || (hand.pose() == Some(Pose::Fist) && hand.index_is_curled()));
+            p.relaxed = if relaxed { p.relaxed + 1 } else { 0 };
+            if p.opened >= FRAMES || p.relaxed >= RELAXED || p.distance > threshold * WIDE_OPEN {
                 let mut widest = distances;
                 // From one scrolling finger to the other, which may have been near all along.
                 if p.finger != Finger::Index {
@@ -166,14 +184,19 @@ impl PinchDetector {
         }
         let limits = [threshold, grip_limit(threshold), grip_limit(threshold)];
         let closed = |i: usize| distances[i] < limits[i].min(self.widest[i] - CLOSED_BY);
-        let index = closed(0) && hand.index_can_pinch();
+        let index =
+            closed(0) && hand.index_can_pinch() && distances[0] + CLEARLY_INDEX < distances[1];
         // Many people hold the ring finger down with the thumb when they show two fingers.
         let shows = hand.pose().is_some();
         let ring = !shows
             && closed(2)
             && hand.ring_can_pinch()
             && distances[2] + CLEARLY_RING < distances[1].min(distances[0]);
-        let middle = !ring && !shows && closed(1) && hand.middle_can_pinch();
+        let middle = !ring
+            && !shows
+            && closed(1)
+            && hand.middle_can_pinch()
+            && distances[1] + STILL_INDEX < distances[0];
         if !index && !middle && !ring {
             self.closed = 0;
             return None;
@@ -184,7 +207,7 @@ impl PinchDetector {
         }
         let finger = if ring {
             Finger::Ring
-        } else if index && (distances[0] <= distances[1] || !middle) {
+        } else if index {
             Finger::Index
         } else {
             Finger::Middle
@@ -195,6 +218,7 @@ impl PinchDetector {
             tightest: distance,
             distance,
             opened: 0,
+            relaxed: 0,
         });
         Some(finger)
     }

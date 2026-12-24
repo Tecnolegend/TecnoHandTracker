@@ -54,7 +54,15 @@ const STEADY_MEMORY: f64 = 0.15;
 /// Android's long press comes this long after the finger went down. Dragging sooner scrolls.
 const LONG_PRESS: f64 = 0.4;
 /// Scrolling keeps to one axis if the movement across is less than this share of it.
-const ON_AXIS: f32 = 0.7;
+const ON_AXIS: f32 = 0.45;
+/// Turning off that axis by this much, in short screen sides, sets the drag free in every direction...
+const TURNS_OFF: f32 = 0.06;
+/// ...if it is this share of the movement along the axis in the same time...
+const TURNED_OFF: f32 = 0.6;
+/// ...which is about this long, in seconds.
+const TURN_MEMORY: f64 = 0.2;
+/// Width of a camera picture that is held upright, divided by its height.
+const UPRIGHT: f32 = 0.75;
 /// Sideways, pages have to follow a small movement of the hand.
 const SIDE_GAIN: f32 = 2.0;
 /// A sideways scroll starts at least this far from the edge it moves to, and stops before the
@@ -135,6 +143,8 @@ struct Touch {
     scrolling: bool,
     /// Follows the hand slowly, to tell a moving hand from a steady one.
     rest: Vec2,
+    /// Follows the hand too, to notice that a drag turns another way.
+    turn: Vec2,
     /// How much of the movement in each direction counts.
     gain: Vec2,
     /// Sideways scrolling: when it last moved for real, and which way.
@@ -756,6 +766,7 @@ impl Engine {
                 dragging: false,
                 scrolling: false,
                 rest: grab,
+                turn: grab,
                 gain: Vec2::new(1.0, 1.0),
                 moved: None,
             });
@@ -781,6 +792,23 @@ impl Engine {
             }
             // Starts from here, or the content would jump.
             touch.grab = grip;
+            touch.turn = grip;
+        }
+        if touch.dragging && (touch.gain.x == 0.0 || touch.gain.y == 0.0) {
+            let turned = self.short_sides(grip - touch.turn);
+            let way = self.hand_way(grip - touch.turn);
+            let (far, along, across) = if touch.gain.x == 0.0 {
+                (turned.x.abs(), way.y.abs(), way.x.abs())
+            } else {
+                (turned.y.abs(), way.x.abs(), way.y.abs())
+            };
+            if far > TURNS_OFF && across > along * TURNED_OFF {
+                touch.gain = Vec2::new(1.0, 1.0);
+                touch.lock = touch.finger;
+                touch.grab = grip;
+            }
+            let k = 1.0 - (-dt / TURN_MEMORY).exp() as f32;
+            touch.turn = touch.turn.lerp(grip, k);
         }
         let event = if touch.down.is_none() {
             if touch.dragging || (steady && time - touch.since >= PRESS_AFTER) {
@@ -801,7 +829,7 @@ impl Engine {
 
     /// Decides the direction, so a slightly slanted swipe does not also move what is below.
     fn start_scroll(&self, touch: &mut Touch, grip: Vec2) {
-        let way = self.short_sides(grip - touch.start);
+        let way = self.hand_way(grip - touch.start);
         if way.y.abs() < way.x.abs() * ON_AXIS {
             touch.gain = Vec2::new(SIDE_GAIN, 0.0);
             // A finger that is already down cannot start anywhere else.
@@ -816,6 +844,16 @@ impl Engine {
         } else if way.x.abs() < way.y.abs() * ON_AXIS {
             touch.gain = Vec2::new(0.0, 1.0);
         }
+    }
+
+    /// The direction in which the hand moved, for a movement on the screen. A tall screen makes a slightly
+    /// slanted movement of the hand a steep one.
+    fn hand_way(&self, v: Vec2) -> Vec2 {
+        let area = self.settings.active_area();
+        Vec2::new(
+            v.x * (area.right - area.left) * UPRIGHT,
+            v.y * (area.bottom - area.top),
+        )
     }
 
     /// In units of the shorter screen side, so distances mean the same in every direction.
