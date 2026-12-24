@@ -1,4 +1,4 @@
-"""MediaPipe in the same benchmark: python mediapipe.py run-binary hand_landmarker.task [slower]"""
+"""MediaPipe in the same benchmark: python with_mediapipe.py run-binary hand_landmarker.task [slower]"""
 
 import struct
 import subprocess

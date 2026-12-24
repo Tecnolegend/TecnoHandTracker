@@ -11,7 +11,6 @@ publish = false
 [workspace.dependencies]
 tht-core = { path = "core" }
 tht-analyzer = { path = "analyzer" }
-tht-bench = { path = "bench" }
 jni = "=0.22.5"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
@@ -25,3 +24,7 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
+
+# It paints thousands of pictures, also in the tests.
+[profile.dev.package.tht-bench]
+opt-level = 2

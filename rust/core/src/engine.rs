@@ -72,6 +72,8 @@ const WHEEL_FLING_FROM: f32 = 1.5;
 const WHEEL_ROOM: f32 = 0.45;
 /// A hand that just appeared is still on its way, so its shapes mean nothing yet.
 const ARRIVING: f64 = 0.3;
+/// No two pictures come quicker after each other, in seconds.
+const SHORTEST: f64 = 0.004;
 /// How quickly the measured speed of a drag follows the hand.
 const SPEED_MEMORY: f64 = 0.05;
 /// The hand may disappear this long before the cursor hides and touches end.
@@ -565,8 +567,9 @@ impl Engine {
         if frozen {
             self.frozen = true;
         } else {
-            if now_dt > 0.0 {
-                self.point(pointer, step, now, now_dt);
+            // `follow` leaves a cursor that stands still alone, but has already used up the time.
+            if now_dt > 0.0 || self.frozen {
+                self.point(pointer, step, now, now_dt.max(SHORTEST));
             }
             self.history[self.history_next] = Past {
                 time,

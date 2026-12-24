@@ -1,5 +1,6 @@
 //! `run libLiteRt.so models.task [points.tflite|-] [threads] [slower]`: the benchmark on this
-//! computer. `slower` multiplies the measured time, to see what a slower phone would do.
+//! computer. `slower` multiplies the measured time, to see what a slower phone would do; `=40` takes 40 ms for
+//! every picture, which makes the result repeatable. A last number picks one scene.
 //!
 //! `run pipe` lets another program detect: per picture it writes the time in seconds (8 bytes) and the
 //! RGBA pixels, and reads back the seconds it took, whether there was a hand, and 21 points and
@@ -12,10 +13,20 @@ use tht_bench::{Next, Points, Run, summary};
 use tht_core::Vec2;
 use tht_core::grain::Picture;
 
+type Detect = Box<dyn FnMut(&Run, bool) -> (Option<Points>, f64)>;
+
+/// What a phone would need, see above.
+fn on_phone(took: f64, slower: &str) -> f64 {
+    match slower.strip_prefix('=') {
+        Some(ms) => ms.parse::<f64>().unwrap() / 1000.0,
+        None => took * slower.parse::<f64>().unwrap(),
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut detect: Box<dyn FnMut(&Run, bool) -> (Option<Points>, f64)> = if args[0] == "pipe" {
-        let slower: f64 = args.get(1).map_or(1.0, |s| s.parse().unwrap());
+    let mut detect: Detect = if args[0] == "pipe" {
+        let slower = args.get(1).cloned().unwrap_or_else(|| "1".into());
         Box::new(move |run, is_new| {
             let mut out = stdout().lock();
             if is_new {
@@ -36,7 +47,7 @@ fn main() {
             let space = std::array::from_fn(|i| std::array::from_fn(|c| v[44 + i * 3 + c]));
             (
                 (v[1] > 0.0).then_some((points, space)),
-                f64::from(v[0]) * slower,
+                on_phone(f64::from(v[0]), &slower),
             )
         })
     } else {
@@ -50,7 +61,7 @@ fn main() {
                 .to_vec(),
         };
         let threads = args.get(3).map_or(2, |t| t.parse().unwrap());
-        let slower: f64 = args.get(4).map_or(1.0, |s| s.parse().unwrap());
+        let slower = args.get(4).cloned().unwrap_or_else(|| "1".into());
         let mut analyzer = Analyzer::new(&runtime, finder, &points, threads).unwrap();
         Box::new(move |run, is_new| {
             if is_new {
@@ -60,18 +71,19 @@ fn main() {
             let from = Instant::now();
             let found = analyzer.find(picture, 0, run.time()).unwrap();
             let took = from.elapsed().as_secs_f64();
-            (found.map(|f| (f.points, f.world)), took * slower)
+            (found.map(|f| (f.points, f.world)), on_phone(took, &slower))
         })
     };
     let mut results = vec![];
     eprintln!(
         "scene              |  found  exact wrong | tip med  p95 | cursor med  p95  jerk on icon | actions"
     );
-    for scene in 0..SCENES.len() {
+    let only: Option<usize> = args.get(5).map(|s| s.parse().unwrap());
+    for scene in (0..SCENES.len()).filter(|s| only.is_none_or(|o| o == *s)) {
         let mut run = Run::new(scene);
         let mut is_new = true;
         loop {
-            match run.next() {
+            match run.go_on() {
                 Next::Done => break,
                 Next::Wait => {}
                 Next::Detect => {

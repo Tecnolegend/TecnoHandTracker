@@ -206,7 +206,7 @@ impl Painter {
     pub fn is_there(&self, picture: usize) -> bool {
         match self.scene.extra {
             Extra::Nobody => false,
-            Extra::ComesAndGoes => picture / 30 % 2 == 0,
+            Extra::ComesAndGoes => (picture / 30).is_multiple_of(2),
             _ => true,
         }
     }

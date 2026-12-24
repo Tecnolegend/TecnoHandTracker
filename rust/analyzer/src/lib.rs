@@ -52,6 +52,8 @@ pub struct Analyzer {
     square: Option<Square>,
     /// The middle of the hand in the last picture, when, and its speed in pixels per second.
     last: Option<(Vec2, f64, Vec2)>,
+    /// Pictures in a row in which a hand was looked for in vain.
+    missed: usize,
     centers: Vec<Vec2>,
     cleaner: Cleaner,
     cut: Vec<u8>,
@@ -86,6 +88,7 @@ impl Analyzer {
             )?,
             square: None,
             last: None,
+            missed: 0,
             centers: places_of_palms(),
             cleaner: Cleaner::new(),
             cut: vec![0; POINTS * POINTS * 4],
@@ -103,6 +106,7 @@ impl Analyzer {
     pub fn forget(&mut self) {
         self.square = None;
         self.last = None;
+        self.missed = 0;
     }
 
     /// `turn` is the clockwise turn in quarters that makes the picture upright. `time` is in
@@ -134,13 +138,27 @@ impl Analyzer {
         }
         self.last = None;
         match self.look_for_palm(&picture, turn)? {
-            Some(square) => self.mark(&picture, square, HAND, time),
-            None => Ok(None),
+            Some(square) => {
+                let found = self.mark(&picture, square, HAND, time)?;
+                self.missed = if found.is_some() { 0 } else { self.missed + 1 };
+                Ok(found)
+            }
+            None => {
+                self.missed += 1;
+                Ok(None)
+            }
         }
     }
 
     fn look_for_palm(&mut self, picture: &Picture, turn: u8) -> Result<Option<Square>, String> {
-        let square = Square::whole(picture.width, picture.height, turn);
+        let whole = Square::whole(picture.width, picture.height, turn);
+        // A small hand far away is too small in the whole picture. Every other picture without a hand
+        // is looked at closer, one end after the other.
+        let square = match self.missed % 4 {
+            1 => whole.end(picture.width, picture.height, -1.0),
+            3 => whole.end(picture.width, picture.height, 1.0),
+            _ => whole,
+        };
         let size = FINDER * FINDER * 4;
         square.cut(picture, FINDER, true, &mut self.cut);
         let cut = Picture::new(&self.cut, FINDER, FINDER, FINDER * 4).expect("right size");

@@ -16,10 +16,18 @@ def aug(p):
     t=torch.randn(n)*.2;c,s=t.cos(),t.sin()
     p=torch.stack([p[...,0]*c[:,None]-p[...,1]*s[:,None],p[...,0]*s[:,None]+p[...,1]*c[:,None]],-1)
     return norm(p+torch.randn_like(p)*torch.rand(n,1,1)*.07)
+def turn(p,by):
+    c,s=by.cos()[:,None],by.sin()[:,None]
+    return torch.stack([p[...,0]*c-p[...,1]*s,p[...,0]*s+p[...,1]*c],-1)
 T=torch.from_numpy(P);Yt=torch.from_numpy(Y)
 # The app's own clicking and scrolling grips are not in the data and must not look like a pose.
 G=torch.from_numpy(np.loadtxt(sys.argv[5],dtype=np.float32).reshape(-1,21,2))
 tr=np.where((S==0)&(Y>=0))[0]; N=norm(T)
+# Optional: the points of one's own hand (P), the shape (Y) and the photo they are from (K).
+O_=np.load(sys.argv[7]) if len(sys.argv)>7 else None
+if O_ is not None:
+    keep=~np.isin(O_['K'],[int(v) for v in sys.argv[8].split(',')]) if len(sys.argv)>8 else slice(None)
+    OP=norm(torch.from_numpy(O_['P'][keep]));OY=torch.from_numpy(O_['Y'][keep]);OW=1/torch.bincount(OY).float()[OY]
 H=tuple(int(v) for v in sys.argv[6].split(','));L_=[];n=42
 for h in H: L_+=[nn.Linear(n,h),nn.ReLU()];n=h
 net=nn.Sequential(*L_,nn.Linear(n,5))
@@ -32,7 +40,12 @@ for e in range(E):
     for i in range(len(tr)//B):
         b=o[i*B:(i+1)*B];g=G[torch.randint(0,len(G),(200,))]
         g=g+torch.randn_like(g)*.05
-        x=torch.cat([aug(N[b]),aug(norm(g))]);y=torch.cat([Yt[b],torch.zeros(200,dtype=torch.long)])
+        near=N[b];like=Yt[b]==4
+        # People hold a thumb up with the hand at any slant.
+        near[like]=turn(near[like],torch.randn(int(like.sum()))*.35)
+        x=[aug(near),aug(norm(g))];y=[Yt[b],torch.zeros(200,dtype=torch.long)]
+        if O_ is not None: k=torch.multinomial(OW,160);x.append(aug(OP[k]));y.append(OY[k])
+        x=torch.cat(x);y=torch.cat(y)
         loss=lf(net(x.flatten(1)),y);opt.zero_grad();loss.backward();opt.step();sch.step()
     print(e,round(loss.item(),4),round(time.time()-t0),'s',flush=True)
 # Layer by layer: weights by output, then biases. Read by rust/core/src/shapes.rs.

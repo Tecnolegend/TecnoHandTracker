@@ -210,6 +210,8 @@ pub struct Follower {
     anchored: Option<Vec2>,
     /// Pixels of the largest size per second.
     speed: Vec2,
+    /// The same between the last two findings of the detector.
+    pace: Vec2,
     /// When the tip was last seen, if it is only carried on since then, as a blurred picture hid it.
     blind: Option<f64>,
     /// What the detector found last, and when.
@@ -254,6 +256,7 @@ impl Follower {
         self.doubted = false;
         self.anchored = None;
         self.speed = Vec2::default();
+        self.pace = Vec2::default();
         self.blind = None;
         self.found = None;
     }
@@ -274,17 +277,28 @@ impl Follower {
         let mut at = tip * (1.0 / self.step as f32) - HALF;
         let since = self.blind;
         let last = self.found.replace((at, time));
+        let pace = last
+            .filter(|l| (1e-3..RECENT).contains(&(time - l.1)))
+            .map(|(from, then)| (at - from) * (1.0 / (time - then) as f32));
         if let Some(followed) = self.tips[first % KEPT].filter(|_| since.is_none_or(|b| time <= b))
         {
             // Following is smooth but may drift; the detector shakes but does not drift.
             let error = (at - followed).length() * self.step as f32 / palm.max(1.0);
             // The detector sometimes sees the hand somewhere else for one picture.
-            if error > LEAP && !self.doubted {
+            // Unless it went on as in the pictures before: then the follower is the one that is wrong.
+            let goes_on = last.is_some_and(|(from, then)| {
+                let gap = time - then;
+                let there = from + self.pace * gap as f32;
+                (1e-3..RECENT).contains(&gap)
+                    && at.distance(there) * (self.step as f32) < GOES_ON * palm
+            });
+            if error > LEAP && !goes_on && !self.doubted {
                 self.doubted = true;
                 self.found = last;
                 return self.tip();
             }
             self.doubted = false;
+            self.pace = pace.unwrap_or_default();
             let trust = (LEAST_TRUST + error / FULL_TRUST).min(1.0);
             at = followed.lerp(at, trust);
             if error < SMALL && since.is_none() && self.tip().is_some() {
@@ -298,9 +312,10 @@ impl Follower {
             }
         }
         self.doubted = false;
+        self.pace = pace.unwrap_or_default();
         // How fast it was then, not now.
-        if let Some((from, then)) = last.filter(|l| (1e-3..RECENT).contains(&(time - l.1))) {
-            self.speed = (at - from) * (1.0 / (time - then) as f32);
+        if let Some(pace) = pace {
+            self.speed = pace;
         }
         self.blind = None;
         self.anchored = None;
@@ -329,9 +344,11 @@ impl Follower {
         let (a, b) = (&self.shots[before], &self.shots[now]);
         let dt = (b.time - a.time) as f32;
         let ahead = self.speed * dt;
+        let fast = ahead.length() > FAST;
+        let stands = |end: Vec2| fast && end.distance(p) < STANDS * ahead.length();
         let still = self
             .anchored
-            .filter(|a| a.distance(p) < NEAR)
+            .filter(|a| !fast && a.distance(p) < NEAR)
             .and_then(|a| find(&self.anchor, b, a, p - a));
         // A finger is thin: from afar only the background can be seen, which stands still. So it
         // is looked for where it should be by now.
@@ -345,7 +362,9 @@ impl Follower {
             } else {
                 guesses.len()
             };
-            guesses[..tried].iter().find_map(|g| find(a, b, p, *g))
+            guesses[..tried]
+                .iter()
+                .find_map(|g| find(a, b, p, *g).filter(|end| !stands(*end)))
         });
         if let Some(found) = found {
             let speed = (found - p) * (1.0 / dt.max(1e-3));
@@ -374,6 +393,10 @@ const LEAST_TRUST: f32 = 0.15;
 const FULL_TRUST: f32 = 0.1;
 /// Up to this difference the detector saw the same spot of the finger.
 const SMALL: f32 = 0.06;
+/// What moved less than this share of the way the finger should have gone in one picture is the
+/// background behind a blurred finger, if that way is at least this long.
+const STANDS: f32 = 0.25;
+const FAST: f32 = 4.0;
 /// A finger this near to its place in the anchor picture, in pixels of the largest size, hardly
 /// moved.
 const NEAR: f32 = 4.0;
@@ -382,9 +405,11 @@ const NEAR: f32 = 4.0;
 const RECENT: f64 = 0.35;
 /// A tip that cannot be seen is carried on for this many seconds, ever slower.
 const CARRY: f64 = 0.155;
-const SLOWING: f32 = 0.1;
+const SLOWING: f32 = 0.2;
 /// A larger difference has to be seen twice.
 const LEAP: f32 = 0.7;
+/// Unless the finger is this near, in palm lengths, to where its last findings lead.
+const GOES_ON: f32 = 0.45;
 
 #[cfg(test)]
 mod tests {

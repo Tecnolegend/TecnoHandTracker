@@ -1102,3 +1102,30 @@ fn a_hand_held_still_keeps_the_cursor_still() {
     p.hold(Shape::Point, CENTER + Vec2::new(0.03, 0.0), 0.3);
     assert!(p.log.last().unwrap().cursor.distance(rest) > 0.03);
 }
+
+/// One blurred picture looks like closing fingers. That stops the cursor, but only for a moment. It
+/// once stood still for good, because the follower had used up the time the next step needed.
+#[test]
+fn one_wrong_picture_does_not_stop_the_cursor_for_good() {
+    for late in [1, 2, 3] {
+        let place = |t: f64| {
+            let turn = t * std::f64::consts::TAU * 0.5;
+            CENTER + Vec2::new(turn.sin() as f32, turn.cos() as f32) * 0.08
+        };
+        let play = |wrong: bool| {
+            let mut p = Player::new();
+            play_late(&mut p, late, 90, |t| {
+                // Long enough to be seen by a detector that takes three pictures, once.
+                let shape = if wrong && (1.0..1.0 + late as f64 / FPS).contains(&t) {
+                    Shape::IndexPinch
+                } else {
+                    Shape::Point
+                };
+                pose::hand(shape, place(t), PALM)
+            });
+            p.log.last().unwrap().cursor
+        };
+        let (right, wrong) = (play(false), play(true));
+        assert!(right.distance(wrong) < 0.08, "{late}: {right:?} {wrong:?}");
+    }
+}

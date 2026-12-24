@@ -19,7 +19,9 @@ const STEADY: [usize; 12] = [0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18];
 const SAME_PLACE: f32 = 0.03;
 const SAME_SIZE: f32 = 0.06;
 const SAME_ANGLE: f32 = 0.07;
-/// The same up to which the model still sees the hand well.
+/// Side of a closer look, compared to the whole picture.
+const CLOSER: f32 = 0.66;
+/// Shares and radians up to which the model still sees the hand well.
 const FAR_OFF: f32 = 0.12;
 const TURNED_OFF: f32 = 0.35;
 
@@ -45,6 +47,19 @@ impl Square {
             middle: Vec2::new(width as f32, height as f32) * 0.5,
             side: width.max(height) as f32,
             angle: normal(f32::from(turn) * -FRAC_PI_2),
+        }
+    }
+
+    /// A closer look at one end of the longer side of a `width` x `height` picture: -1 or 1.
+    pub fn end(self, width: usize, height: usize, which: f32) -> Self {
+        let by = self.side * (1.0 - CLOSER) * 0.5 * which;
+        Self {
+            side: self.side * CLOSER,
+            ..self.moved(if width > height {
+                Vec2::new(by, 0.0)
+            } else {
+                Vec2::new(0.0, by)
+            })
         }
     }
 
@@ -174,6 +189,18 @@ mod tests {
         (0..h)
             .flat_map(|y| (0..w).flat_map(move |x| [x as u8, y as u8, 7, 255]))
             .collect()
+    }
+
+    #[test]
+    fn two_closer_looks_reach_both_ends() {
+        for (w, h) in [(480, 640), (640, 480)] {
+            let whole = Square::whole(w, h, 1);
+            let (a, b) = (whole.end(w, h, -1.0), whole.end(w, h, 1.0));
+            let along = |s: &Square| if w > h { s.middle.x } else { s.middle.y };
+            assert!((along(&a) - a.side / 2.0).abs() < 0.5);
+            assert!((along(&b) + b.side / 2.0 - 640.0).abs() < 0.5);
+            assert!(along(&a) + a.side / 2.0 > along(&b) - b.side / 2.0);
+        }
     }
 
     #[test]
