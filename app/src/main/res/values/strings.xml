@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">TecnoHandTracker</string>
     <string name="accessibility_summary">Control your phone with your hand</string>
-    <string name="accessibility_description">TecnoHandTracker shows a cursor above other apps and turns your hand gestures into taps, swipes, Back, Home and Recents.\n\nIt cannot read what is on your screen. It only learns which app is in front, to play the open and close animation. Nothing is saved or sent.</string>
+    <string name="accessibility_description">TecnoHandTracker shows a cursor above other apps and turns your hand gestures into taps, swipes, Back, Home and Recents.\n\nIt learns which app is in front, to play the open and close animation. If you turn on Auto aim, it also looks for the position of buttons and icons on the screen. It never uses texts or passwords. Nothing is saved or sent.</string>
     <string name="channel_tracking">Hand tracking</string>
     <string name="notification_running">Camera on. Your hand controls the phone.</string>
     <string name="notification_paused">Paused. Hold a fist for 2 seconds to resume.</string>

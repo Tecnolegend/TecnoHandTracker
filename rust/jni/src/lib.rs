@@ -10,12 +10,12 @@ use jni::objects::{JByteBuffer, JClass, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned};
 use tht_core::landmark::{COUNT, INDEX_TIP};
-use tht_core::{Engine, Event, Hand, Output, Rotation, Settings, Vec2};
+use tht_core::{Engine, Event, Hand, MAX_TARGETS, Output, Rotation, Settings, Target, Vec2};
 
 /// x and y of every landmark in camera image coordinates, then x, y and z of every world landmark.
 const INPUT_FLOATS: usize = COUNT * 5;
 /// See `Frame.kt` for the matching names.
-const RESULT_FLOATS: usize = 16;
+const RESULT_FLOATS: usize = 20;
 /// Results, then x and y of every landmark, upright and mirrored.
 const OUTPUT_FLOATS: usize = RESULT_FLOATS + COUNT * 2;
 
@@ -62,6 +62,7 @@ fn event_code(event: Event) -> (f32, f32) {
 fn write(out: &mut [f32; OUTPUT_FLOATS], result: &Output, hand: Option<&Hand>) {
     let flag = |b: bool| if b { 1.0 } else { 0.0 };
     let (event, action) = event_code(result.event);
+    let target = result.target.unwrap_or_default();
     let tip = hand.map_or(Vec2::default(), |h| h.point(INDEX_TIP));
     out[..RESULT_FLOATS].copy_from_slice(&[
         result.cursor.x,
@@ -80,6 +81,10 @@ fn write(out: &mut [f32; OUTPUT_FLOATS], result: &Output, hand: Option<&Hand>) {
         result.touch.y,
         result.fling.x,
         result.fling.y,
+        target.min.x,
+        target.min.y,
+        target.max.x,
+        target.max.y,
     ]);
     if let Some(hand) = hand {
         for (i, xy) in out[RESULT_FLOATS..]
@@ -171,6 +176,30 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setScree
     height: jfloat,
 ) {
     with_bridge(handle, |b| b.engine.set_screen(width, height));
+}
+
+/// `targets` holds left, top, right and bottom of `count` targets, 0 to 1.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeCore_setTargets<'l>(
+    mut env: EnvUnowned<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    targets: JByteBuffer<'l>,
+    count: jint,
+) {
+    env.with_env(|env| -> jni::errors::Result<()> {
+        let all = buffer::<{ MAX_TARGETS * 4 }>(env, &targets)?;
+        // SAFETY: the size was just checked, and Kotlin does not touch the buffer meanwhile.
+        let (all, _) = unsafe { &*all }.as_chunks::<4>();
+        let count = usize::try_from(count).unwrap_or(0).min(all.len());
+        let targets = all[..count].iter().map(|t| Target {
+            min: Vec2::new(t[0], t[1]),
+            max: Vec2::new(t[2], t[3]),
+        });
+        with_bridge(handle, |b| b.engine.set_targets(targets));
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// Returns the code of the event that ends a touch in progress, or 0.

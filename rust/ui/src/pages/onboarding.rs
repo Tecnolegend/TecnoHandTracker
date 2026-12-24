@@ -121,10 +121,14 @@ impl Onboarding {
                 ui,
                 "See which app is in front, for the open and close animation",
             );
+            theme::note(
+                ui,
+                "Find where buttons are, only if you turn on Auto aim in Settings",
+            );
         });
         theme::card(ui, |ui| {
             theme::body(ui, "It never");
-            theme::note(ui, "Reads your screen, texts or passwords");
+            theme::note(ui, "Uses texts or passwords from your screen");
             theme::note(ui, "Saves or sends anything");
         });
         if theme::primary(ui, "I agree, open settings") {

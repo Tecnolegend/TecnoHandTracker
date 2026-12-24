@@ -15,6 +15,7 @@ class FrameMailbox {
         var holdProgress = 0f
         var paused = false
         var sensorNs = 0L
+        val target = FloatArray(4)
         var eventCount = 0
         val events = IntArray(CAPACITY)
         val actions = IntArray(CAPACITY)
@@ -39,6 +40,7 @@ class FrameMailbox {
         s.holdProgress = frame.get(Frame.HOLD_PROGRESS)
         s.paused = frame.get(Frame.PAUSED) != 0f
         s.sensorNs = sensorNs
+        for (i in 0 until 4) s.target[i] = frame.get(Frame.TARGET_LEFT + i)
         val event = frame.get(Frame.EVENT).toInt()
         if (event != Frame.NONE) add(s, event, frame)
         val notify = !waiting

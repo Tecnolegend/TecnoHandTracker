@@ -1,7 +1,7 @@
 //! Plays landmark sequences through the engine, the way the camera would.
 
 use tht_core::pose::{self, Shape};
-use tht_core::{Action, Engine, Event, Hand, Hold, Output, Settings, Vec2};
+use tht_core::{Action, Engine, Event, Hand, Hold, Output, Settings, Target, Vec2};
 
 const FPS: f64 = 30.0;
 const PALM: f32 = 0.15;
@@ -834,4 +834,108 @@ fn moving_the_grip_does_not_scroll() {
         p.feed(Some(&pose::hand(Shape::MiddlePinch, at, palm)));
     }
     assert_eq!(p.events(), []);
+}
+
+/// An app icon of 60 dp, `dx` screen widths right of the middle.
+fn icon(dx: f32) -> Target {
+    let half = Vec2::new(0.073, 0.073 * 1080.0 / 2400.0);
+    let middle = Vec2::new(0.5 + dx, 0.5);
+    Target {
+        min: middle - half,
+        max: middle + half,
+    }
+}
+
+fn aiming(targets: &[Target]) -> Player {
+    let settings = Settings {
+        auto_aim: true,
+        ..Settings::default()
+    };
+    let mut p = Player::with(settings);
+    p.engine.set_targets(targets.iter().copied());
+    p
+}
+
+#[test]
+fn auto_aim_taps_the_middle_of_a_near_icon() {
+    let target = icon(0.09);
+    let mut p = aiming(&[target]);
+    point(&mut p);
+    let out = *p.log.last().unwrap();
+    assert_eq!(out.target, Some(target));
+    assert!(out.cursor.distance(Vec2::new(0.59, 0.5)) < 0.005, "{out:?}");
+    p.morph(Shape::Point, Shape::IndexPinch, CENTER, 4);
+    p.hold(Shape::IndexPinch, CENTER, 0.1);
+    p.morph(Shape::IndexPinch, Shape::Point, CENTER, 3);
+    p.hold(Shape::Point, CENTER, 0.5);
+    assert_eq!(p.events(), [Event::Tap]);
+    let tap = p.log.iter().find(|o| o.event == Event::Tap).unwrap();
+    assert!(tap.touch.distance(Vec2::new(0.59, 0.5)) < 0.005, "{tap:?}");
+}
+
+#[test]
+fn auto_aim_is_off_unless_switched_on() {
+    let mut p = Player::new();
+    p.engine.set_targets([icon(0.09)].into_iter());
+    point(&mut p);
+    let out = p.log.last().unwrap();
+    assert_eq!(out.target, None);
+    assert!(out.cursor.distance(Vec2::new(0.5, 0.5)) < 0.02);
+    // Switching it off forgets what was on the screen.
+    let mut p = aiming(&[icon(0.09)]);
+    p.engine.set_settings(Settings::default());
+    point(&mut p);
+    assert_eq!(p.log.last().unwrap().target, None);
+}
+
+/// Moving along a row of icons reaches every one, and the cursor never gets stuck or shakes.
+#[test]
+fn auto_aim_lets_go_and_goes_on_to_the_next_icon() {
+    let row = [icon(-0.4), icon(-0.2), icon(0.0), icon(0.2), icon(0.4)];
+    let mut p = aiming(&row);
+    let (from, to) = (CENTER - Vec2::new(0.2, 0.0), CENTER + Vec2::new(0.2, 0.0));
+    p.hold(Shape::Point, from, 0.4);
+    p.slide(Shape::Point, from, to, 90);
+    let mut seen: Vec<_> = p.log.iter().filter_map(|o| o.target).collect();
+    seen.dedup();
+    assert_eq!(seen, row);
+    let back = p.log.windows(2).map(|w| w[0].cursor.x - w[1].cursor.x);
+    assert!(back.fold(0.0, f32::max) < 0.002);
+    // Crossing the screen quickly ignores what is on the way.
+    let mut p = aiming(&row[1..4]);
+    p.hold(Shape::Point, from, 0.4);
+    let start = p.log.len();
+    p.slide(Shape::Point, from, to, 7);
+    assert!(p.log[start + 2..].iter().all(|o| o.target.is_none()));
+}
+
+#[test]
+fn auto_aim_leaves_large_areas_and_scrolling_alone() {
+    let page = Target {
+        min: Vec2::new(0.0, 0.1),
+        max: Vec2::new(1.0, 0.9),
+    };
+    let mut p = aiming(&[page]);
+    point(&mut p);
+    assert_eq!(p.log.last().unwrap().target, None);
+    let mut p = aiming(&[icon(0.0)]);
+    point(&mut p);
+    swipe(&mut p, 0.1, Vec2::new(0.12, 0.0), 0.35);
+    let moves = p.log.iter().filter(|o| o.event == Event::Move);
+    assert!(moves.clone().count() > 3 && moves.clone().all(|o| o.target.is_none()));
+}
+
+/// A button inside a row that can be tapped too.
+#[test]
+fn auto_aim_prefers_the_smaller_of_two() {
+    let row = Target {
+        min: Vec2::new(0.0, 0.47),
+        max: Vec2::new(1.0, 0.53),
+    };
+    let button = icon(0.01);
+    for targets in [[row, button], [button, row]] {
+        let mut p = aiming(&targets);
+        point(&mut p);
+        assert_eq!(p.log.last().unwrap().target, Some(button));
+    }
 }

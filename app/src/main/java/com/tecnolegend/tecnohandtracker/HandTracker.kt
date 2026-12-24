@@ -57,6 +57,8 @@ class HandTracker(
     private val outputBytes = directBuffer(Frame.OUTPUT_FLOATS)
     private val input = inputBytes.asFloatBuffer()
     private val output = outputBytes.asFloatBuffer()
+    private val targetBytes = directBuffer(AimScanner.MAX_TARGETS * 4)
+    private val targets = targetBytes.asFloatBuffer()
     private val engine = NativeCore.create(inputBytes, outputBytes, settings.json)
 
     private val executor = Executors.newSingleThreadExecutor { work ->
@@ -98,6 +100,14 @@ class HandTracker(
         NativeCore.setScreen(engine, width.toFloat(), height.toFloat())
         displayRotation = rotation
         analysis?.targetRotation = rotation
+    }
+
+    /** See [NativeCore.setTargets]. */
+    fun setTargets(edges: FloatArray) {
+        if (closed) return
+        targets.clear()
+        targets.put(edges)
+        NativeCore.setTargets(engine, targetBytes, edges.size / 4)
     }
 
     /** Returns the event that ends a touch in progress. */

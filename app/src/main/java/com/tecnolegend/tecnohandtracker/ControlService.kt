@@ -24,8 +24,8 @@ import java.util.Locale
 
 /**
  * Shows the cursor above everything and turns hand gestures into touches and system actions.
- * It cannot read the screen: the service configuration does not ask for window content, and the
- * only event it receives says which app came to the front.
+ * Normally the only event it receives says which app came to the front. Only while auto aim is
+ * switched on does it look for buttons, see [AimScanner].
  */
 class ControlService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
@@ -34,6 +34,7 @@ class ControlService : AccessibilityService() {
 
     private var overlay: Overlay? = null
     private var injector: TouchInjector? = null
+    private var scanner: AimScanner? = null
     private lateinit var transitions: SettingsStore.Values
     private var launchers = emptySet<String>()
     private var frontPackage = ""
@@ -53,6 +54,7 @@ class ControlService : AccessibilityService() {
     /** The view that everything is drawn in. */
     private inner class Overlay(context: Context) : FrameLayout(context) {
         val transition = TransitionView(context)
+        val target = TargetView(context)
         val cursor = CursorView(context)
         val hud = TextView(context)
 
@@ -79,6 +81,7 @@ class ControlService : AccessibilityService() {
             hudParams.topMargin = (64 * dp).toInt()
             hudParams.leftMargin = pad
             addView(hud, hudParams)
+            addView(target, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             addView(cursor, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
 
@@ -155,9 +158,43 @@ class ControlService : AccessibilityService() {
 
     fun onSettings(settings: SettingsStore) {
         transitions = settings.values
+        updateScanner(transitions.autoAim)
+        overlay?.target?.setColor(transitions.cursorColor)
         overlay?.cursor?.setStyle(transitions.cursorShape, transitions.cursorColor, transitions.cursorSize)
         main.removeCallbacks(updateHud)
         updateHud.run()
+    }
+
+    /** What auto aim found last: left, top, right and bottom of each target, 0 to 1. */
+    var aimTargets = FloatArray(0)
+        private set
+    val aimScanMs: Long get() = scanner?.lastScanMs ?: 0
+
+    private fun updateScanner(on: Boolean) {
+        if (on == (scanner != null)) return
+        scanner?.close()
+        scanner = if (on) AimScanner(this, main, ::onTargets) else null
+        onTargets(FloatArray(0))
+        // Only then does Android tell us that something on the screen changed.
+        val info = serviceInfo ?: return
+        info.eventTypes = if (on) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                AccessibilityEvent.TYPE_VIEW_SCROLLED
+        } else {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        }
+        serviceInfo = info
+    }
+
+    private fun onTargets(edges: FloatArray) {
+        aimTargets = edges
+        Tracker.service?.tracker?.setTargets(edges)
+    }
+
+    private fun scanForTargets() {
+        if (Tracker.state != Tracker.State.RUNNING || LandmarkFeed.isPractice) return
+        scanner?.request(screenWidth, screenHeight)
     }
 
     /** Called on the camera result thread. */
@@ -184,6 +221,19 @@ class ControlService : AccessibilityService() {
         if (frame.visible) {
             requestSmoothScreen(!transitions.batterySaver)
             overlay.measureLatency(frame.sensorNs)
+        }
+        val t = frame.target
+        if (frame.visible && !LandmarkFeed.isPractice) {
+            val left = overlay.offsetX()
+            val top = overlay.offsetY()
+            overlay.target.show(
+                t[0] * width - left, t[1] * height - top, t[2] * width - left, t[3] * height - top,
+            )
+            // Not every app reports its changes.
+            val idle = SystemClock.uptimeMillis() - (scanner?.requestedAt ?: 0)
+            if (idle > RESCAN_MS) scanForTargets()
+        } else {
+            overlay.target.hide()
         }
         if (LandmarkFeed.isPractice) {
             for (i in 0 until frame.eventCount) {
@@ -287,6 +337,7 @@ class ControlService : AccessibilityService() {
         injector?.cancel()
         overlay?.cursor?.release()
         overlay?.cursor?.hide()
+        overlay?.target?.hide()
         requestSmoothScreen(false)
         overlay?.hud?.visibility = android.view.View.GONE
     }
@@ -304,6 +355,7 @@ class ControlService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        scanForTargets()
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val app = event.packageName?.toString() ?: return
         if (app == frontPackage || app == "android" || app == SYSTEM_UI || app == keyboardPackage()) return
@@ -381,6 +433,8 @@ class ControlService : AccessibilityService() {
         main.removeCallbacksAndMessages(null)
         injector?.cancel()
         injector = null
+        scanner?.close()
+        scanner = null
         overlay?.let {
             it.transition.stop()
             getSystemService(WindowManager::class.java).removeViewImmediate(it)
@@ -396,5 +450,6 @@ class ControlService : AccessibilityService() {
         const val TAP_ORIGIN_MS = 1500L
         const val SAME_WAVE_MS = 700L
         const val HUD_REFRESH_MS = 500L
+        const val RESCAN_MS = 1000L
     }
 }

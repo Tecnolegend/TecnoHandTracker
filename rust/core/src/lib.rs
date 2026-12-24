@@ -4,6 +4,7 @@
 //! [`Engine`] is the entry point: feed it one camera frame, get back the cursor
 //! and at most one event. It does not allocate while running.
 
+mod aim;
 mod calibration;
 mod engine;
 mod filter;
@@ -14,6 +15,7 @@ pub mod pose;
 mod scroll;
 pub mod settings;
 
+pub use aim::{MAX_TARGETS, Target};
 pub use calibration::{CalibrationError, area_from_corners, pinch_threshold};
 pub use engine::{Engine, Output};
 pub use filter::OneEuro;

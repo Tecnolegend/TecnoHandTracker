@@ -215,15 +215,14 @@ pub extern "system" fn Java_com_tecnolegend_tecnohandtracker_NativeUi_setFrame<'
     frame: JFloatArray<'l>,
 ) {
     env.with_env(|env| -> jni::errors::Result<()> {
-        let mut values = [0.0; 12];
+        let mut values = [0.0; LiveFrame::FLOATS];
         frame.get_region(env, 0, &mut values)?;
-        if let Some(frame) = LiveFrame::from_slice(&values) {
-            update(|m| {
-                if m.frames.len() < MAX_FRAMES {
-                    m.frames.push(frame);
-                }
-            });
-        }
+        let frame = LiveFrame::from_array(&values);
+        update(|m| {
+            if m.frames.len() < MAX_FRAMES {
+                m.frames.push(frame);
+            }
+        });
         Ok(())
     })
     .resolve::<ThrowRuntimeExAndDefault>();

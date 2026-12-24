@@ -22,6 +22,9 @@ object NativeCore {
 
     @JvmStatic external fun setScreen(handle: Long, width: Float, height: Float)
 
+    /** Left, top, right and bottom of each target, 0 to 1. Holds [AimScanner.MAX_TARGETS]. */
+    @JvmStatic external fun setTargets(handle: Long, targets: ByteBuffer, count: Int)
+
     /** Returns the [Frame] event that ends a touch in progress, or [Frame.NONE]. */
     @JvmStatic external fun setPaused(handle: Long, paused: Boolean): Int
 

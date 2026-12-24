@@ -41,6 +41,12 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
                 0.0..=1.0,
                 ("Quick", "Steady"),
             );
+            changed |= theme::switch(
+                ui,
+                "Auto aim",
+                "Pulls the cursor to buttons and app icons. For this the app looks where they are on the screen. It never uses texts, and nothing leaves your phone.",
+                &mut s.auto_aim,
+            );
             ui.label(RichText::new("Hand you use").size(17.0));
             changed |= theme::choice(
                 ui,

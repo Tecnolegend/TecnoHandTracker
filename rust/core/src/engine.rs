@@ -1,5 +1,6 @@
 //! Ties everything together: one camera frame in, cursor and event out.
 
+use crate::aim::{Aim, Target};
 use crate::gesture::{Event, Finger, Hold, HoldDetector, PinchDetector};
 use crate::hand::landmark::{INDEX_MCP, INDEX_TIP, THUMB_TIP};
 use crate::mapping::clamp_unit;
@@ -22,6 +23,8 @@ pub struct Output {
     /// With `Event::Up`: how fast the finger was, in screens per second, if it was a flick.
     pub fling: Vec2,
     pub paused: bool,
+    /// The button or icon that a tap would hit, if auto aim found one.
+    pub target: Option<Target>,
 }
 
 /// Pinching moves the fingertip, so a click goes where the cursor was when the fingers
@@ -157,6 +160,9 @@ pub struct Engine {
     touch: Option<Touch>,
     scroll: Option<Scroll>,
     cursor: Vec2,
+    /// Where the cursor would be without auto aim.
+    free: Vec2,
+    aim: Aim,
     /// Distance between the shown cursor and the finger after a lock.
     offset: Vec2,
     /// Mapped finger position in the last picture.
@@ -189,6 +195,8 @@ impl Engine {
             touch: None,
             scroll: None,
             cursor: Vec2::new(0.5, 0.5),
+            free: Vec2::new(0.5, 0.5),
+            aim: Aim::default(),
             offset: Vec2::default(),
             pointed: None,
             frozen: false,
@@ -207,6 +215,9 @@ impl Engine {
         let (cutoff, beta) = settings.filter();
         self.pointer.configure(cutoff, beta);
         self.grip.configure(cutoff, beta);
+        if !settings.auto_aim {
+            self.set_targets(std::iter::empty());
+        }
         self.settings = settings;
     }
 
@@ -215,6 +226,12 @@ impl Engine {
         if short > 0.0 {
             self.screen = Vec2::new(width / short, height / short);
         }
+    }
+
+    /// What auto aim may aim at. Ignored while it is switched off.
+    pub fn set_targets(&mut self, targets: impl Iterator<Item = Target>) {
+        let on = self.settings.auto_aim;
+        self.aim.set_targets(targets.filter(|_| on), self.screen);
     }
 
     pub fn paused(&self) -> bool {
@@ -290,6 +307,7 @@ impl Engine {
             self.pinch = PinchDetector::default();
             self.offset = Vec2::default();
             self.pointed = None;
+            self.aim.release();
             self.frozen = false;
             // A drag ends where it is. A press must not click by accident.
             self.end_touch(true)
@@ -389,16 +407,19 @@ impl Engine {
             let target = clamp_unit(pointer);
             if std::mem::take(&mut self.frozen) {
                 self.offset = self.cursor - target;
+                self.aim.settle();
             } else {
                 // Pushing on at an edge of the screen or of the hand area uses the distance up.
-                let pushed = clamp_unit(self.cursor + step) - target;
+                let pushed = clamp_unit(self.free + step) - target;
                 let keep = (-step.length() / CATCH_UP).exp();
                 self.offset = Vec2::new(
                     shrink(self.offset.x, pushed.x) * keep,
                     shrink(self.offset.y, pushed.y) * keep,
                 );
             }
-            self.cursor = clamp_unit(target + self.offset);
+            self.free = clamp_unit(target + self.offset);
+            let speed = self.short_sides(step).length() / dt as f32;
+            self.cursor = clamp_unit(self.aim.update(self.free, speed, dt, self.screen));
             self.history[self.history_next] = Past {
                 time,
                 cursor: self.cursor,
@@ -407,6 +428,11 @@ impl Engine {
             self.history_next = (self.history_next + 1) % HISTORY;
         }
 
+        // The content moves away from under the target.
+        let moving = scrolled.is_some() || self.touch.is_some_and(|t| t.dragging);
+        if moving {
+            self.aim.release();
+        }
         let open = self.settings.pinch * 2.5;
         let closing = (open - hand.index_pinch()) / (open - self.settings.pinch);
         Output {
@@ -421,6 +447,7 @@ impl Engine {
                 .or(self.touch.or(before).map(|t| t.finger))
                 .unwrap_or(self.cursor),
             fling,
+            target: self.aim.current().filter(|_| !moving),
             ..self.output(event)
         }
     }
@@ -492,7 +519,12 @@ impl Engine {
         let Some(mut touch) = self.touch else {
             self.grip.reset();
             let grab = self.grip.filter(grip_raw, time);
-            let lock = self.cursor_before_pinch(time);
+            let before = self.cursor_before_pinch(time);
+            // The pull may not have arrived yet.
+            let lock = self
+                .aim
+                .current()
+                .map_or(before, |t| t.point(before, self.screen));
             self.cursor = lock;
             self.touch = Some(Touch {
                 since: time,

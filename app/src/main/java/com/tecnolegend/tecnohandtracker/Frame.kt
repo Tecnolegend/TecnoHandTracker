@@ -27,7 +27,13 @@ object Frame {
     /** With [UP]: speed of a flick in screens per second, or 0. */
     const val FLING_X = 14
     const val FLING_Y = 15
-    const val LANDMARKS = 16
+
+    /** The button that auto aim points at, or four zeros. */
+    const val TARGET_LEFT = 16
+    const val TARGET_TOP = 17
+    const val TARGET_RIGHT = 18
+    const val TARGET_BOTTOM = 19
+    const val LANDMARKS = 20
 
     const val LANDMARK_COUNT = 21
     /** Input: x and y of every landmark, then x, y and z of every world landmark. */

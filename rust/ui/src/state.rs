@@ -91,9 +91,12 @@ impl LiveFrame {
     pub const CANCEL: u8 = 5;
     pub const TRIGGER: u8 = 6;
 
-    pub fn from_slice(f: &[f32]) -> Option<Self> {
-        let f = f.get(..16)?;
-        Some(Self {
+    /// How many values at the start of a frame are used here.
+    pub const FLOATS: usize = 16;
+
+    /// Takes an array, so a caller that passes too little does not compile.
+    pub fn from_array(f: &[f32; Self::FLOATS]) -> Self {
+        Self {
             cursor: Vec2::new(f[0], f[1]),
             visible: f[2] != 0.0,
             hold: f[4] as u8,
@@ -103,7 +106,7 @@ impl LiveFrame {
             tip: Vec2::new(f[10], f[11]),
             touch: Vec2::new(f[12], f[13]),
             fling: Vec2::new(f[14], f[15]),
-        })
+        }
     }
 }
 
@@ -193,10 +196,9 @@ mod tests {
     }
 
     #[test]
-    fn short_frames_are_ignored() {
-        assert_eq!(LiveFrame::from_slice(&[0.0; 5]), None);
-        let mut f = [0.0; 54];
+    fn a_frame_without_a_hand_has_no_pinch() {
+        let mut f = [0.0; LiveFrame::FLOATS];
         f[9] = -1.0;
-        assert_eq!(LiveFrame::from_slice(&f).unwrap().pinch_distance, None);
+        assert_eq!(LiveFrame::from_array(&f).pinch_distance, None);
     }
 }

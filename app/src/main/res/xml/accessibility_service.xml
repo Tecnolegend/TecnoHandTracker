@@ -1,9 +1,11 @@
-<!-- Only what the app needs: gestures, and the name of the app that comes to the front. -->
+<!-- Gestures, and the name of the app that comes to the front. Window content is only for auto aim,
+     which is off by default: this cannot be changed at runtime, so AimScanner asks for nothing
+     until the user switches it on. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackVisual"
     android:canPerformGestures="true"
-    android:canRetrieveWindowContent="false"
+    android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_description"
     android:notificationTimeout="0"
     android:summary="@string/accessibility_summary" />

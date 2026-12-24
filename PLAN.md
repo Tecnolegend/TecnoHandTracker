@@ -8,7 +8,7 @@ Checked on 2026-12-23. "Verified" means I read the package, source or official d
 Control the whole phone with one hand through the front camera: a cursor follows the index finger, and gestures tap, long-press, drag, go Back, go Home, open Recents and pause.
 Done means you do all of that on your real phone without touching the screen, with measured latency reported.
 
-Not in scope: Play Store release, two-hand gestures, cloud features, reading screen content.
+Not in scope: Play Store release, two-hand gestures, cloud features, reading texts on the screen.
 
 ## 2. Findings that shaped the design
 

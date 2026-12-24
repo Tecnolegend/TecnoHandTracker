@@ -2,7 +2,9 @@ package com.tecnolegend.tecnohandtracker
 
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityEvent
 import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -226,6 +228,54 @@ class ControlTest {
             device.screenshot("cursor-$shape")
         }
         device.setSettings("""{"onboarded":true}""")
+    }
+
+    private fun withAutoAim(test: (ControlService) -> Unit) {
+        val control = Tracker.control!!
+        device.instrument { Tracker.setState(Tracker.State.RUNNING) }
+        try {
+            device.setSettings("""{"onboarded":true,"auto_aim":true}""")
+            test(control)
+        } finally {
+            device.instrument { Tracker.setState(Tracker.State.STOPPED) }
+            device.setSettings("""{"onboarded":true}""")
+        }
+    }
+
+    /** The page is one big button. Off means that nothing is looked at, not only that it is ignored. */
+    @Test
+    fun autoAimFindsButtonsOnlyWhileSwitchedOn() {
+        val control = Tracker.control!!
+        for (i in 1..3) send(Frame.NONE, 0.5f, 0.4f)
+        assertEquals(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, control.serviceInfo.eventTypes)
+        assertEquals(0, control.aimTargets.size)
+        withAutoAim {
+            send(Frame.NONE, 0.5f, 0.4f)
+            device.waitUntil("a button") { control.aimTargets.isNotEmpty() }
+            val (left, _, right, bottom) = control.aimTargets.toList()
+            assertEquals(0f, left, 0.01f)
+            assertEquals(1f, right, 0.01f)
+            assertTrue("$bottom", bottom in 0.8f..1.01f)
+        }
+        assertEquals(0, control.aimTargets.size)
+        assertEquals(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, control.serviceInfo.eventTypes)
+    }
+
+    @Test
+    fun autoAimFindsTheIconsOfTheHomeScreen() = withAutoAim { control ->
+        device.ui.pressHome()
+        device.assertGone()
+        device.waitUntil("icons, found ${control.aimTargets.size / 4}") {
+            send(Frame.NONE, 0.5f, 0.4f)
+            control.aimTargets.size >= 4 * 4
+        }
+        Log.i("ControlTest", "Auto aim: ${control.aimTargets.size / 4} targets in ${control.aimScanMs} ms")
+        // Frames the last one, for a person to look at.
+        val icon = control.aimTargets.toList().takeLast(4)
+        for (i in 0 until 4) frame.put(Frame.TARGET_LEFT + i, icon[i])
+        for (i in 1..5) send(Frame.NONE, (icon[0] + icon[2]) / 2, (icon[1] + icon[3]) / 2)
+        SystemClock.sleep(500)
+        device.screenshot("auto-aim")
     }
 
     @Test

@@ -186,7 +186,7 @@ fn onboarding_asks_one_thing_at_a_time_and_explains_accessibility_first() {
     h.tap("Continue");
     h.tap("Continue without");
     assert!(h.shows("uses Android's AccessibilityService"));
-    assert!(h.shows("Reads your screen"));
+    assert!(h.shows("Uses texts or passwords"));
     assert!(!h.commands.contains(&Command::OpenAccessibility));
     h.tap("I agree, open settings");
     assert_eq!(h.commands.last(), Some(&Command::OpenAccessibility));

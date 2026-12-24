@@ -125,6 +125,9 @@ pub struct Settings {
     pub pinch: f32,
     pub mapping: Mapping,
     pub cursor: CursorStyle,
+    /// Pulls the cursor to buttons. Off by default, because the app then has to read where
+    /// they are on the screen.
+    pub auto_aim: bool,
     pub transitions: Transitions,
     pub reduce_motion: bool,
     pub battery_saver: bool,
@@ -142,6 +145,7 @@ impl Default for Settings {
             pinch: 0.27,
             mapping: Mapping::default(),
             cursor: CursorStyle::default(),
+            auto_aim: false,
             transitions: Transitions::default(),
             reduce_motion: false,
             battery_saver: false,
