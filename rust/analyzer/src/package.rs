@@ -39,6 +39,35 @@ pub fn file<'a>(package: &'a [u8], name: &str) -> Option<&'a [u8]> {
     None
 }
 
+/// Side of the square picture that a TensorFlow Lite model takes, read from its file.
+pub fn picture_side(model: &[u8]) -> Option<usize> {
+    let number = |at: usize| Some(u32::from_le_bytes(*model.get(at..)?.first_chunk()?) as usize);
+    let follow = |at: usize| at.checked_add(number(at)?);
+    // A table starts with the way back to the list of where its fields are.
+    let field = |table: usize, n: usize| {
+        let back = number(table)? as u32 as i32;
+        let list = usize::try_from(i64::try_from(table).ok()? - i64::from(back)).ok()?;
+        let short = |at: usize| Some(u16::from_le_bytes(*model.get(at..)?.first_chunk()?) as usize);
+        let entry = 4 + 2 * n;
+        let offset = if entry < short(list)? {
+            short(list + entry)?
+        } else {
+            0
+        };
+        if offset == 0 {
+            None
+        } else {
+            follow(table + offset)
+        }
+    };
+    let item = |list: usize, n: usize| (n < number(list)?).then_some(list + 4 + 4 * n);
+    let graph = follow(item(field(follow(0)?, 2)?, 0)?)?;
+    let input = number(item(field(graph, 1)?, 0)?)?;
+    let shape = field(follow(item(field(graph, 0)?, input)?)?, 0)?;
+    let side = |n: usize| number(item(shape, n)?);
+    (side(1)? == side(2)? && (32..=512).contains(&side(1)?)).then_some(side(1)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,6 +97,22 @@ mod tests {
             &PACKAGE[7_000_000..],
         ] {
             assert_eq!(file(bytes, name), None);
+        }
+    }
+
+    #[test]
+    fn models_tell_their_picture_size() {
+        let compact = include_bytes!("../../../app/src/main/assets/hand_points_compact.tflite");
+        assert!(matches!(picture_side(compact), Some(160 | 224)));
+        for (name, side) in [
+            ("hand_detector.tflite", 192),
+            ("hand_landmarks_detector.tflite", 224),
+        ] {
+            let model = file(PACKAGE, name).unwrap();
+            assert_eq!(picture_side(model), Some(side));
+            for end in [0, 3, 40, 2000] {
+                assert_eq!(picture_side(&model[..end]), None);
+            }
         }
     }
 }

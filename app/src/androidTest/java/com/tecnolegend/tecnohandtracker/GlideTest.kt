@@ -14,15 +14,20 @@ import org.junit.runner.RunWith
 class GlideTest {
     private val steps = ArrayList<Float>()
 
-    private fun play(seconds: Double, camera: Double = 30.0, hand: (Double) -> Float): Glide {
+    private fun play(
+        seconds: Double,
+        camera: Double = 30.0,
+        late: (Int) -> Double = { 0.0 },
+        hand: (Double) -> Float,
+    ): Glide {
         val glide = Glide()
         var picture = 0
         var last = Float.NaN
         for (refresh in 0 until (seconds * 120).toInt()) {
             val now = refresh / 120.0
-            while (picture / camera + 0.05 <= now) {
+            while (picture / camera + 0.05 + late(picture) <= now) {
                 val taken = picture / camera
-                glide.sample(hand(taken), 0f, ns(taken) + 1, ns(taken + 0.05), 3f)
+                glide.sample(hand(taken), 0f, ns(taken) + 1, ns(taken + 0.05 + late(picture)), 3f)
                 picture++
             }
             glide.advance(ns(now))
@@ -54,6 +59,14 @@ class GlideTest {
         play(3.0, camera = 12.0) { t -> (300 - 300 * cos(PI * t)).toFloat() }
         val jerk = steps.zipWithNext { a, b -> abs(b - a) }.max()
         assertTrue("$jerk", jerk < 3.5f) // 2.7 when written. Before the spring it was 12.
+    }
+
+    /** The owner's recording of 0.4.4: the speed of the cursor pulsed with every camera picture. */
+    @Test
+    fun picturesThatComeUnevenlyDoNotShow() {
+        play(4.0, late = { it * 7 % 5 * 0.003 }) { t -> (300 - 300 * cos(PI * t)).toFloat() }
+        val changes = steps.drop(40).zipWithNext { a, b -> abs(b - a) }
+        assertTrue("${changes.average()}", changes.average() < 0.3) // 0.21 when written, 0.69 before 0.4.5.
     }
 
     @Test

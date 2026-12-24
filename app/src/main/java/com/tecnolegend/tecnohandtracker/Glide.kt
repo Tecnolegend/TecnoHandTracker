@@ -1,17 +1,17 @@
 package com.tecnolegend.tecnohandtracker
 
-import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.min
 
 /**
  * Fills the gaps between camera pictures. The camera gives about 30 positions per second and the
- * screen shows up to 120, so in between the cursor carries on at its last speed. When the hand slows
- * down it brakes along with it, or it would shoot past the target and come back.
+ * screen shows up to 120, so in between the cursor carries on at its last speed.
  *
- * A slow phone may give only 10 positions per second. The cursor follows them like on a spring
- * that is softer the rarer they are, or it would jump, stop and jump again.
+ * The cursor hangs on a spring that travels along with the hand: it only pulls back what differs
+ * from the expected way. Pulling against a standstill, as before 0.4.5, made the speed pulse with every
+ * picture. When the hand slows down that is believed at once and even exaggerated, or the cursor would
+ * shoot past the target and come back.
  */
 class Glide {
     var x = 0f
@@ -22,17 +22,22 @@ class Glide {
     private var known = false
     private var fromX = 0f
     private var fromY = 0f
+
+    /** Expected speed of the hand in pixels per second, and what the last two pictures said. */
     private var speedX = 0f
     private var speedY = 0f
-    private var lastSpeedX = 0f
-    private var lastSpeedY = 0f
+    private var measuredX = 0f
+    private var measuredY = 0f
     private var sampleNs = 0L
-    private var arrivedNs = 0L
-    private var intervalNs = 0L
-    private var shownNs = 0L
-    private var averageNs = USUAL_NS
 
-    /** Speed of the shown cursor in pixels per nanosecond. */
+    /** When the last picture would have arrived without the usual unevenness. */
+    private var arrivedNs = 0L
+    private var delayNs = 0L
+    private var shownNs = 0L
+    private var interval = USUAL
+    private var softness = SOFT
+
+    /** Speed of the shown cursor in pixels per second. */
     private var moveX = 0f
     private var moveY = 0f
 
@@ -42,18 +47,15 @@ class Glide {
 
     /** A position in pixels, measured at [sensorNs]. [nowNs] is on the clock of [advance]. */
     fun sample(newX: Float, newY: Float, sensorNs: Long, nowNs: Long, density: Float) {
-        val gap = sensorNs - sampleNs
-        if (known && gap <= 0 && gap > -MAX_GAP_NS) {
+        val gapNs = sensorNs - sampleNs
+        if (known && gapNs <= 0 && gapNs > -MAX_GAP_NS) {
             // The detector corrects the picture that was followed last.
-            if (newX != fromX || newY != fromY) {
-                fromX = newX
-                fromY = newY
-                speedX = 0f
-                speedY = 0f
-            }
+            fromX = newX
+            fromY = newY
             return
         }
-        if (!known || gap <= 0 || gap > MAX_GAP_NS) {
+        val delay = nowNs - sensorNs
+        if (!known || gapNs <= 0 || gapNs > MAX_GAP_NS) {
             if (!known) {
                 x = newX
                 y = newY
@@ -63,75 +65,97 @@ class Glide {
             }
             speedX = 0f
             speedY = 0f
-            lastSpeedX = 0f
-            lastSpeedY = 0f
-            intervalNs = 0
+            measuredX = 0f
+            measuredY = 0f
+            softness = SOFT
+            delayNs = delay
             known = true
         } else {
-            val measuredX = (newX - fromX) / gap
-            val measuredY = (newY - fromY) / gap
-            speedX = braked(measuredX, lastSpeedX)
-            speedY = braked(measuredY, lastSpeedY)
-            lastSpeedX = measuredX
-            lastSpeedY = measuredY
+            // A picture that comes early shows the true delay, one that comes late only a hiccup.
+            delayNs += ((delay - delayNs) * if (delay > delayNs) 0.05 else 0.2).toLong()
+            val gap = gapNs / 1e9f
+            interval += (gap - interval) * 0.2f
+            val nowX = (newX - fromX) / gap
+            val nowY = (newY - fromY) / gap
+            var nextX = expected(nowX, measuredX)
+            var nextY = expected(nowY, measuredY)
+            measuredX = nowX
+            measuredY = nowY
             // Hardly moving: that is trembling, and carrying it on would amplify it.
-            val slow = hypot(speedX, speedY) * 1e9f / (SURE_SPEED_DP * density)
-            val trust = min(1f, slow * slow)
-            speedX *= trust
-            speedY *= trust
-            intervalNs = gap
-            averageNs += (gap - averageNs) * 0.2f
+            val slow = hypot(nextX, nextY) / (SURE_SPEED_DP * density)
+            val sure = min(1f, slow * slow)
+            nextX *= sure
+            nextY *= sure
+            val before = hypot(speedX, speedY)
+            val left = if (before < 1f) 0f else hypot(nextX, nextY) / before
+            // Only what is much slower than expected is a hand that brakes, the rest is noise.
+            val braking = ((0.8f - left) / 0.3f).coerceIn(0f, 1f)
+            val trust = TRUST + (1 - TRUST) * braking
+            speedX += (nextX - speedX) * trust
+            speedY += (nextY - speedY) * trust
+            softness = SOFT + (SOFT_BRAKING - SOFT) * braking
         }
         fromX = newX
         fromY = newY
         sampleNs = sensorNs
-        arrivedNs = nowNs
+        arrivedNs = min(nowNs, sensorNs + delayNs)
     }
 
-    /** The speed to expect next: lower by what was just lost, or higher by half of what was gained. */
-    private fun braked(now: Float, before: Float): Float {
-        val next = 2 * now - before
-        return when {
-            now * next <= 0f -> 0f
-            abs(next) < abs(now) -> next
-            else -> now + (next - now) / 2
-        }
+    /** The speed to expect next: lower by twice what was just lost, or higher by part of the gain. */
+    private fun expected(now: Float, before: Float): Float {
+        val change = now - before
+        val next = now + change * if (now * change < 0f) LOSES_ON else GAINS_ON
+        return if (now * next <= 0f) 0f else next
     }
 
     /** Moves to where the cursor belongs at [nowNs]. Returns false once it has come to rest. */
     fun advance(nowNs: Long): Boolean {
         if (!known) return false
-        val ahead = min((nowNs - arrivedNs).coerceAtLeast(0), intervalNs * 9 / 10) + LEAD_NS
+        val age = (nowNs - arrivedNs).coerceAtLeast(0) / 1e9f
+        // The rarer the pictures, the softer, or it would jump, stop and jump again.
+        val pace = (interval / USUAL).coerceIn(LEAST_PACE, MOST_PACE)
+        val hold = HOLD * pace
+        val ahead = min(age, hold) + LEAD
+        val along = if (age < hold) 1f else 0f
+        val vx = speedX * along
+        val vy = speedY * along
+        val dt = (nowNs - shownNs).coerceAtLeast(0) / 1e9f
+        shownNs = nowNs
+        // Critically damped, so it does not swing, solved exactly for any time step.
+        val stiff = 1f / (softness * pace)
+        val fade = exp(-stiff * dt)
         val targetX = fromX + speedX * ahead
         val targetY = fromY + speedY * ahead
-        val dt = (nowNs - shownNs).coerceAtLeast(0)
-        shownNs = nowNs
-        // A critically damped spring: no jerk when a new position arrives, and no swinging.
-        val stiff = 1f / (averageNs * SOFTNESS).coerceIn(STIFFEST_NS, SOFTEST_NS)
-        val fade = exp(-stiff * dt)
-        val awayX = x - targetX
-        val awayY = y - targetY
-        val pullX = moveX + stiff * awayX
-        val pullY = moveY + stiff * awayY
+        val awayX = x - targetX + vx * dt
+        val awayY = y - targetY + vy * dt
+        val slipX = moveX - vx
+        val slipY = moveY - vy
+        val pullX = slipX + stiff * awayX
+        val pullY = slipY + stiff * awayY
         x = targetX + (awayX + pullX * dt) * fade
         y = targetY + (awayY + pullY * dt) * fade
-        moveX = (moveX - stiff * pullX * dt) * fade
-        moveY = (moveY - stiff * pullY * dt) * fade
+        moveX = vx + (slipX - stiff * pullX * dt) * fade
+        moveY = vy + (slipY - stiff * pullY * dt) * fade
         return nowNs - arrivedNs < MAX_GAP_NS
     }
 
+    /** Found by a search over simulated hands with uneven and missing pictures. Times in seconds. */
     private companion object {
-        const val MAX_GAP_NS = 200_000_000L
+        const val MAX_GAP_NS = 300_000_000L
+        const val USUAL = 0.0333f
+        const val LEAST_PACE = 0.5f
+        const val MOST_PACE = 3f
 
         /** Makes up for part of the delay of camera and detection. More overshoots visibly. */
-        const val LEAD_NS = 15_000_000L
+        const val LEAD = 0.017f
 
-        const val USUAL_NS = 33_000_000f
-
-        /** Share of the time between two positions. More is smoother, but lags behind. */
-        const val SOFTNESS = 0.24f
-        const val STIFFEST_NS = 9_000_000f
-        const val SOFTEST_NS = 32_000_000f
+        /** How long the cursor goes on without a new picture. */
+        const val HOLD = 0.044f
+        const val SOFT = 0.019f
+        const val SOFT_BRAKING = 0.012f
+        const val TRUST = 0.7f
+        const val LOSES_ON = 2.1f
+        const val GAINS_ON = 0.4f
         const val SURE_SPEED_DP = 60f
     }
 }

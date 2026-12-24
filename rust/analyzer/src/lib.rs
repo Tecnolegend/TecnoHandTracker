@@ -19,9 +19,8 @@ use tht_core::Vec2;
 use tht_core::grain::{Cleaner, Picture};
 use tht_core::landmark::COUNT;
 
-/// Side of the picture each model takes.
+/// Side of the picture the first model takes. The second one says it itself.
 const FINDER: usize = 192;
-const POINTS: usize = 224;
 /// Palm positions the first model judges.
 const PLACES: usize = 2016;
 const PER_PLACE: usize = 18;
@@ -31,6 +30,8 @@ const PALM: f32 = 0.5;
 const HAND: f32 = 0.7;
 /// Once found, a hand is given up a little later than it is taken for one.
 const STILL_HAND: f32 = 0.35;
+/// The points come in pixels of a picture this large, whatever the model takes.
+const SCALE: f32 = 224.0;
 /// Camera pixels per pixel of the model from which several are averaged, which also removes grain.
 const FINE: f32 = 1.25;
 /// The square is not moved ahead over longer gaps, in seconds.
@@ -49,6 +50,8 @@ pub struct Found {
 pub struct Analyzer {
     finder: Model,
     points: Model,
+    /// Side of the picture the second model takes.
+    side: usize,
     /// Where the hand should be in the next picture.
     square: Option<Square>,
     /// The middle of the hand in the last picture, when, and its speed in pixels per second.
@@ -70,9 +73,12 @@ impl Analyzer {
         points: &[u8],
         threads: usize,
     ) -> Result<Self, String> {
-        let (f, p) = (FINDER as i32, POINTS as i32);
+        let side =
+            package::picture_side(points).ok_or("the model does not take a square picture")?;
+        let (f, p) = (FINDER as i32, side as i32);
         let places = PLACES as i32;
         let marks = COUNT as i32 * 3;
+        let largest = side.max(FINDER);
         Ok(Self {
             finder: Model::new(
                 runtime,
@@ -88,13 +94,14 @@ impl Analyzer {
                 &[1, p, p, 3],
                 &[&[1, marks], &[1, 1], &[1, 1], &[1, marks]],
             )?,
+            side,
             square: None,
             last: None,
             missed: 0,
             centers: places_of_palms(),
             cleaner: Cleaner::new(),
-            cut: vec![0; POINTS * POINTS * 4],
-            clean: vec![0; POINTS * POINTS * 4],
+            cut: vec![0; largest * largest * 4],
+            clean: vec![0; largest * largest * 4],
             grain: 0.0,
             looks: 0,
         })
@@ -225,11 +232,12 @@ impl Analyzer {
     ) -> Result<Option<Found>, String> {
         square.cut(
             picture,
-            POINTS,
-            square.side > FINE * POINTS as f32,
+            self.side,
+            square.side > FINE * self.side as f32,
             &mut self.cut,
         );
-        let cut = Picture::new(&self.cut, POINTS, POINTS, POINTS * 4).expect("right size");
+        let cut = &self.cut[..self.side * self.side * 4];
+        let cut = Picture::new(cut, self.side, self.side, self.side * 4).expect("right size");
         // Cleaning would blur the fingertip more than the grain that averaging leaves disturbs.
         self.grain = cut.grain();
         fill(self.points.input(), &self.cut);
@@ -242,7 +250,7 @@ impl Analyzer {
         let marks = self.points.output(0).as_chunks::<3>().0;
         let world = self.points.output(3).as_chunks::<3>().0;
         let at: [Vec2; COUNT] = std::array::from_fn(|i| {
-            square.outside(Vec2::new(marks[i][0], marks[i][1]) * (1.0 / POINTS as f32))
+            square.outside(Vec2::new(marks[i][0], marks[i][1]) * (1.0 / SCALE))
         });
         if at.iter().any(|p| !p.x.is_finite() || !p.y.is_finite()) {
             return Ok(None);

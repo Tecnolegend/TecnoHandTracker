@@ -79,6 +79,10 @@ fn main() {
             (found.map(|f| (f.points, f.world)), seconds)
         })
     };
+    // For `training/glide.py`.
+    let mut trace = std::env::var("TRACE")
+        .ok()
+        .map(|path| std::fs::File::create(path).unwrap());
     let mut results = vec![];
     eprintln!(
         "scene              |  found  exact wrong | tip med  p95 | cursor med  p95  jerk on icon | actions"
@@ -95,6 +99,21 @@ fn main() {
                     let (hand, seconds) = detect(&run, std::mem::take(&mut is_new));
                     run.detected(hand, seconds);
                 }
+            }
+        }
+        if let Some(trace) = &mut trace {
+            for s in run.samples() {
+                let (at, c) = ((s.ready, s.taken), s.cursor);
+                writeln!(
+                    trace,
+                    "{scene} s {:.5} {:.5} {:.2} {:.2}",
+                    at.0, at.1, c.x, c.y
+                )
+                .unwrap();
+            }
+            for n in 0..SCENES[scene].pictures {
+                let p = run.ideal(n);
+                writeln!(trace, "{scene} t {n} {:.2} {:.2}", p.x, p.y).unwrap();
             }
         }
         let r = run.finish();

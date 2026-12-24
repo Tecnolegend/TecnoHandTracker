@@ -70,7 +70,17 @@ pub struct Result {
     pub follow_ms: Vec<f32>,
 }
 
+/// A cursor position on its way to the screen.
+#[derive(Clone, Copy, Debug)]
+pub struct Sample {
+    /// When it was ready, and when the picture was taken that it belongs to.
+    pub ready: f64,
+    pub taken: f64,
+    pub cursor: Vec2,
+}
+
 pub struct Run {
+    samples: Vec<Sample>,
     painter: Painter,
     scene: scene::Scene,
     picture: Vec<u8>,
@@ -95,6 +105,7 @@ impl Run {
     pub fn new(scene: usize) -> Self {
         let scene = SCENES[scene];
         Self {
+            samples: Vec::new(),
             painter: Painter::new(scene),
             scene,
             picture: vec![0; WIDTH * HEIGHT * 4],
@@ -213,6 +224,13 @@ impl Run {
         self.cursor = out
             .visible
             .then_some(Vec2::new(out.cursor.x * SCREEN.x, out.cursor.y * SCREEN.y));
+        if let Some(cursor) = self.cursor {
+            self.samples.push(Sample {
+                ready: time,
+                taken: self.time(),
+                cursor,
+            });
+        }
         let wanted = match self.scene.shape {
             Shape::Point => None,
             Shape::Victory => Some(Action::Recents),
@@ -229,6 +247,22 @@ impl Run {
         }
     }
 
+    /// Every position so far, for judging how smoothly they are shown.
+    pub fn samples(&self) -> &[Sample] {
+        &self.samples
+    }
+
+    /// Where the finger pointed in picture `n`, in pixels of the screen.
+    pub fn ideal(&self, n: usize) -> Vec2 {
+        let settings = Settings::default();
+        let tip = upright(self.painter.truth(n)[INDEX_TIP]);
+        let p = settings.active_area().map(tip, settings.sensitivity);
+        Vec2::new(
+            p.x.clamp(0.0, 1.0) * SCREEN.x,
+            p.y.clamp(0.0, 1.0) * SCREEN.y,
+        )
+    }
+
     /// Compares the cursor on the screen with where the finger pointed in picture `n`.
     fn watch(&mut self, n: usize) {
         // Someone who starts to point expects to wait a moment.
@@ -237,13 +271,7 @@ impl Run {
             self.path.clear();
             return;
         }
-        let settings = Settings::default();
-        let tip = upright(self.painter.truth(n)[INDEX_TIP]);
-        let p = settings.active_area().map(tip, settings.sensitivity);
-        let ideal = Vec2::new(
-            p.x.clamp(0.0, 1.0) * SCREEN.x,
-            p.y.clamp(0.0, 1.0) * SCREEN.y,
-        );
+        let ideal = self.ideal(n);
         self.result.watched += 1;
         let Some(cursor) = self.cursor else {
             self.path.clear();
