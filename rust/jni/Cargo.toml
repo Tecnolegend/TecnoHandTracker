@@ -10,6 +10,7 @@ name = "tht_core"
 crate-type = ["cdylib"]
 
 [dependencies]
+tht-analyzer.workspace = true
 tht-core.workspace = true
 jni.workspace = true
 

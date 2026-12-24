@@ -1,15 +1,16 @@
 [workspace]
 resolver = "3"
-members = ["core", "jni", "ui"]
+members = ["analyzer", "core", "jni", "ui"]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false
 
 [workspace.dependencies]
 tht-core = { path = "core" }
+tht-analyzer = { path = "analyzer" }
 jni = "=0.22.5"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }

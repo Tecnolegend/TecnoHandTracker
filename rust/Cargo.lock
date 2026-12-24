@@ -2429,8 +2429,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tht-analyzer"
+version = "0.3.0"
+dependencies = [
+ "tht-core",
+]
+
+[[package]]
 name = "tht-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2438,15 +2445,16 @@ dependencies = [
 
 [[package]]
 name = "tht-jni"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "jni",
+ "tht-analyzer",
  "tht-core",
 ]
 
 [[package]]
 name = "tht-ui"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "accesskit_winit",
  "android_logger",

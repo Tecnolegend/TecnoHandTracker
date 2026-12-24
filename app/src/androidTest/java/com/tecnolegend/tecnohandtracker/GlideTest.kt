@@ -58,31 +58,31 @@ class GlideTest {
 
     @Test
     fun theDetectorThatSuitsThePhoneIsKept() {
-        fun play(gpu: Float, cpu: Float, gpuLight: Float, cpuLight: Float): String {
+        fun play(own: Float, compact: Float, gpu: Float, cpu: Float): Detector {
             val choice = DetectorChoice()
-            val ms = DetectorChoice.ALL.zip(listOf(gpu, cpu, gpuLight, cpuLight)).toMap()
+            val ms = Detector.entries.zip(listOf(own, compact, gpu, cpu)).toMap()
             for (i in 0 until 150) choice.add(ms.getValue(choice.current))
             assertTrue(choice.isDone)
-            return choice.current.toString()
+            return choice.current
         }
-        assertEquals("GPU", play(12f, 5f, 8f, 3f))
-        assertEquals("CPU", play(70f, 24f, 60f, 15f))
-        assertEquals("CPU light", play(70f, 65f, 60f, 38f))
-        assertEquals("GPU", play(40f, 60f, 37f, 45f))
+        assertEquals(Detector.OWN, play(12f, 5f, 8f, 3f))
+        assertEquals(Detector.GPU, play(70f, 60f, 15f, 24f))
+        assertEquals(Detector.COMPACT, play(60f, 30f, 65f, 70f))
+        assertEquals(Detector.OWN, play(40f, 35f, 60f, 45f))
     }
 
     @Test
-    fun aBrokenGpuIsNotTriedAgain() {
+    fun whatDoesNotWorkIsNotTriedAgain() {
         val choice = DetectorChoice()
         choice.failed()
-        val used = LinkedHashSet<String>()
+        val used = LinkedHashSet<Detector>()
         for (i in 0 until 150) {
-            used += choice.current.toString()
-            choice.add(if (choice.current.light) 40f else 80f)
+            used += choice.current
+            choice.add(if (choice.current == Detector.GPU) 80f else 40f)
         }
-        assertEquals(listOf("CPU", "CPU light"), used.toList())
-        assertEquals("CPU light", choice.current.toString())
-        assertEquals(choice.current, Detector.parse("CPU light"))
+        assertEquals(listOf(Detector.GPU, Detector.CPU), used.toList())
+        assertEquals(Detector.CPU, choice.current)
+        assertEquals(choice.current, Detector.parse("CPU"))
     }
 
     @Test

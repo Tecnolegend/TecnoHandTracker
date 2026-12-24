@@ -208,6 +208,12 @@ pub struct Follower {
     /// this one: going from picture to picture, the grain of dim light would add up to a drift.
     anchor: Shot,
     anchored: Option<Vec2>,
+    /// Pixels of the largest size per second.
+    speed: Vec2,
+    /// When the tip was last seen, if it is only carried on since then, as a blurred picture hid it.
+    blind: Option<f64>,
+    /// What the detector found last, and when.
+    found: Option<(Vec2, f64)>,
 }
 
 impl Follower {
@@ -225,7 +231,10 @@ impl Follower {
         self.count += 1;
         if self.count > 1 {
             let before = (self.count - 2) % KEPT;
-            self.tips[now] = self.tips[before].and_then(|p| self.next(before, now, p));
+            if let Some(p) = self.tips[before] {
+                self.tips[now] = self.next(before, now, p);
+                self.anchor_if_moved();
+            }
         }
         self.tip()
     }
@@ -244,6 +253,9 @@ impl Follower {
         self.tips = [None; KEPT];
         self.doubted = false;
         self.anchored = None;
+        self.speed = Vec2::default();
+        self.blind = None;
+        self.found = None;
     }
 
     /// The detector found the tip at `tip`, in pixels of the picture taken at `time`. `palm` is
@@ -260,18 +272,22 @@ impl Follower {
         };
         let first = self.count - 1 - ago;
         let mut at = tip * (1.0 / self.step as f32) - HALF;
-        if let Some(followed) = self.tips[first % KEPT] {
+        let since = self.blind;
+        let last = self.found.replace((at, time));
+        if let Some(followed) = self.tips[first % KEPT].filter(|_| since.is_none_or(|b| time <= b))
+        {
             // Following is smooth but may drift; the detector shakes but does not drift.
             let error = (at - followed).length() * self.step as f32 / palm.max(1.0);
             // The detector sometimes sees the hand somewhere else for one picture.
             if error > LEAP && !self.doubted {
                 self.doubted = true;
+                self.found = last;
                 return self.tip();
             }
             self.doubted = false;
             let trust = (LEAST_TRUST + error / FULL_TRUST).min(1.0);
             at = followed.lerp(at, trust);
-            if error < SMALL && self.tip().is_some() {
+            if error < SMALL && since.is_none() && self.tip().is_some() {
                 // The way since then stays as it was followed.
                 let shift = at - followed;
                 for n in first..self.count {
@@ -282,41 +298,67 @@ impl Follower {
             }
         }
         self.doubted = false;
-        let mut here = Some(at);
-        for n in first..self.count {
-            if n > first {
-                here = here.and_then(|p| self.follow((n - 1) % KEPT, n % KEPT, p));
-            }
-            self.tips[n % KEPT] = here;
+        // How fast it was then, not now.
+        if let Some((from, then)) = last.filter(|l| (1e-3..RECENT).contains(&(time - l.1))) {
+            self.speed = (at - from) * (1.0 / (time - then) as f32);
         }
-        self.anchor_here();
+        self.blind = None;
+        self.anchored = None;
+        self.tips[first % KEPT] = Some(at);
+        for n in first + 1..self.count {
+            let (before, now) = ((n - 1) % KEPT, n % KEPT);
+            self.tips[now] = self.tips[before].and_then(|p| self.next(before, now, p));
+        }
+        self.anchor_if_moved();
         self.tip()
     }
 
-    fn anchor_here(&mut self) {
+    fn anchor_if_moved(&mut self) {
         let newest = (self.count - 1) % KEPT;
-        self.anchored = self.tips[newest];
-        if self.anchored.is_some() {
-            self.anchor.clone_from(&self.shots[newest]);
+        let tip = self.tips[newest].filter(|_| self.blind.is_none());
+        let near = |a: Vec2| tip.is_some_and(|p| a.distance(p) < NEAR);
+        if !self.anchored.is_some_and(near) {
+            self.anchored = tip;
+            if tip.is_some() {
+                self.anchor.clone_from(&self.shots[newest]);
+            }
         }
     }
 
     fn next(&mut self, before: usize, now: usize, p: Vec2) -> Option<Vec2> {
+        let (a, b) = (&self.shots[before], &self.shots[now]);
+        let dt = (b.time - a.time) as f32;
+        let ahead = self.speed * dt;
         let still = self
             .anchored
             .filter(|a| a.distance(p) < NEAR)
-            .and_then(|a| find(&self.anchor, &self.shots[now], a, p - a));
-        if still.is_some() {
-            return still;
+            .and_then(|a| find(&self.anchor, b, a, p - a));
+        // A finger is thin: from afar only the background can be seen, which stands still. So it
+        // is looked for where it should be by now.
+        let found = still.or_else(|| {
+            if self.blind.is_some() {
+                return None; // Whatever is there may be the background.
+            }
+            let guesses = [ahead, Vec2::default(), ahead * 0.5, ahead * 1.6];
+            let tried = if ahead.length() < 1.0 {
+                1
+            } else {
+                guesses.len()
+            };
+            guesses[..tried].iter().find_map(|g| find(a, b, p, *g))
+        });
+        if let Some(found) = found {
+            let speed = (found - p) * (1.0 / dt.max(1e-3));
+            self.speed = self.speed.lerp(speed, 0.7);
+            return Some(found);
         }
-        let found = self.follow(before, now, p);
-        self.tips[now] = found;
-        self.anchor_here();
-        found
-    }
-
-    fn follow(&self, from: usize, to: usize, p: Vec2) -> Option<Vec2> {
-        find(&self.shots[from], &self.shots[to], p, Vec2::default())
+        let since = *self.blind.get_or_insert(a.time);
+        if b.time - since > CARRY {
+            return None;
+        }
+        self.speed = self.speed * (-dt / SLOWING).exp();
+        let there = p + ahead;
+        b.levels[0].holds(there).then_some(there)
     }
 }
 
@@ -335,6 +377,12 @@ const SMALL: f32 = 0.06;
 /// A finger this near to its place in the anchor picture, in pixels of the largest size, hardly
 /// moved.
 const NEAR: f32 = 4.0;
+/// The way between two findings of the detector tells the speed if they are at most this many
+/// seconds apart.
+const RECENT: f64 = 0.35;
+/// A tip that cannot be seen is carried on for this many seconds, ever slower.
+const CARRY: f64 = 0.155;
+const SLOWING: f32 = 0.1;
 /// A larger difference has to be seen twice.
 const LEAP: f32 = 0.7;
 

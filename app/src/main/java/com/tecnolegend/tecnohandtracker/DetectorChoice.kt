@@ -1,20 +1,23 @@
 package com.tecnolegend.tecnohandtracker
 
-import com.google.mediapipe.tasks.core.Delegate
+/** What finds the hand. The first two are our own analyzer in Rust, the others are MediaPipe. */
+enum class Detector(val label: String, val isOwn: Boolean, val isExact: Boolean) {
+    OWN("Rust", true, true),
 
-/** Where hand detection runs, and with which model. The light one is faster and a bit less exact. */
-data class Detector(val delegate: Delegate, val light: Boolean) {
-    override fun toString() = if (light) "$delegate light" else "$delegate"
+    /** Works with 8-bit numbers: faster and a bit less exact. */
+    COMPACT("Rust compact", true, false),
+    GPU("MediaPipe GPU", false, true),
+    CPU("MediaPipe CPU", false, true),
+    ;
 
     companion object {
-        fun parse(text: String?): Detector? = DetectorChoice.ALL.find { it.toString() == text }
+        fun parse(name: String?): Detector? = entries.find { it.name == name }
     }
 }
 
 /**
- * Finds the detector that suits this phone. The GPU is often the fastest, but on some phones it is
- * far slower than the CPU, above all while it also draws a 120 Hz screen. Only measuring tells.
- * Stops at the first one that keeps up with the camera.
+ * Finds the detector that suits this phone, by measuring. Stops at the first exact one that keeps
+ * up with the camera.
  */
 class DetectorChoice(
     saved: Detector? = null,
@@ -24,7 +27,7 @@ class DetectorChoice(
     private val times = FloatArray(pictures)
     private var count = 0
     private val medians = LinkedHashMap<Detector, Float>()
-    private val left = ArrayDeque(ALL)
+    private val left = ArrayDeque(Detector.entries)
 
     var current: Detector = saved ?: left.first()
         private set
@@ -42,14 +45,15 @@ class DetectorChoice(
         val median = times[pictures / 2]
         medians[current] = median
         left.remove(current)
-        if (median <= FAST_ENOUGH_MS) isDone = true else next()
+        if (median <= FAST_ENOUGH_MS && current.isExact) isDone = true else next()
     }
 
     /** [current] cannot be used on this phone. */
     fun failed() {
-        val broken = current.delegate
-        left.removeAll { it.delegate == broken }
-        medians.keys.removeAll { it.delegate == broken }
+        val broken = current
+        // If one of our own does not start, neither does the other.
+        left.removeAll { it == broken || (broken.isOwn && it.isOwn) }
+        medians.keys.removeAll { it == broken || (broken.isOwn && it.isOwn) }
         count = 0
         isDone = false
         if (left.isEmpty() && medians.isEmpty()) error("Hand detection does not work on this phone")
@@ -62,23 +66,16 @@ class DetectorChoice(
             return
         }
         isDone = true
-        val full = medians.filterKeys { !it.light }.minByOrNull { it.value }
-        val light = medians.filterKeys { it.light }.minByOrNull { it.value }
+        val exact = medians.filterKeys { it.isExact }.minByOrNull { it.value }
+        val other = medians.filterKeys { !it.isExact }.minByOrNull { it.value }
         // Exactness is only given up for a gain that can be felt.
-        val best = if (full != null && (light == null || light.value > full.value * WORTH_IT)) full else light
+        val best = if (exact != null && (other == null || other.value > exact.value * WORTH_IT)) exact else other
         current = checkNotNull(best).key
     }
 
     companion object {
-        val ALL = listOf(
-            Detector(Delegate.GPU, light = false),
-            Detector(Delegate.CPU, light = false),
-            Detector(Delegate.GPU, light = true),
-            Detector(Delegate.CPU, light = true),
-        )
-
         /** Leaves time for the rest at 30 pictures per second. */
-        private const val FAST_ENOUGH_MS = 26f
-        private const val WORTH_IT = 0.85f
+        private const val FAST_ENOUGH_MS = 20f
+        private const val WORTH_IT = 0.75f
     }
 }

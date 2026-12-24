@@ -41,6 +41,30 @@ object NativeCore {
     @JvmStatic
     external fun clean(from: ByteBuffer, stride: Int, width: Int, height: Int, to: ByteBuffer): Float
 
+    /**
+     * Starts the hand analyzer with its two models. From then on the calling thread belongs to it and
+     * runs on the fast cores; no other may use the handle.
+     */
+    @JvmStatic external fun createAnalyzer(finder: ByteBuffer, points: ByteBuffer): Long
+
+    @JvmStatic external fun destroyAnalyzer(handle: Long)
+
+    /** Looks for a hand and writes it to [to], laid out like the input of [create]. */
+    @JvmStatic
+    external fun analyze(
+        handle: Long,
+        timeNs: Long,
+        picture: ByteBuffer,
+        stride: Int,
+        width: Int,
+        height: Int,
+        rotation: Int,
+        to: ByteBuffer,
+    ): Boolean
+
+    /** Like the result of [clean], for the last picture analyzed. */
+    @JvmStatic external fun analyzerGrain(handle: Long): Float
+
     /** Off, a shape that is held means nothing. */
     @JvmStatic external fun setHolds(handle: Long, on: Boolean)
 

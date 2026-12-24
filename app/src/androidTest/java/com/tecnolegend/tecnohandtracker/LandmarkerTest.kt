@@ -13,7 +13,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,10 +34,18 @@ class LandmarkerTest {
         return assets.open(name).use(BitmapFactory::decodeStream).copy(Bitmap.Config.ARGB_8888, false)
     }
 
-    private fun landmarker() = Landmarker(context, timeoutSeconds = 120) { result, ns ->
-        Log.i("LandmarkerTest", "Inference ${ns / 1_000_000} ms")
-        found = result != null
-        result?.let { Frame.putHand(inFloats, it) }
+    private fun landmarker(detector: Detector = Detector.OWN) =
+        Landmarker(context, input, 120, DetectorChoice(detector)) { hand, ns ->
+            Log.i("LandmarkerTest", "$detector took ${ns / 1_000_000} ms")
+            found = hand
+        }
+
+    private var time = 0L
+
+    private fun Landmarker.detect(photo: Bitmap, rotation: Int) {
+        val bytes = ByteBuffer.allocateDirect(photo.byteCount).also(photo::copyPixelsToBuffer)
+        time += 33_333_333L
+        detect(CameraPicture(bytes, photo.rowBytes, photo.width, photo.height, rotation, time))
     }
 
     @Test
@@ -48,11 +55,20 @@ class LandmarkerTest {
     }
 
     @Test
-    fun photosTriggerTheRightGesture() = landmarker().use { landmarker ->
+    fun photosTriggerTheRightGesture() = photosTrigger(Detector.OWN)
+
+    @Test
+    fun photosTriggerTheRightGestureWithTheCompactModel() = photosTrigger(Detector.COMPACT)
+
+    @Test
+    fun photosTriggerTheRightGestureWithMediaPipe() = photosTrigger(Detector.CPU)
+
+    private fun photosTrigger(detector: Detector) = landmarker(detector).use { landmarker ->
         for ((name, action) in listOf("thumb_up.jpg" to Frame.BACK, "victory.jpg" to Frame.RECENTS, "fist.jpg" to Frame.PAUSE_RESUME)) {
             val photo = photo(name)
             landmarker.detect(photo, 0)
             assertTrue("No hand in $name", found)
+            assertEquals(detector, landmarker.detector)
             val engine = NativeCore.create(input, output, "")
             val fired = (1..90).firstNotNullOfOrNull { i ->
                 NativeCore.process(engine, true, i * 33_333_333L, photo.width, photo.height, 0)
@@ -66,26 +82,30 @@ class LandmarkerTest {
     /** The cursor must land in the same place however the sensor is mounted. */
     @Test
     fun rotatedCamerasGiveTheSameFingertip() {
+        val own = tips(Detector.OWN)
+        val mediaPipe = tips(Detector.CPU)
+        for ((x, y) in own + mediaPipe) {
+            assertEquals("$own $mediaPipe", own[0].first, x, 0.04f)
+            assertEquals("$own $mediaPipe", own[0].second, y, 0.04f)
+        }
+    }
+
+    private fun tips(detector: Detector): List<Pair<Float, Float>> {
         val upright = photo("pointing_up.jpg")
         val engine = NativeCore.create(input, output, "")
-        var time = 0L
         val tips = listOf(0, 90, 180, 270).map { rotation ->
             val turn = Matrix().apply { postRotate(-rotation.toFloat()) }
             val sensor = Bitmap.createBitmap(upright, 0, 0, upright.width, upright.height, turn, true)
                 .copy(Bitmap.Config.ARGB_8888, false)
             // A new one each time: it looks for the hand near its last place, and no camera turns
             // between two pictures.
-            landmarker().use { it.detect(sensor, rotation) }
+            landmarker(detector).use { it.detect(sensor, rotation) }
             assertTrue("No hand at $rotation", found)
-            time += 33_333_333L
             NativeCore.process(engine, true, time, sensor.width, sensor.height, rotation)
             out.get(Frame.TIP_X) to out.get(Frame.TIP_Y)
         }
         NativeCore.destroy(engine)
-        for ((x, y) in tips) {
-            assertEquals("$tips", tips[0].first, x, 0.04f)
-            assertEquals("$tips", tips[0].second, y, 0.04f)
-        }
+        return tips
     }
 
     /**
@@ -142,23 +162,23 @@ class LandmarkerTest {
         }
     }
 
-    /** Both models find hands, also while and after one replaces the other. */
+    /** Every one finds hands, also while and after one replaces the other. */
     @Test
     fun changingTheDetectorLosesNoPicture() {
         var hands = 0
         var chosen: Detector? = null
         val choice = DetectorChoice(warmUp = 0, pictures = 2)
-        Landmarker(context, 120, choice, { chosen = it }) { result, _ -> if (result != null) hands++ }.use {
+        Landmarker(context, input, 120, choice, { chosen = it }) { hand, _ -> if (hand) hands++ }.use {
             val photo = photo("victory.jpg")
-            val used = LinkedHashSet<Boolean>()
+            val used = LinkedHashSet<Detector>()
             var pictures = 0
-            while (!choice.isDone && pictures < 10) {
+            while (!choice.isDone && pictures < 12) {
                 it.detect(photo, 0)
                 pictures++
-                it.detector?.let { d -> used += d.light }
+                it.detector?.let { d -> used += d }
             }
             it.detect(photo, 0)
-            assertEquals(setOf(false, true), used)
+            assertTrue("$used", used.containsAll(listOf(Detector.COMPACT, Detector.CPU)))
             assertEquals(choice.current, chosen)
             assertEquals(pictures + 1, hands)
         }
@@ -169,6 +189,6 @@ class LandmarkerTest {
         val empty = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
         landmarker.detect(empty, 0)
         assertTrue(!found)
-        assertNotNull(landmarker.detector)
+        assertEquals(Detector.OWN, landmarker.detector)
     }
 }

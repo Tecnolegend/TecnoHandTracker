@@ -151,10 +151,11 @@ struct Scroll {
     down: bool,
 }
 
-/// How far a finger held still may stray, in short sides of the screen, at full smoothing.
+/// A finger this far from the cursor, in short sides of the screen at full smoothing, is moved on
+/// purpose.
 const STILL: f32 = 0.024;
-/// Short sides per second from which the hand is moving on purpose.
-const MOVING: f32 = 0.35;
+/// How soon the cursor has caught up with a finger that far away, in seconds.
+const FOLLOWS: f32 = 0.03;
 /// Pictures whose cursor position is remembered, for the time detection takes.
 const TRAIL: usize = 16;
 
@@ -368,14 +369,15 @@ impl Engine {
         }
         self.free = clamp_unit(target + self.offset);
         let speed = self.short_sides(step).length() / dt as f32;
-        // No hand in the air is ever quite still. The cursor stays where it is until the finger has
-        // really left; the faster it moves, the closer the cursor keeps to it.
-        let slack = STILL * self.settings.smoothing * (1.0 - speed / MOVING).max(0.0);
+        // No hand in the air is ever quite still. The nearer the finger is to where the cursor
+        // rests, the slower the cursor comes after it, so trembling hardly shows. It is never held
+        // back altogether: letting go would be a jump.
         let away = self.free - self.calm;
         let far = self.short_sides(away).length();
-        if far > slack {
-            self.calm = self.calm + away * (1.0 - slack / far);
-        }
+        let still = STILL * self.settings.smoothing;
+        let pull = if still > 0.0 { far / still } else { 1e3 };
+        let share = 1.0 - (-(pull * pull) * dt as f32 / FOLLOWS).exp();
+        self.calm = self.calm + away * share;
         // The very edge has to be reachable.
         let edge = |free: f32, calm: f32| {
             if free <= 0.0 || free >= 1.0 {

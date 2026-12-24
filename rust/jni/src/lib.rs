@@ -3,6 +3,8 @@
 //! Per camera frame there is one call and no allocation: landmarks and results
 //! travel through two direct buffers that Kotlin owns and keeps alive.
 
+mod analysis;
+
 use std::sync::{Mutex, PoisonError};
 
 use jni::errors::ThrowRuntimeExAndDefault;
