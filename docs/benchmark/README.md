@@ -1,49 +1,106 @@
 # The benchmark
 
-One hard test for everything between the camera and the cursor. The same test runs in the app (Settings, Benchmark) and on a
-computer, so anyone can repeat it. Results are never picked: every scene and every version is listed, also the bad ones.
+How good is the **Tecno Analyzer** with its **TecnoAi** models? One score from 0 to 100, tests that are hard enough that nobody
+gets 100, and real photos marked by people. Every scene and every version is listed, also the bad results.
 
-## What is tested
+**At 25 ms per picture:** TecnoAi exact 81.4, TecnoAi compact 81.0, MediaPipe 48.6.
 
-17 painted scenes in which the true place of every hand point is known, 1,980 pictures of 480x640. They play at the pace of a
-camera, 30 per second. While a model is still busy, new pictures pass it by, as on a phone; so a slow model also gives a worse
-cursor.
+## The score
 
-- **Cursor:** held still, slow, waving, fast waving, from icon to icon, still in dim light, waving in dim light, waving in the
-  dark, far away, very close, skin color behind, flickering lamp, turning hand, comes and goes
-- **Gestures:** two fingers and thumb up, both in dim light
-- **Nobody there**
+42 painted scenes in which the true place of every hand point is known, 480x640, at the pace of a camera. While a model is still
+busy, new pictures pass it by, as on a phone. So being slow costs points, too.
+
+- **17 scenes of the first version**, unchanged, so old results stay comparable: still, waving, dim, dark, far away, very close,
+  skin color behind, flickering lamp, turning hand, nobody there and more
+- **12 hard ones:** nearly night, very fast, far and dim, a shaking phone, a bright window behind, somebody else's hand, partly
+  covered, at the edge, the lamp goes off and on, everything at once
+- **8 hard signs:** far away, in the dark, against a window, with a shaking phone
+- **5 tasks:** a simulated person moves the cursor to one target after the other, sees it 0.2 s late, misses a little and
+  corrects, as in the pointing tests of ISO 9241-9. A target counts when the cursor stays on it for 0.4 s
+
+| Part of the score | What it measures |
+|---|---|
+| Precision | How near the points are, judged with ten limits from 1 % to 10 % of a palm. Not found counts as wrong |
+| Steadiness | Share of the time the cursor is within 55 pixels (720x1600 screen) of where the finger points |
+| Usefulness | Bits per second in the tasks, compared with a cursor that sticks to the finger |
+| Reliability | Signs recognized, among all signs and everything that happened without being wanted |
+
+The parts are multiplied and the fourth root is taken, so a weak part cannot hide behind a strong one. There are ten signs and
+about 60 targets, so chance plays a part: a difference of less than about 3 points between two models says nothing.
+
+| Model, time per picture | Score | Precision | Steadiness | Usefulness | Reliability | Targets | Seconds each | Bits/s |
+|---|---|---|---|---|---|---|---|---|
+| TecnoAi compact, 10 ms | **80.9** | 66.2 | 84.9 | 95.5 | 80.0 | 62 of 62 | 1.16 | 2.17 |
+| TecnoAi compact, 25 ms | **81.0** | 66.8 | 84.2 | 95.5 | 80.0 | 62 of 62 | 1.16 | 2.17 |
+| TecnoAi compact, 40 ms | **81.4** | 66.8 | 78.0 | 93.7 | 90.0 | 61 of 61 | 1.18 | 2.12 |
+| TecnoAi exact, 10 ms | **80.9** | 71.2 | 84.7 | 88.7 | 80.0 | 57 of 58 | 1.26 | 2.01 |
+| TecnoAi exact, 25 ms | **81.4** | 72.0 | 85.5 | 89.1 | 80.0 | 57 of 58 | 1.26 | 2.02 |
+| TecnoAi exact, 40 ms | **83.2** | 71.7 | 78.1 | 95.2 | 90.0 | 62 of 62 | 1.16 | 2.16 |
+| MediaPipe, 10 ms | **48.6** | 45.0 | 52.3 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
+| MediaPipe, 25 ms | **48.6** | 45.0 | 52.3 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
+| MediaPipe, 40 ms | **43.6** | 44.8 | 52.1 | 56.6 | 27.3 | 37 of 42 | 1.94 | 1.28 |
+
+MediaPipe is the Python version of Google's hand tracker with its standard settings on the processor, as a yardstick. It finds
+nothing in most dim scenes. On the phone its GPU version did better, see below.
+
+## Real photos
+
+The painted scenes use few hands. These two public test sets have hundreds, with gloves, tools, blur and folded fingers, and the
+true points come from people or from a room full of cameras, not from another model. None of the models was trained by us with
+them. A point counts if it is within a share of the size of the hand; the score is the average over limits from 1 % to 20 %.
+
+**846 photos marked by people** ([CMU hand keypoints](https://huggingface.co/datasets/Voxel51/hand-keypoints), test part)
+
+| Model | Hand found | Points within 5 % | 10 % | 20 % of the hand | Score, all points | Score, index fingertip |
+|---|---|---|---|---|---|---|
+| TecnoAi exact | 75.3 % | 32.8 % | 57.7 % | 71.7 % | **50.2** | 48.5 |
+| TecnoAi compact | 75.7 % | 31.0 % | 56.5 % | 71.4 % | **49.2** | 46.8 |
+| MediaPipe | 73.8 % | 29.1 % | 54.1 % | 69.4 % | **47.2** | 45.3 |
+
+**990 photos measured by many cameras** ([FreiHAND](https://lmb.informatik.uni-freiburg.de/resources/datasets/FreihandDataset.en.html), every fourth of the test part)
+
+| Model | Hand found | Points within 5 % | 10 % | 20 % of the hand | Score, all points | Score, index fingertip |
+|---|---|---|---|---|---|---|
+| TecnoAi exact | 88.8 % | 32.9 % | 63.2 % | 82.5 % | **55.4** | 58.0 |
+| TecnoAi compact | 89.1 % | 31.7 % | 62.4 % | 82.7 % | **54.9** | 57.1 |
+| MediaPipe | 88.1 % | 29.9 % | 59.9 % | 80.6 % | **52.9** | 55.8 |
+
+The terms of the photos do not allow selling, so they are neither in this repository nor in the app. Every hand is cut out so that
+it fills about half the width of the picture, and shown three times, as a camera would.
+
+## On the phone
+
+These are results of the first version with its 17 scenes. The app shows the new score since 0.6.0; it was not run on the phone yet.
 
 | Column | Meaning |
 |---|---|
 | ms | Time to find the hand in one picture, median (and 95th percentile) |
 | Found | Pictures with a hand in which it was found |
 | Exact | Pictures in which the fingertip is off by less than 5 % of a palm |
-| On icon | Share of the time the cursor is within 55 pixels (720x1600 screen) of where the finger points |
+| On icon | As steadiness above |
 | Jumps | Sudden moves of the cursor that the finger did not make, 95th percentile |
 | Wrong | Hands found where there is none |
 
-## On the phone
-
 Infinix Smart 10 Plus (X6725B), Unisoc T7250, 4 GB, Android 15. One run each, on different days, so a few points up or down mean
-nothing. The app takes "Rust compact" on this phone.
+nothing. The app takes "TecnoAi compact" on this phone.
+Up to version 0.5.0 the app called the TecnoAi models "Rust" and "Rust compact". MediaPipe is no longer in the app since 0.6.0.
 
 | Version | Model | ms | Found | Exact | On icon | Jumps | Wrong |
 |---|---|---|---|---|---|---|---|
-| 0.5.0 | Rust | 42.4 (86.9) | 97.9 % | 90.6 % | 90.9 % | 29 px | 0 |
-| | **Rust compact** | 23.6 (48.8) | 99.0 % | 84.8 % | 92.1 % | 16 px | 0 |
+| 0.5.0 | TecnoAi exact | 42.4 (86.9) | 97.9 % | 90.6 % | 90.9 % | 29 px | 0 |
+| | **TecnoAi compact** | 23.6 (48.8) | 99.0 % | 84.8 % | 92.1 % | 16 px | 0 |
 | | MediaPipe GPU | 53.6 (72.9) | 89.4 % | 78.5 % | 79.9 % | 30 px | 0 |
-| 0.4.3 (battery 23 %) | Rust | 79.4 (173.3) | 97.9 % | 90.5 % | 80.8 % | 33 px | 0 |
-| | **Rust compact** | 30.4 (51.2) | 99.0 % | 85.0 % | 93.3 % | 13 px | 0 |
+| 0.4.3 (battery 23 %) | TecnoAi exact | 79.4 (173.3) | 97.9 % | 90.5 % | 80.8 % | 33 px | 0 |
+| | **TecnoAi compact** | 30.4 (51.2) | 99.0 % | 85.0 % | 93.3 % | 13 px | 0 |
 | | MediaPipe GPU | 75.8 (88.8) | 84.6 % | 73.9 % | 75.1 % | 29 px | 1 |
-| 0.4.2 | Rust | 46.7 | | | 85.6 % | | |
-| | **Rust compact** | 25.4 (54.0) | 99.1 % | 85.5 % | 93.9 % | 17 px | 1 |
+| 0.4.2 | TecnoAi exact | 46.7 | | | 85.6 % | | |
+| | **TecnoAi compact** | 25.4 (54.0) | 99.1 % | 85.5 % | 93.9 % | 17 px | 1 |
 | | MediaPipe GPU | 56.0 | | | 76.6 % | | |
-| 0.4.1 | Rust | 42.6 | | | 90.6 % | | |
-| | **Rust compact** | 23.6 (48.5) | 99.0 % | 84.9 % | 92.3 % | 15 px | 0 |
+| 0.4.1 | TecnoAi exact | 42.6 | | | 90.6 % | | |
+| | **TecnoAi compact** | 23.6 (48.5) | 99.0 % | 84.9 % | 92.3 % | 15 px | 0 |
 | | MediaPipe GPU | 49.4 | | | 80.9 % | | |
-| 0.4.0 | Rust | 46.1 (93.7) | 97.7 % | 91.8 % | 90.2 % | 30 px | 0 |
-| | **Rust compact** | 25.2 (51.7) | 99.0 % | 85.0 % | 85.4 % | 14 px | 0 |
+| 0.4.0 | TecnoAi exact | 46.1 (93.7) | 97.7 % | 91.8 % | 90.2 % | 30 px | 0 |
+| | **TecnoAi compact** | 25.2 (51.7) | 99.0 % | 85.0 % | 85.4 % | 14 px | 0 |
 | | MediaPipe GPU | 60.4 (73.7) | 87.3 % | 76.9 % | 78.9 % | 41 px | 1 |
 
 Empty cells were not written down. Both gestures were recognized and no false action happened in every run that lists them.
@@ -52,37 +109,35 @@ At the pace of a camera, without the camera itself:
 
 | Version | Model | Pictures per second | Processor, share of one core | Power, idle and running |
 |---|---|---|---|---|
-| 0.4.3 | Rust compact | 29.3 | 161 % | 1378, 2118 mW |
-| 0.4.2 | Rust compact | 28.3 | 125 % | 1860, 2568 mW |
-| 0.4.1 | Rust compact | 29.6 | 126 % | 821, 1822 mW |
-| 0.4.0 | Rust | 21.2 | 172 % | 965, 3057 mW |
+| 0.4.3 | TecnoAi compact | 29.3 | 161 % | 1378, 2118 mW |
+| 0.4.2 | TecnoAi compact | 28.3 | 125 % | 1860, 2568 mW |
+| 0.4.1 | TecnoAi compact | 29.6 | 126 % | 821, 1822 mW |
+| 0.4.0 | TecnoAi exact | 21.2 | 172 % | 965, 3057 mW |
 
 Goal: under 10 ms per picture. Not reached. The time from camera to cursor was not measured; one camera picture alone takes
 33 ms.
 
-## On a computer
+## On a computer, scene by scene
 
-Every model gets the same fixed time, so these numbers do not depend on the computer and are the same in every run. They show how
-exact a model is and what speed is worth.
+Every model gets the same fixed time, so these numbers do not depend on the computer and are the same in every run. The first 17
+scenes together:
 
 | Model, time per picture | Found | Exact | On icon | Jumps | Wrong hands | Gestures | False actions |
 |---|---|---|---|---|---|---|---|
-| compact, 10 ms | 98.2 % | 82.9 % | 95.2 % | 16 px | 0 | 2 of 2 | 0 |
-| compact, 25 ms | 98.2 % | 83.4 % | 94.3 % | 15 px | 0 | 2 of 2 | 0 |
-| compact, 40 ms | 98.0 % | 83.6 % | 89.1 % | 27 px | 0 | 2 of 2 | 0 |
-| exact, 10 ms | 98.2 % | 90.3 % | 96.9 % | 15 px | 0 | 2 of 2 | 0 |
-| exact, 25 ms | 98.4 % | 90.6 % | 96.9 % | 16 px | 0 | 2 of 2 | 0 |
-| exact, 40 ms | 98.0 % | 91.4 % | 90.6 % | 33 px | 0 | 2 of 2 | 0 |
-| mediapipe, 10 ms | 66.6 % | 60.6 % | 71.5 % | 11 px | 0 | 0 of 2 | 0 |
-| mediapipe, 25 ms | 66.6 % | 60.6 % | 71.5 % | 11 px | 0 | 0 of 2 | 0 |
-| mediapipe, 40 ms | 66.2 % | 58.9 % | 67.8 % | 19 px | 0 | 0 of 2 | 0 |
+| TecnoAi compact, 10 ms | 98.2 % | 82.9 % | 95.2 % | 16 px | 0 | 2 of 2 | 0 |
+| TecnoAi compact, 25 ms | 98.2 % | 83.4 % | 94.3 % | 15 px | 0 | 2 of 2 | 0 |
+| TecnoAi compact, 40 ms | 98.0 % | 83.6 % | 89.1 % | 27 px | 0 | 2 of 2 | 0 |
+| TecnoAi exact, 10 ms | 98.2 % | 90.3 % | 96.9 % | 15 px | 0 | 2 of 2 | 0 |
+| TecnoAi exact, 25 ms | 98.4 % | 90.6 % | 96.9 % | 16 px | 0 | 2 of 2 | 0 |
+| TecnoAi exact, 40 ms | 98.0 % | 91.4 % | 90.6 % | 33 px | 0 | 2 of 2 | 0 |
+| MediaPipe, 10 ms | 66.6 % | 60.6 % | 71.5 % | 11 px | 0 | 0 of 2 | 0 |
+| MediaPipe, 25 ms | 66.6 % | 60.6 % | 71.5 % | 11 px | 0 | 0 of 2 | 0 |
+| MediaPipe, 40 ms | 66.2 % | 58.9 % | 67.8 % | 19 px | 0 | 0 of 2 | 0 |
 
-MediaPipe is its Python version on the processor. It finds nothing in the dim scenes, so it also misses both gestures there.
-Its GPU version on the phone is better, see above. All raw results are in [`computer/`](computer).
+**Every scene at 25 ms:** found / exact / on icon, in percent. For signs: recognized, and after how long. All raw results are in
+[`computer/`](computer).
 
-**Every scene at 25 ms:** found / exact / on icon, in percent. For gestures: recognized, and after how long.
-
-| Scene | compact | exact | mediapipe |
+| Scene | TecnoAi compact | TecnoAi exact | MediaPipe |
 |---|---|---|---|
 | Held still | 100.0 / 99.2 / 100.0 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
 | Slow | 100.0 / 99.2 / 100.0 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
@@ -101,6 +156,33 @@ Its GPU version on the phone is better, see above. All raw results are in [`comp
 | Nobody there | 0.0 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 |
 | Two fingers, dim | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | Thumb up, dim | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | NO, 0 wrong |
+| Far and dim | 94.0 / 47.0 / 99.0 | 94.1 / 59.3 / 99.0 | 0.0 / 0.0 / 0.0 |
+| Nearly night | 30.8 / 10.3 / 20.0 | 44.5 / 31.8 / 11.4 | 0.0 / 0.0 / 0.0 |
+| Very fast | 93.9 / 26.3 / 9.5 | 93.9 / 33.7 / 12.4 | 81.7 / 27.5 / 12.4 |
+| Fast and dim | 98.3 / 60.2 / 81.9 | 98.3 / 66.9 / 73.3 | 0.0 / 0.0 / 0.0 |
+| Shaking phone | 100.0 / 83.2 / 93.3 | 100.0 / 91.6 / 97.1 | 100.0 / 89.2 / 94.3 |
+| Window behind | 85.3 / 84.5 / 92.4 | 85.3 / 85.3 / 92.4 | 0.0 / 0.0 / 0.0 |
+| Another hand | 100.0 / 92.4 / 100.0 | 100.0 / 99.2 / 99.0 | 0.0 / 0.0 / 0.0 |
+| Partly covered | 100.0 / 84.0 / 61.0 | 100.0 / 87.4 / 83.8 | 96.7 / 87.5 / 68.6 |
+| At the edge | 100.0 / 59.7 / 67.6 | 100.0 / 67.2 / 65.7 | 100.0 / 59.2 / 69.5 |
+| Lamp off and on | 100.0 / 84.9 / 97.1 | 100.0 / 98.3 / 100.0 | 100.0 / 92.5 / 98.1 |
+| Small and quick | 100.0 / 91.6 / 100.0 | 100.0 / 92.4 / 100.0 | 26.7 / 25.8 / 28.6 |
+| Everything at once | 94.0 / 44.0 / 54.3 | 94.0 / 58.1 / 39.0 | 0.0 / 0.0 / 0.0 |
+| V, far away | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
+| V, nearly night | NO, 0 wrong | NO, 0 wrong | NO, 0 wrong |
+| V, shaking phone | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong |
+| Fist, far and dim | yes 2.4 s, 0 wrong | yes 2.4 s, 0 wrong | NO, 0 wrong |
+| Fist, window behind | NO, 0 wrong | NO, 0 wrong | NO, 0 wrong |
+| Fist, turning | yes 2.4 s, 0 wrong | yes 2.4 s, 0 wrong | yes 2.4 s, 0 wrong |
+| Thumb up, far away | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong |
+| Thumb up, another hand | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | yes 1.4 s, 0 wrong |
+| Tap icons | 13 of 13 targets, 1.11 s each, 0 wrong | 9 of 10 targets, 1.60 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
+| Tap small buttons | 12 of 12 targets, 1.20 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 11 of 11 targets, 1.31 s each, 0 wrong |
+| Tap small buttons, dim | 13 of 13 targets, 1.11 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 0 of 3 targets, 0 wrong |
+| Tap small buttons, far | 11 of 11 targets, 1.31 s each, 0 wrong | 11 of 11 targets, 1.31 s each, 0 wrong | 6 of 7 targets, 2.39 s each, 0 wrong |
+| Tap icons, shaking phone | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
+
+What to work on, from this table: very fast hands, hands in near darkness, and hands in front of a window.
 
 ## Hand signs
 
@@ -119,7 +201,7 @@ fingertip is off, in percent of a palm, median and 90th percentile, 400 photos e
 
 | Model | Good light | 8 % of it | 2.5 % of it |
 |---|---|---|---|
-| Rust compact (0.5.0) | 1.8, 4.0 | 2.7, 9.0 | 5.7, 28.5 |
+| TecnoAi compact (0.5.0) | 1.8, 4.0 | 2.7, 9.0 | 5.7, 28.5 |
 
 In the darkest pictures it recognized a hand in 358 of 400, otherwise in 396 and 400. A new model for poor light is being
 trained.
@@ -130,7 +212,7 @@ trained.
 
 ## Repeat it
 
-    scripts/benchmark.sh <libLiteRt.so from the Python package ai-edge-litert 2.4.2>
+    scripts/benchmark.sh <libLiteRt.so from the Python package ai-edge-litert 2.4.2> [python with mediapipe] [folder with the photos]
     python training/compare.py hands.npz aspect.npy rust/core/src/shapes.bin 1024,1024,128,48
 
 On the phone: Settings, Benchmark, Start the test. Keep the app open until the bar is full. Unplug the
@@ -138,5 +220,5 @@ charger, otherwise the power cannot be measured.
 
 ## What it does not show
 
-The hands are cut out of photos and moved by a program. Real rooms, sleeves, rings and unsteady arms are harder. Clicking and
+In the 42 scenes the hands are cut out of four photos and moved by a program. Real rooms, sleeves, rings and unsteady arms are harder. Clicking and
 scrolling are checked separately with recorded hand points (`rust/core/tests`).

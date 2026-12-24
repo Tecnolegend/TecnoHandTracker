@@ -20,7 +20,7 @@ import org.json.JSONObject
  */
 class Benchmark(
     private val context: Context,
-    private val detectors: List<Detector> = listOf(Detector.OWN, Detector.COMPACT, Detector.GPU),
+    private val detectors: List<Detector> = Detector.entries,
     private val scenes: IntRange = 0 until NativeBenchmark.scenes(),
     private val batterySeconds: Int = 20,
     /** Any thread. [progress] goes from 0 to 1. */
@@ -28,7 +28,7 @@ class Benchmark(
 ) {
     private class Score(val detector: Detector, val json: JSONObject) {
         val ms = json.getDouble("detect_median")
-        val control = json.getDouble("control")
+        val total = json.getDouble("score")
     }
 
     @Volatile private var cancelled = false
@@ -69,7 +69,7 @@ class Benchmark(
         lines.append("Version ").append(NativeCore.version()).append('\n')
         report("Starting")
         val scores = detectors.mapNotNull { if (cancelled) null else play(it) }
-        val best = scores.maxByOrNull { it.control } ?: return report("No detector works", 1f)
+        val best = scores.maxByOrNull { it.total } ?: return report("No detector works", 1f)
         if (cancelled) return
         battery(best.detector)
         if (!cancelled) report("", 1f)
@@ -120,17 +120,33 @@ class Benchmark(
         val s = score.json
         return String.format(
             Locale.ENGLISH,
-            "%s\n" +
+            "%s: %.1f of 100\n" +
+                "Precision %.0f, steadiness %.0f, usefulness %.0f, reliability %.0f\n" +
+                "Targets: %d of %d, %.1f s each, %.2f bits/s\n" +
+                "Hard tests: found %.1f %%, exact %.1f %%, on the icon %.1f %%\n" +
+                "First tests, to compare with older versions:\n" +
                 "Speed: %.1f ms, slowest %.1f ms\n" +
                 "Hand found: %.1f %%, exact: %.1f %%\n" +
                 "Cursor on the icon: %.1f %%\n" +
                 "Jumps: %.0f px, wrong: %d, gestures: %d of %d\n",
             score.detector.label,
+            score.total,
+            s.getDouble("precision"),
+            s.getDouble("steadiness"),
+            s.getDouble("usefulness"),
+            s.getDouble("reliability"),
+            s.getInt("reached"),
+            s.getInt("targets"),
+            s.getDouble("target_seconds"),
+            s.getDouble("throughput"),
+            s.getDouble("hard_found"),
+            s.getDouble("hard_exact"),
+            s.getDouble("hard_control"),
             score.ms,
             s.getDouble("detect_p95"),
             s.getDouble("found"),
             s.getDouble("exact"),
-            score.control,
+            s.getDouble("control"),
             s.getDouble("jerk"),
             s.getInt("wrong") + s.getInt("false_actions"),
             s.getInt("gestures"),

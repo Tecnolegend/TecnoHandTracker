@@ -1,8 +1,5 @@
 package com.tecnolegend.tecnohandtracker
 
-import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
-import java.nio.FloatBuffer
-
 /** Layout of the native buffers. Must match `rust/jni/src/lib.rs`. */
 object Frame {
     const val X = 0
@@ -70,17 +67,4 @@ object Frame {
     const val PREVIOUS_PAGE = 15
     const val SCREENSHOT = 16
     const val LOCK_SCREEN = 17
-
-    fun putHand(input: FloatBuffer, result: HandLandmarkerResult) {
-        val points = result.landmarks()[0]
-        val world = result.worldLandmarks()[0]
-        for (i in 0 until LANDMARK_COUNT) {
-            input.put(i * 2, points[i].x())
-            input.put(i * 2 + 1, points[i].y())
-            val at = LANDMARK_COUNT * 2 + i * 3
-            input.put(at, world[i].x())
-            input.put(at + 1, world[i].y())
-            input.put(at + 2, world[i].z())
-        }
-    }
 }

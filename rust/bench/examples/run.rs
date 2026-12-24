@@ -130,11 +130,17 @@ fn main() {
             r.cursor_p95,
             r.jerk_p95,
             percent(r.on_icon, r.watched),
-            r.gesture.map_or(String::new(), |g| if g {
-                format!("yes {:.1} s, ", r.gesture_after)
-            } else {
-                "NO, ".into()
-            }),
+            match (r.gesture, r.task) {
+                (Some(true), _) => format!("yes {:.1} s, ", r.gesture_after),
+                (Some(false), _) => "NO, ".into(),
+                (_, Some(t)) if t.reached == 0 => format!("0 of {} targets, ", t.missed),
+                (_, Some(t)) => {
+                    let each = t.seconds / t.reached as f32;
+                    let all = t.reached + t.missed;
+                    format!("{} of {all} targets, {each:.2} s each, ", t.reached)
+                }
+                _ => String::new(),
+            },
             r.false_actions,
         );
         results.push(r);

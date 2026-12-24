@@ -35,13 +35,6 @@ object NativeCore {
     ): Boolean
 
     /**
-     * Copies an RGBA picture without padding, and without the grain that dim light causes. Returns
-     * how much grain it had, or -1 if a buffer is too small.
-     */
-    @JvmStatic
-    external fun clean(from: ByteBuffer, stride: Int, width: Int, height: Int, to: ByteBuffer): Float
-
-    /**
      * Starts the hand analyzer with the models in MediaPipe's file. [points] may replace the one that
      * marks the points. From then on the calling thread belongs to it and
      * runs on the fast cores; no other may use the handle.

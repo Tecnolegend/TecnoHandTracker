@@ -1,13 +1,11 @@
 package com.tecnolegend.tecnohandtracker
 
-/** What finds the hand. The first two are our own analyzer in Rust, the others are MediaPipe. */
-enum class Detector(val label: String, val isOwn: Boolean, val isExact: Boolean) {
-    OWN("Rust", true, true),
+/** The two TecnoAi models of the Tecno Analyzer, see `rust/analyzer`. */
+enum class Detector(val label: String, val isExact: Boolean) {
+    OWN("TecnoAi exact", true),
 
     /** Works with 8-bit numbers: faster and a bit less exact. */
-    COMPACT("Rust compact", true, false),
-    GPU("MediaPipe GPU", false, true),
-    CPU("MediaPipe CPU", false, true),
+    COMPACT("TecnoAi compact", false),
     ;
 
     companion object {
@@ -51,9 +49,8 @@ class DetectorChoice(
     /** [current] cannot be used on this phone. */
     fun failed() {
         val broken = current
-        // If one of our own does not start, neither does the other.
-        left.removeAll { it == broken || (broken.isOwn && it.isOwn) }
-        medians.keys.removeAll { it == broken || (broken.isOwn && it.isOwn) }
+        left.remove(broken)
+        medians.remove(broken)
         count = 0
         isDone = false
         if (left.isEmpty() && medians.isEmpty()) error("Hand detection does not work on this phone")

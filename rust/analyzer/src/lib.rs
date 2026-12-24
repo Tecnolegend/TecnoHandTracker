@@ -1,4 +1,4 @@
-//! Finds a hand in a camera picture and marks 21 points on it. Takes the place of MediaPipe's
+//! The Tecno Analyzer. Finds a hand in a camera picture and marks 21 points on it. Takes the place of MediaPipe's
 //! pipeline and uses its two models: one looks for a palm anywhere in the picture, the other marks
 //! the points in a square around the hand. While the hand stays in view only the second one runs.
 //!

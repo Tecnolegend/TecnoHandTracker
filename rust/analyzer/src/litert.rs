@@ -1,6 +1,6 @@
-//! Runs a model with LiteRT. The library is in the app already, because MediaPipe needs it, so it
+//! Runs a model with LiteRT. The library comes from its Android package and
 //! is opened when needed instead of being linked. Written after the C headers of LiteRT 2.4.2,
-//! which is the version MediaPipe 1.5.0 brings along.
+//! the version in `gradle/libs.versions.toml`.
 
 use std::alloc::{Layout, alloc_zeroed, dealloc, handle_alloc_error};
 use std::ffi::{CStr, CString, c_char, c_int, c_void};

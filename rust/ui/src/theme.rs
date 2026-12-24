@@ -219,6 +219,7 @@ pub enum Icon {
     Gauge,
     Missing,
     Mode,
+    Credits,
 }
 
 /// A full-width row that opens another page.

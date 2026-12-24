@@ -3,7 +3,7 @@
 use egui::{Ui, Vec2};
 use tht_core::Settings;
 
-use crate::pages::{Calibration, Guide, Onboarding, benchmark, home, modes, settings};
+use crate::pages::{Calibration, Guide, Onboarding, benchmark, credits, home, modes, settings};
 use crate::state::{Command, Model, RunState};
 use crate::theme::BACKGROUND;
 
@@ -17,6 +17,7 @@ pub enum Page {
     Settings,
     Modes,
     Benchmark,
+    Credits,
 }
 
 /// What a page may read and ask for.
@@ -124,6 +125,7 @@ impl App {
                     Page::Settings => settings(ui, &mut cx),
                     Page::Modes => modes(ui, &mut cx),
                     Page::Benchmark => benchmark(ui, &mut cx),
+                    Page::Credits => credits(ui, &mut cx),
                 }
             });
             next = cx.next;

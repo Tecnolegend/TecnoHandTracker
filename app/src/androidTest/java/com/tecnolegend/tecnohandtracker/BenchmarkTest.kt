@@ -25,7 +25,7 @@ class BenchmarkTest {
         val (progress, text) = reports.last()
         Log.i("BenchmarkTest", text)
         assertEquals(1f, progress)
-        assertTrue(text, detectors.all { "\n${it.label}\nSpeed: " in text })
+        assertTrue(text, detectors.all { "\n${it.label}: " in text })
         assertTrue(text, "Hand found: 100.0 %" in text)
         assertTrue(text, "Processor: " in text && "Battery: " in text)
         assertTrue(reports.zipWithNext().all { (a, b) -> a.first <= b.first })

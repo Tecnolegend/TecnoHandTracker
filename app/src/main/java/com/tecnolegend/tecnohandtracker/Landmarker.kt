@@ -1,19 +1,8 @@
 package com.tecnolegend.tecnohandtracker
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.os.SystemClock
 import android.util.Log
-import androidx.core.graphics.createBitmap
-import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.core.BaseOptions
-import com.google.mediapipe.tasks.core.Delegate
-import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
-import com.google.mediapipe.tasks.vision.core.RunningMode
-import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import java.nio.ByteBuffer
-import java.util.concurrent.Semaphore
-import java.util.concurrent.TimeUnit
 
 /** An RGBA picture in a direct buffer. [rotation] is the clockwise turn that makes it upright. */
 class CameraPicture(
@@ -34,20 +23,11 @@ class CameraPicture(
 class Landmarker(
     private val context: Context,
     private val hand: ByteBuffer,
-    /** Only for a stuck graph. The first run is slow while the GPU compiles the model. */
-    private val timeoutSeconds: Long = 20,
     private val choice: DetectorChoice = DetectorChoice(),
     /** Called once, when the choice is final. */
     private val onChosen: (Detector) -> Unit = {},
     private val onResult: (found: Boolean, inferenceNs: Long) -> Unit,
 ) : AutoCloseable {
-    private interface Finder : AutoCloseable {
-        fun find(picture: CameraPicture): Boolean
-
-        /** See `grain.rs`. */
-        val grain: Float
-    }
-
     private val boost = Boost(context)
     private var boosted = false
     private var finder: Finder? = null
@@ -59,7 +39,7 @@ class Landmarker(
 
     val grain: Float get() = finder?.grain ?: 0f
 
-    /** Loads the model. Slow, especially on the GPU. */
+    /** Loads the model. Slow. */
     private fun prepare(): Finder {
         while (true) {
             finder?.let { return it }
@@ -67,7 +47,7 @@ class Landmarker(
             try {
                 boost.prepare()
                 boosted = false
-                finder = if (wanted.isOwn) Own(wanted) else MediaPipe(wanted)
+                finder = Finder(wanted)
                 detector = wanted
             } catch (e: RuntimeException) {
                 Log.w(TAG, "$wanted does not work", e)
@@ -122,13 +102,14 @@ class Landmarker(
     }
 
     /** Our analyzer, see `rust/analyzer`. */
-    private inner class Own(detector: Detector) : Finder {
+    private inner class Finder(detector: Detector) : AutoCloseable {
         private val handle =
             NativeCore.createAnalyzer(read(MODEL), if (detector.isExact) null else read(COMPACT_POINTS))
 
-        override val grain get() = NativeCore.analyzerGrain(handle)
+        /** See `grain.rs`. */
+        val grain get() = NativeCore.analyzerGrain(handle)
 
-        override fun find(picture: CameraPicture) = NativeCore.analyze(
+        fun find(picture: CameraPicture) = NativeCore.analyze(
             handle, picture.timeNs, picture.bytes, picture.stride, picture.width, picture.height, picture.rotation, hand,
         )
 
@@ -138,77 +119,6 @@ class Landmarker(
             val bytes = context.assets.open(name).use { it.readBytes() }
             return ByteBuffer.allocateDirect(bytes.size).put(bytes)
         }
-    }
-
-    private inner class MediaPipe(detector: Detector) : Finder {
-        private val done = Semaphore(0)
-        private val rotations = HashMap<Int, ImageProcessingOptions>()
-        private val floats = hand.asFloatBuffer()
-        private var lastTimestamp = 0L
-        private var bitmap: Bitmap? = null
-        private var pixels: ByteBuffer? = null
-
-        @Volatile private var found = false
-        @Volatile private var failure: RuntimeException? = null
-        private val landmarker: HandLandmarker
-
-        override var grain = 0f
-            private set
-
-        init {
-            val base = BaseOptions.builder()
-                .setModelAssetPath(MODEL)
-                .setDelegate(if (detector == Detector.GPU) Delegate.GPU else Delegate.CPU)
-                .build()
-            val options = HandLandmarker.HandLandmarkerOptions.builder()
-                .setBaseOptions(base)
-                .setRunningMode(RunningMode.LIVE_STREAM)
-                .setNumHands(1)
-                .setResultListener { result, _ ->
-                    found = result.landmarks().isNotEmpty()
-                    if (found) Frame.putHand(floats, result)
-                    done.release()
-                }
-                .setErrorListener {
-                    failure = it
-                    done.release()
-                }
-                .build()
-            landmarker = HandLandmarker.createFromOptions(context, options)
-        }
-
-        override fun find(picture: CameraPicture): Boolean {
-            val options = rotations.getOrPut(picture.rotation) {
-                ImageProcessingOptions.builder().setRotationDegrees(picture.rotation).build()
-            }
-            // MediaPipe needs strictly increasing timestamps.
-            lastTimestamp = maxOf(lastTimestamp + 1, SystemClock.uptimeMillis())
-            done.drainPermits()
-            failure = null
-            landmarker.detectAsync(BitmapImageBuilder(cleaned(picture)).build(), options, lastTimestamp)
-            if (!done.tryAcquire(timeoutSeconds, TimeUnit.SECONDS)) {
-                throw IllegalStateException("No result after $timeoutSeconds s")
-            }
-            failure?.let { throw it }
-            return found
-        }
-
-        private fun cleaned(picture: CameraPicture): Bitmap {
-            val width = picture.width
-            val height = picture.height
-            val target = bitmap?.takeIf { it.width == width && it.height == height }
-                ?: createBitmap(width, height).also { bitmap = it }
-            val bytes = width * height * 4
-            val packed = pixels?.takeIf { it.capacity() == bytes }
-                ?: ByteBuffer.allocateDirect(bytes).also { pixels = it }
-            grain = NativeCore.clean(picture.bytes, picture.stride, width, height, packed)
-            check(grain >= 0f) { "Unexpected picture size" }
-            packed.rewind()
-            target.copyPixelsFromBuffer(packed)
-            return target
-        }
-
-        override fun close() = landmarker.close()
     }
 
     private companion object {

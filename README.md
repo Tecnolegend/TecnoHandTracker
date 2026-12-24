@@ -70,7 +70,9 @@ the next picture, take a screenshot or lock the phone.
 
 ## How well it works
 
-Every number is measured, with [our own open benchmark](docs/benchmark/README.md) that also lists the bad results. On a
+The hand is found by our own **Tecno Analyzer**, written in Rust, with the **TecnoAi** models. In
+[our open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **81.0 of 100**, Google's MediaPipe 48.6 in
+its standard Python version. On 846 real photos marked by people it is 49.2 against 47.2. The bad results are listed there, too. On a
 4 GB phone (Infinix Smart 10 Plus), version 0.5.0:
 
 | | |
@@ -80,7 +82,7 @@ Every number is measured, with [our own open benchmark](docs/benchmark/README.md
 | Cursor is on the icon you point at | 92 % of the time |
 | Hand signs recognized, in photos of 4,107 people it never saw | 97 to 99 % |
 
-What it cannot do well yet: very dark rooms, hands tilted far towards the camera, two hands at once. It also uses battery, on that
+What it cannot do well yet: very dark rooms, very fast hands, a bright window behind you, hands tilted far towards the camera, two hands at once. It also uses battery, on that
 phone about 0.7 to 1 watt for the tracking, and the camera on top. It was tried on one real phone and on Android 11 and 15 emulators. The modes and the four signs three
 fingers, horns, phone sign and thumb down are new in 0.6.0 and still wait for their first test on a real phone. How much it helps people with a disability
 has not been studied; if you can tell us, please open an issue.
@@ -113,6 +115,7 @@ Kotlin talks to Android (camera, cursor, touches). Rust does the hand tracking, 
 
 ## Thanks
 
-Hand models from [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Signs trained with changed annotations of
+The hand points of TecnoAi build on the hand models of [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Its signs
+were trained with changed annotations of
 [HaGRIDv2](https://github.com/hukenovs/hagrid) by Alexander Kapitanov and others, under a variant of CC BY-SA 4.0. Typeface
 [Archivo](https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1.

@@ -3,9 +3,11 @@
 //! come in and only the follower sees them. A slower detector therefore gives a worse cursor, as on
 //! the phone. What the detector needs is measured by whoever calls it.
 
+mod person;
 pub mod scene;
 
-use scene::{Extra, FPS, HEIGHT, Painter, SCENES, Shape, WIDTH};
+use person::{Person, Task};
+use scene::{BASIC, Extra, FPS, HARD, HEIGHT, Move, Painter, SCENES, Shape, WIDTH};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use tht_core::flow::Follower;
@@ -19,6 +21,10 @@ const SCREEN: Vec2 = Vec2::new(720.0, 1600.0);
 const EXACT: f32 = 0.05;
 /// A cursor this near, in pixels, is on the app icon the finger points at.
 const ICON: f32 = 55.0;
+const SMALL_BUTTON: f32 = 28.0;
+/// The fingertip is judged with ten limits, from 1 % to 10 % of a palm, as in tests of vision
+/// models. Hardly being right counts little then.
+const LIMITS: u32 = 10;
 /// Points this far off on average, in palm lengths, are not the hand.
 const ELSEWHERE: f32 = 0.6;
 
@@ -41,9 +47,19 @@ struct Pending {
     ready: f64,
 }
 
+/// See [`BASIC`] and [`HARD`].
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Level {
+    #[default]
+    Basic,
+    Hard,
+    Task,
+}
+
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub struct Result {
     pub name: String,
+    pub level: Level,
     /// Pictures the detector got, and those with a hand.
     pub looked: u32,
     pub there: u32,
@@ -51,6 +67,11 @@ pub struct Result {
     /// Found where there was none, or somewhere else.
     pub wrong: u32,
     pub exact: u32,
+    /// How many of the [`LIMITS`] were kept, in all pictures together: by the fingertip, and by the
+    /// average point of the hand.
+    pub tip_limits: u32,
+    pub hand_limits: f32,
+    pub task: Option<Task>,
     /// Fingertip, in percent of a palm.
     pub tip_median: f32,
     pub tip_p95: f32,
@@ -94,6 +115,7 @@ pub struct Run {
     tips: Vec<f32>,
     off: Vec<f32>,
     jerks: Vec<f32>,
+    person: Option<Person>,
     result: Result,
 }
 
@@ -101,8 +123,40 @@ fn upright(p: Vec2) -> Vec2 {
     Rotation::Deg0.upright(Vec2::new(p.x / WIDTH as f32, p.y / HEIGHT as f32), true)
 }
 
+fn person(scene: usize) -> Person {
+    let small = SCENES[scene].name.starts_with("Tap small");
+    let radius = if small { SMALL_BUTTON } else { ICON };
+    Person::new(scene as u32 + 1, SCREEN, radius)
+}
+
+/// Where the fingertip has to be in the picture to point there on the screen.
+fn pointing_at(screen: Vec2) -> Vec2 {
+    let settings = Settings::default();
+    let map = |p: Vec2| {
+        let p = settings.active_area().map(upright(p), settings.sensitivity);
+        Vec2::new(p.x * SCREEN.x, p.y * SCREEN.y)
+    };
+    // The mapping is straight, so two points say everything.
+    let end = Vec2::new(WIDTH as f32, HEIGHT as f32);
+    let (a, b) = (map(Vec2::default()), map(end));
+    Vec2::new(
+        (screen.x - a.x) / (b.x - a.x) * end.x,
+        (screen.y - a.y) / (b.y - a.y) * end.y,
+    )
+}
+
+fn limits(off: f32) -> u32 {
+    (1..=LIMITS).filter(|l| off < *l as f32 * 0.01).count() as u32
+}
+
 impl Run {
     pub fn new(scene: usize) -> Self {
+        let level = match scene {
+            n if n < BASIC => Level::Basic,
+            n if n < BASIC + HARD => Level::Hard,
+            _ => Level::Task,
+        };
+        let number = scene;
         let scene = SCENES[scene];
         Self {
             samples: Vec::new(),
@@ -118,8 +172,10 @@ impl Run {
             tips: Vec::new(),
             off: Vec::new(),
             jerks: Vec::new(),
+            person: matches!(scene.moves, Move::Free).then(|| person(number)),
             result: Result {
                 name: scene.name.into(),
+                level,
                 ..Default::default()
             },
         }
@@ -144,6 +200,10 @@ impl Run {
         }
         if self.count == self.scene.pictures {
             return Next::Done;
+        }
+        if let Some(person) = &mut self.person {
+            let hand = person.step(self.cursor);
+            self.painter.put(pointing_at(hand));
         }
         self.painter.paint(self.count, &mut self.picture);
         self.count += 1;
@@ -183,6 +243,9 @@ impl Run {
             if there && average < ELSEWHERE {
                 r.found += 1;
                 r.exact += u32::from(off(INDEX_TIP) < EXACT);
+                r.tip_limits += limits(off(INDEX_TIP));
+                r.hand_limits +=
+                    (0..COUNT).map(|i| limits(off(i)) as f32).sum::<f32>() / COUNT as f32;
                 self.tips.push(off(INDEX_TIP) * 100.0);
             } else {
                 r.wrong += 1;
@@ -255,7 +318,7 @@ impl Run {
     /// Where the finger pointed in picture `n`, in pixels of the screen.
     pub fn ideal(&self, n: usize) -> Vec2 {
         let settings = Settings::default();
-        let tip = upright(self.painter.truth(n)[INDEX_TIP]);
+        let tip = upright(self.painter.steady_tip(n));
         let p = settings.active_area().map(tip, settings.sensitivity);
         Vec2::new(
             p.x.clamp(0.0, 1.0) * SCREEN.x,
@@ -267,6 +330,9 @@ impl Run {
     fn watch(&mut self, n: usize) {
         // Someone who starts to point expects to wait a moment.
         let settled = n >= 15 && self.painter.is_there(n - 15) && self.painter.is_there(n);
+        if self.person.is_some() {
+            return;
+        }
         if self.scene.shape != Shape::Point || !settled || self.scene.extra == Extra::Nobody {
             self.path.clear();
             return;
@@ -304,13 +370,38 @@ impl Run {
         if self.scene.shape != Shape::Point {
             r.gesture.get_or_insert(false);
         }
+        if let Some(done) = self.person {
+            let number = SCENES.iter().position(|s| s.name == r.name).expect("known");
+            r.task = Some(done.finish(person(number).best(self.scene.pictures)));
+        }
         self.result
     }
 }
 
-/// All scenes together.
+/// All scenes together. The four parts of the score go from 0 to 100 and leave out nothing: what
+/// was not found counts as wrong.
 #[derive(Clone, Debug, Serialize)]
 pub struct Summary {
+    /// The parts multiplied, then the fourth root: a weak part cannot hide behind a strong one.
+    pub score: f32,
+    /// Average over the limits, half fingertip and half whole hand.
+    pub precision: f32,
+    /// Percent of the time on the icon, in the hard scenes too.
+    pub steadiness: f32,
+    /// Percent of the bits per second that a perfect cursor allows.
+    pub usefulness: f32,
+    /// Gestures done, among those and everything that happened without being wanted.
+    pub reliability: f32,
+    pub reached: u32,
+    pub targets: u32,
+    /// Seconds per target, and bits per second.
+    pub target_seconds: f32,
+    pub throughput: f32,
+    /// The hard scenes alone, as the next three.
+    pub hard_found: f32,
+    pub hard_exact: f32,
+    pub hard_control: f32,
+    // From here on only the scenes of the first version, to compare with old results.
     /// Percent of the pictures with a hand in which it was found.
     pub found: f32,
     /// Percent in which the fingertip was exact to 5 % of a palm.
@@ -328,17 +419,63 @@ pub struct Summary {
 }
 
 pub fn summary(results: &[Result]) -> Summary {
-    let sum = |f: &dyn Fn(&Result) -> u32| results.iter().map(f).sum::<u32>();
+    let of = |level: Level, f: &dyn Fn(&Result) -> u32| {
+        results
+            .iter()
+            .filter(|r| r.level == level)
+            .map(f)
+            .sum::<u32>()
+    };
+    let sum = |f: &dyn Fn(&Result) -> u32| of(Level::Basic, f);
+    let all = |f: &dyn Fn(&Result) -> u32| results.iter().map(f).sum::<u32>();
     let percent = |a: u32, b: u32| a as f32 * 100.0 / b.max(1) as f32;
     let times = |f: &dyn Fn(&Result) -> &Vec<f32>, share: f32| {
-        let mut all: Vec<f32> = results.iter().flat_map(f).copied().collect();
+        let basic = results.iter().filter(|r| r.level == Level::Basic);
+        let mut all: Vec<f32> = basic.flat_map(f).copied().collect();
         all.sort_by(f32::total_cmp);
         all.get((all.len() as f32 * share) as usize)
             .copied()
             .unwrap_or(0.0)
     };
-    let moving: Vec<&Result> = results.iter().filter(|r| r.watched > 0).collect();
+    let moving: Vec<&Result> = results
+        .iter()
+        .filter(|r| r.level == Level::Basic && r.watched > 0)
+        .collect();
+    let whole = |f: &dyn Fn(&Result) -> f32| results.iter().map(f).sum::<f32>();
+    let task = |f: &dyn Fn(&Task) -> f32| {
+        results
+            .iter()
+            .filter_map(|r| r.task.as_ref())
+            .map(f)
+            .sum::<f32>()
+    };
+    let looks = (all(&|r| r.there) + all(&|r| r.wrong)).max(1) as f32;
+    let kept = all(&|r| r.tip_limits) as f32 + whole(&|r| r.hand_limits);
+    let precision = kept * 50.0 / (looks * LIMITS as f32);
+    let steadiness = percent(all(&|r| r.on_icon), all(&|r| r.watched));
+    let seconds = task(&|t| t.seconds).max(1.0);
+    let usefulness =
+        (task(&|t| t.bits) * 100.0 / task(&|t| t.best * t.seconds).max(0.1)).min(100.0);
+    let made = all(&|r| u32::from(r.gesture == Some(true)));
+    let reliability = percent(
+        made,
+        all(&|r| u32::from(r.gesture.is_some())) + all(&|r| r.false_actions),
+    );
+    let reached = task(&|t| t.reached as f32);
+    let hard = |f: &dyn Fn(&Result) -> u32| of(Level::Hard, f);
     Summary {
+        score: (precision * steadiness * usefulness * reliability).powf(0.25),
+        precision,
+        steadiness,
+        usefulness,
+        reliability,
+        reached: reached as u32,
+        targets: (reached + task(&|t| t.missed as f32)) as u32,
+        target_seconds: seconds / reached.max(1.0),
+        throughput: task(&|t| t.bits) / seconds,
+        hard_found: percent(hard(&|r| r.found), hard(&|r| r.there)),
+        hard_exact: percent(hard(&|r| r.exact), hard(&|r| r.there)),
+        hard_control: percent(hard(&|r| r.on_icon), hard(&|r| r.watched)),
         found: percent(sum(&|r| r.found), sum(&|r| r.there)),
         exact: percent(sum(&|r| r.exact), sum(&|r| r.there)),
         control: percent(sum(&|r| r.on_icon), sum(&|r| r.watched)),

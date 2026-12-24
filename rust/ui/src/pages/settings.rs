@@ -171,6 +171,14 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
         if theme::link_row(ui, Icon::Gauge, "Benchmark", "Speed, accuracy and battery") {
             cx.next = Some(Page::Benchmark);
         }
+        if theme::link_row(
+            ui,
+            Icon::Credits,
+            "Credits",
+            "Who made it, and what is inside",
+        ) {
+            cx.next = Some(Page::Credits);
+        }
         ui.add_space(8.0);
         if theme::secondary(ui, "Reset all settings") {
             *s = Settings {
@@ -180,15 +188,6 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
             changed = true;
         }
         theme::note(ui, &format!("Version {}", tht_core::VERSION));
-        // The license of the data asks for this.
-        theme::note(
-            ui,
-            "Hand shapes were trained with changed annotations of HaGRIDv2 by Alexander Kapitanov and others, github.com/hukenovs/hagrid, under a variant of CC BY-SA 4.0 that is linked there.",
-        );
-        theme::note(
-            ui,
-            "Typeface: Archivo by the Archivo Project Authors, SIL Open Font License 1.1, openfontlicense.org.",
-        );
         if changed {
             cx.save();
         }

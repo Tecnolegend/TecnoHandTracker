@@ -1,5 +1,6 @@
 mod benchmark;
 mod calibration;
+mod credits;
 mod guide;
 mod home;
 mod modes;
@@ -8,6 +9,7 @@ mod settings;
 
 pub use benchmark::benchmark;
 pub use calibration::Calibration;
+pub use credits::credits;
 pub use guide::Guide;
 pub use home::home;
 pub use modes::modes;

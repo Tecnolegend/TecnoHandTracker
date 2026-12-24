@@ -71,17 +71,16 @@ class GlideTest {
 
     @Test
     fun theDetectorThatSuitsThePhoneIsKept() {
-        fun play(own: Float, compact: Float, gpu: Float, cpu: Float): Detector {
+        fun play(own: Float, compact: Float): Detector {
             val choice = DetectorChoice()
-            val ms = Detector.entries.zip(listOf(own, compact, gpu, cpu)).toMap()
+            val ms = Detector.entries.zip(listOf(own, compact)).toMap()
             for (i in 0 until 150) choice.add(ms.getValue(choice.current))
             assertTrue(choice.isDone)
             return choice.current
         }
-        assertEquals(Detector.OWN, play(12f, 5f, 8f, 3f))
-        assertEquals(Detector.GPU, play(70f, 60f, 15f, 24f))
-        assertEquals(Detector.COMPACT, play(60f, 30f, 65f, 70f))
-        assertEquals(Detector.OWN, play(40f, 35f, 60f, 45f))
+        assertEquals(Detector.OWN, play(12f, 5f))
+        assertEquals(Detector.COMPACT, play(60f, 30f))
+        assertEquals(Detector.OWN, play(40f, 35f))
     }
 
     @Test
@@ -91,11 +90,11 @@ class GlideTest {
         val used = LinkedHashSet<Detector>()
         for (i in 0 until 150) {
             used += choice.current
-            choice.add(if (choice.current == Detector.GPU) 80f else 40f)
+            choice.add(40f)
         }
-        assertEquals(listOf(Detector.GPU, Detector.CPU), used.toList())
-        assertEquals(Detector.CPU, choice.current)
-        assertEquals(choice.current, Detector.parse("CPU"))
+        assertEquals(listOf(Detector.COMPACT), used.toList())
+        assertEquals(Detector.COMPACT, choice.current)
+        assertEquals(choice.current, Detector.parse("COMPACT"))
     }
 
     @Test

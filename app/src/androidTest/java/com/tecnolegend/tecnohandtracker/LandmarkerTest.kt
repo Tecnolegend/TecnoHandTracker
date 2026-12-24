@@ -7,8 +7,6 @@ import android.graphics.Matrix
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.google.mediapipe.tasks.core.logging.TasksStatsDummyLogger
-import com.google.mediapipe.tasks.core.logging.TasksStatsLoggerFactory
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
@@ -35,7 +33,7 @@ class LandmarkerTest {
     }
 
     private fun landmarker(detector: Detector = Detector.OWN) =
-        Landmarker(context, input, 120, DetectorChoice(detector)) { hand, ns ->
+        Landmarker(context, input, DetectorChoice(detector)) { hand, ns ->
             Log.i("LandmarkerTest", "$detector took ${ns / 1_000_000} ms")
             found = hand
         }
@@ -49,19 +47,10 @@ class LandmarkerTest {
     }
 
     @Test
-    fun usageStatisticsAreOff() {
-        val logger = TasksStatsLoggerFactory.create(context, "test", "test")
-        assertEquals(TasksStatsDummyLogger::class.java, logger.javaClass)
-    }
-
-    @Test
     fun photosTriggerTheRightGesture() = photosTrigger(Detector.OWN)
 
     @Test
     fun photosTriggerTheRightGestureWithTheCompactModel() = photosTrigger(Detector.COMPACT)
-
-    @Test
-    fun photosTriggerTheRightGestureWithMediaPipe() = photosTrigger(Detector.CPU)
 
     private fun photosTrigger(detector: Detector) = landmarker(detector).use { landmarker ->
         for ((name, action) in listOf("thumb_up.jpg" to Frame.BACK, "victory.jpg" to Frame.RECENTS, "fist.jpg" to Frame.PAUSE_RESUME)) {
@@ -83,10 +72,10 @@ class LandmarkerTest {
     @Test
     fun rotatedCamerasGiveTheSameFingertip() {
         val own = tips(Detector.OWN)
-        val mediaPipe = tips(Detector.CPU)
-        for ((x, y) in own + mediaPipe) {
-            assertEquals("$own $mediaPipe", own[0].first, x, 0.04f)
-            assertEquals("$own $mediaPipe", own[0].second, y, 0.04f)
+        val compact = tips(Detector.COMPACT)
+        for ((x, y) in own + compact) {
+            assertEquals("$own $compact", own[0].first, x, 0.04f)
+            assertEquals("$own $compact", own[0].second, y, 0.04f)
         }
     }
 
@@ -175,7 +164,7 @@ class LandmarkerTest {
         var hands = 0
         var chosen: Detector? = null
         val choice = DetectorChoice(warmUp = 0, pictures = 2)
-        Landmarker(context, input, 120, choice, { chosen = it }) { hand, _ -> if (hand) hands++ }.use {
+        Landmarker(context, input, choice, { chosen = it }) { hand, _ -> if (hand) hands++ }.use {
             val photo = photo("victory.jpg")
             val used = LinkedHashSet<Detector>()
             var pictures = 0
@@ -185,7 +174,7 @@ class LandmarkerTest {
                 it.detector?.let { d -> used += d }
             }
             it.detect(photo, 0)
-            assertTrue("$used", used.containsAll(listOf(Detector.COMPACT, Detector.CPU)))
+            assertEquals(Detector.entries, used.toList())
             assertEquals(choice.current, chosen)
             assertEquals(pictures + 1, hands)
         }

@@ -213,6 +213,18 @@ pub fn icon(painter: &Painter, c: Pos2, icon: Icon) {
             }
             painter.circle_filled(at(-6.0, -6.0), 4.6, ACCENT);
         }
+        // A page with a name on it.
+        Icon::Credits => {
+            draw(&[
+                (-8.0, -10.0),
+                (8.0, -10.0),
+                (8.0, 10.0),
+                (-8.0, 10.0),
+                (-8.0, -10.0),
+            ]);
+            painter.circle_filled(at(0.0, -3.5), 3.4, ACCENT);
+            draw(&[(-3.5, 4.5), (3.5, 4.5)]);
+        }
         Icon::Missing => {
             draw(&[(0.0, -9.0), (0.0, 2.0)]);
             painter.circle_filled(at(0.0, 8.0), 3.4, ACCENT);

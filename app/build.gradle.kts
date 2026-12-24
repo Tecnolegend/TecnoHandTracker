@@ -1,13 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
-import com.android.build.api.instrumentation.AsmClassVisitorFactory
-import com.android.build.api.instrumentation.ClassContext
-import com.android.build.api.instrumentation.ClassData
-import com.android.build.api.instrumentation.InstrumentationParameters
-import com.android.build.api.instrumentation.InstrumentationScope
 import javax.inject.Inject
-import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
 
 plugins {
     alias(libs.plugins.android.application)
@@ -36,6 +28,11 @@ android {
 
     buildFeatures { aidl = true }
 
+    packaging {
+        // Parts of LiteRT that only its Kotlin interface and the GPU need.
+        jniLibs.excludes += setOf("**/liblitert_jni.so", "**/libLiteRtClGlAccelerator.so")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -56,14 +53,8 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.androidx.games.activity)
     implementation(libs.androidx.lifecycle.service)
-    implementation(libs.mediapipe.vision) {
-        // Usage statistics and the network permission they bring. See NoTelemetry.
-        exclude(group = "com.google.android.datatransport")
-        // Downloads models from Google Play. Ours is in the APK.
-        exclude(group = "com.google.android.play")
-        // A 22 MB language model runtime that hand tracking does not use.
-        exclude(group = "com.google.ai.edge.litertlm")
-    }
+    // Only its libLiteRt.so, opened by rust/analyzer. None of its Kotlin is called.
+    implementation(libs.litert) { isTransitive = false }
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
@@ -115,41 +106,6 @@ abstract class CargoNdkBuild @Inject constructor(private val exec: ExecOperation
     }
 }
 
-/**
- * MediaPipe reports usage statistics to Google and has no switch for it. This makes its factory
- * return the logger that does nothing, which MediaPipe also contains.
- */
-abstract class NoTelemetry : AsmClassVisitorFactory<InstrumentationParameters.None> {
-    override fun isInstrumentable(classData: ClassData) = classData.className == FACTORY
-
-    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
-        object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
-            override fun visitMethod(
-                access: Int,
-                name: String,
-                descriptor: String,
-                signature: String?,
-                exceptions: Array<out String>?,
-            ): MethodVisitor = object : MethodVisitor(
-                Opcodes.ASM9,
-                super.visitMethod(access, name, descriptor, signature, exceptions),
-            ) {
-                override fun visitMethodInsn(op: Int, owner: String, method: String, desc: String, isInterface: Boolean) =
-                    super.visitMethodInsn(
-                        op,
-                        owner.replace("TasksStatsProtoLogger", "TasksStatsDummyLogger"),
-                        method,
-                        desc.replace("TasksStatsProtoLogger", "TasksStatsDummyLogger"),
-                        isInterface,
-                    )
-            }
-        }
-
-    private companion object {
-        const val FACTORY = "com.google.mediapipe.tasks.core.logging.TasksStatsLoggerFactory"
-    }
-}
-
 /** Only these permissions, whatever a dependency asks for. Above all, no network access. */
 abstract class CheckManifest : DefaultTask() {
     @get:InputFile
@@ -188,7 +144,6 @@ val cargoNdkBuild = tasks.register<CargoNdkBuild>("cargoNdkBuild") {
 }
 
 androidComponents.onVariants { variant ->
-    variant.instrumentation.transformClassesWith(NoTelemetry::class.java, InstrumentationScope.ALL) {}
     variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdkBuild, CargoNdkBuild::output)
 
     val name = variant.name.replaceFirstChar(Char::uppercase)

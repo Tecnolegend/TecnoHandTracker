@@ -16,4 +16,29 @@ Comes and goes     | 100.0% 100.0%     0 |    2.9%  4.1% |      18     28     5 
 Nobody there       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Two fingers, dim   |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
 Thumb up, dim      |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
-Summary { found: 66.55556, exact: 60.61111, control: 71.54122, wrong: 0, false_actions: 0, gestures: 0, all_gestures: 2, jerk: 11.106606, detect_median: 25.0, detect_p95: 25.0, follow_median: 0.24721698 }
+Far and dim        |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
+Nearly night       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
+Very fast          |  81.7%  27.5%     0 |    7.2% 127.0% |     289   1049   290   12.4% | 0 wrong
+Fast and dim       |   0.0%   0.0%     2 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
+Shaking phone      | 100.0%  89.2%     0 |    3.0%  5.7% |      27     57    42   94.3% | 0 wrong
+Window behind      |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
+Another hand       |   0.0%   0.0%   115 |    0.0%  0.0% |     322    483     4    0.0% | 1 wrong
+Partly covered     |  96.7%  87.5%     0 |    2.8% 53.5% |      24    262    97   68.6% | 0 wrong
+At the edge        | 100.0%  59.2%     0 |    3.0% 118.6% |      23    284     9   69.5% | 0 wrong
+Lamp off and on    | 100.0%  92.5%     0 |    2.8%  5.3% |      15     32    18   98.1% | 0 wrong
+Small and quick    |  26.7%  25.8%     0 |    2.7%  4.8% |      10     18     8   28.6% | 0 wrong
+Everything at once |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
+V, far away        |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
+V, nearly night    |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
+V, shaking phone   | 100.0% 100.0%     0 |    1.9%  3.1% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
+Fist, far and dim  |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
+Fist, window behind |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
+Fist, turning      | 100.0%  97.8%     0 |    2.0%  3.9% |       0      0     0    0.0% | yes 2.4 s, 0 wrong
+Thumb up, far away |  97.8%  96.7%     0 |    2.2%  3.3% |       0      0     0    0.0% | yes 0.9 s, 0 wrong
+Thumb up, another hand |  81.1%  81.1%     0 |    2.1%  2.9% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
+Tap icons          | 100.0%  99.6%     0 |    1.9%  3.2% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
+Tap small buttons  | 100.0%  99.6%     0 |    1.9%  3.4% |       0      0     0    0.0% | 11 of 11 targets, 1.31 s each, 0 wrong
+Tap small buttons, dim |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 of 3 targets, 0 wrong
+Tap small buttons, far |  51.6%  37.1%     0 |    4.2%  7.6% |       0      0     0    0.0% | 6 of 7 targets, 2.39 s each, 0 wrong
+Tap icons, shaking phone |  96.7%  90.2%     0 |    2.4%  5.4% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
+Summary { score: 48.64185, precision: 44.98743, steadiness: 52.27872, usefulness: 65.45712, reliability: 36.363636, reached: 43, targets: 47, target_seconds: 1.6705518, throughput: 1.4840524, hard_found: 43.842594, hard_exact: 36.851852, hard_control: 30.952381, found: 66.55556, exact: 60.61111, control: 71.54122, wrong: 0, false_actions: 0, gestures: 0, all_gestures: 2, jerk: 11.106606, detect_median: 25.0, detect_p95: 25.0, follow_median: 0.30277 }

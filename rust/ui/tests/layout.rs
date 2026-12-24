@@ -123,7 +123,7 @@ fn text_rects(shape: &Shape, out: &mut Vec<(String, Rect)>) {
     }
 }
 
-const PAGES: [Page; 7] = [
+const PAGES: [Page; 8] = [
     Page::Home,
     Page::Onboarding,
     Page::Guide,
@@ -131,6 +131,7 @@ const PAGES: [Page; 7] = [
     Page::Settings,
     Page::Modes,
     Page::Benchmark,
+    Page::Credits,
 ];
 
 #[test]
@@ -277,6 +278,25 @@ fn the_benchmark_shows_its_result_and_ends_with_the_page() {
     h.commands.clear();
     h.open(Page::Settings);
     assert_eq!(h.commands, [Command::Benchmark(false)]);
+}
+
+#[test]
+fn the_credits_have_their_own_button_and_name_everyone() {
+    // Tall enough to reach the button without scrolling.
+    let mut h = Harness::new(Vec2::new(PORTRAIT.x, 3400.0), true);
+    h.open(Page::Settings);
+    h.tap("Credits");
+    h.frame(vec![]);
+    for name in [
+        "TecnoAi",
+        "MediaPipe",
+        "HaGRIDv2",
+        "LiteRT",
+        "egui",
+        "Archivo",
+    ] {
+        assert!(h.shows(name), "{name}: {:?}", h.texts);
+    }
 }
 
 #[test]
