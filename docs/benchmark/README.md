@@ -215,7 +215,8 @@ and 8. This benchmark has no scroll test yet, although a wrong model can break e
 
 ## All tests of the app
 
-Version 0.6.0. Tests of single parts, run before every release:
+Version 0.6.0. For 0.6.1, in which only the hand model changed, the tests on the computer and the four Android suites that use the
+model (`LandmarkerTest`, `GlideTest`, `TrackingTest`, `BenchmarkTest`) ran again, all passed.
 
 | Tests | Where | Passed |
 |---|---|---|
