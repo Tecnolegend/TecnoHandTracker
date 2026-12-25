@@ -12,7 +12,7 @@ Very close         | 100.0%  90.8%     0 |    2.9%  5.7% |      24     49     8 
 Skin color behind  | 100.0%  70.8%     0 |    3.1%  8.6% |      18     50    12   97.1% | 0 wrong
 Flickering lamp    | 100.0%  98.3%     0 |    2.7%  4.7% |      15     33    13  100.0% | 0 wrong
 Turning            | 100.0%  99.2%     0 |    1.9%  4.2% |      12     20     3  100.0% | 0 wrong
-Comes and goes     | 100.0%  98.3%     0 |    2.5%  3.9% |      14     27     2  100.0% | 0 wrong
+Comes and goes     | 100.0%  98.3%     0 |    2.2%  3.9% |      14     27     4  100.0% | 0 wrong
 Nobody there       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Two fingers, dim   | 100.0% 100.0%     0 |    1.0%  1.7% |       0      0     0    0.0% | yes 1.3 s, 0 wrong
 Thumb up, dim      | 100.0% 100.0%     0 |    2.1%  3.7% |       0      0     0    0.0% | yes 0.8 s, 0 wrong
@@ -41,4 +41,4 @@ Tap small buttons  | 100.0%  99.8%     0 |    1.9%  3.4% |       0      0     0 
 Tap small buttons, dim | 100.0% 100.0%     0 |    1.2%  3.0% |       0      0     0    0.0% | 12 of 12 targets, 1.20 s each, 0 wrong
 Tap small buttons, far |  99.8%  79.1%     0 |    3.8%  7.4% |       0      0     0    0.0% | 11 of 11 targets, 1.31 s each, 0 wrong
 Tap icons, shaking phone | 100.0%  95.6%     0 |    2.0%  4.9% |       0      0     0    0.0% | 14 of 14 targets, 1.03 s each, 0 wrong
-Summary { score: 84.368256, precision: 72.95266, steadiness: 90.92279, usefulness: 95.48, reliability: 80.0, reached: 62, targets: 62, target_seconds: 1.1586084, throughput: 2.164735, hard_found: 91.01852, hard_exact: 79.21296, hard_control: 83.888885, found: 98.22222, exact: 91.77778, control: 97.275986, wrong: 0, false_actions: 0, gestures: 2, all_gestures: 2, jerk: 13.0513, detect_median: 10.0, detect_p95: 10.0, follow_median: 0.290415 }
+Summary { score: 84.36975, precision: 72.957825, steadiness: 90.92279, usefulness: 95.48, reliability: 80.0, reached: 62, targets: 62, target_seconds: 1.1586084, throughput: 2.164735, hard_found: 91.01852, hard_exact: 79.21296, hard_control: 83.888885, found: 98.22222, exact: 91.77778, control: 97.275986, wrong: 0, false_actions: 0, gestures: 2, all_gestures: 2, jerk: 13.148517, detect_median: 10.0, detect_p95: 10.0, follow_median: 0.25300202 }

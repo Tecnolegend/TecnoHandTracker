@@ -2430,14 +2430,14 @@ dependencies = [
 
 [[package]]
 name = "tht-analyzer"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "tht-core",
 ]
 
 [[package]]
 name = "tht-bench"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -2447,7 +2447,7 @@ dependencies = [
 
 [[package]]
 name = "tht-core"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -2455,7 +2455,7 @@ dependencies = [
 
 [[package]]
 name = "tht-jni"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "jni",
  "serde",
@@ -2467,7 +2467,7 @@ dependencies = [
 
 [[package]]
 name = "tht-ui"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "accesskit_winit",
  "android_logger",

@@ -60,6 +60,8 @@ pub struct Analyzer {
     missed: usize,
     centers: Vec<Vec2>,
     cleaner: Cleaner,
+    /// Brighter shadows, see [`lifted`].
+    lift: [u8; 256],
     cut: Vec<u8>,
     clean: Vec<u8>,
     grain: f32,
@@ -100,6 +102,7 @@ impl Analyzer {
             missed: 0,
             centers: places_of_palms(),
             cleaner: Cleaner::new(),
+            lift: std::array::from_fn(|v| lifted(v as u8)),
             cut: vec![0; largest * largest * 4],
             clean: vec![0; largest * largest * 4],
             grain: 0.0,
@@ -179,6 +182,13 @@ impl Analyzer {
         square.cut(picture, FINDER, true, &mut self.cut);
         let cut = Picture::new(&self.cut, FINDER, FINDER, FINDER * 4).expect("right size");
         self.grain = self.cleaner.clean(cut, &mut self.clean[..size]);
+        // A hand in front of a window or at night is nearly black. The other look at the whole picture
+        // has bright shadows; not every one, because that washes out hands in good light.
+        if self.missed % 4 == 2 {
+            for v in &mut self.clean[..size] {
+                *v = self.lift[usize::from(*v)];
+            }
+        }
         fill(self.finder.input(), &self.clean[..size]);
         self.looks += 1;
         self.finder.run()?;
@@ -281,6 +291,11 @@ impl Analyzer {
     }
 }
 
+/// Shows what is in the shadows: black stays black and white white, a quarter becomes a half.
+fn lifted(v: u8) -> u8 {
+    (f32::from(v) * 255.0).sqrt() as u8
+}
+
 /// From bytes to 0 to 1, without the unused fourth one.
 fn fill(input: &mut [f32], cut: &[u8]) {
     for (to, from) in input
@@ -314,4 +329,16 @@ fn overlap([a, asize, ..]: [Vec2; 4], [b, bsize, ..]: [Vec2; 4]) -> f32 {
     };
     let both = along(a.x, asize.x, b.x, bsize.x) * along(a.y, asize.y, b.y, bsize.y);
     both / (asize.x * asize.y + bsize.x * bsize.y - both).max(1e-9)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_shadows_are_lifted() {
+        assert_eq!((lifted(0), lifted(255)), (0, 255));
+        assert_eq!(lifted(64), 127);
+        assert!((1..=255).all(|v| lifted(v) >= v && lifted(v) >= lifted(v - 1)));
+    }
 }

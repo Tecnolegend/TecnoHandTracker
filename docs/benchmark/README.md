@@ -3,7 +3,7 @@
 How good is the **Tecno Analyzer** with its **TecnoAi** models? One score from 0 to 100, tests that are hard enough that nobody
 gets 100, and real photos marked by people. Every scene and every version is listed, also the bad results.
 
-**At 25 ms per picture:** TecnoAi exact 81.4, TecnoAi compact 82.2 (81.0 before 0.6.1), MediaPipe 48.6.
+**At 25 ms per picture:** TecnoAi exact 79.3, TecnoAi compact 84.5 (82.2 in 0.6.1, 81.0 before), MediaPipe 48.6.
 
 ## The score
 
@@ -31,11 +31,11 @@ about 60 targets, so chance plays a part: a difference of less than about 3 poin
 | Model, time per picture | Score | Precision | Steadiness | Usefulness | Reliability | Targets | Seconds each | Bits/s |
 |---|---|---|---|---|---|---|---|---|
 | TecnoAi compact, 10 ms | **84.4** | 73.0 | 90.9 | 95.5 | 80.0 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi compact, 25 ms | **82.2** | 73.3 | 89.8 | 95.4 | 72.7 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi compact, 40 ms | **81.9** | 72.4 | 79.5 | 95.4 | 81.8 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi compact, 25 ms | **84.5** | 73.3 | 91.3 | 95.4 | 80.0 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi compact, 40 ms | **83.9** | 72.2 | 79.8 | 95.4 | 90.0 | 62 of 62 | 1.16 | 2.16 |
 | TecnoAi exact, 10 ms | **80.9** | 71.2 | 84.7 | 88.7 | 80.0 | 57 of 58 | 1.26 | 2.01 |
-| TecnoAi exact, 25 ms | **81.4** | 72.0 | 85.5 | 89.1 | 80.0 | 57 of 58 | 1.26 | 2.02 |
-| TecnoAi exact, 40 ms | **83.2** | 71.7 | 78.1 | 95.2 | 90.0 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi exact, 25 ms | **79.3** | 72.0 | 84.6 | 89.1 | 72.7 | 57 of 58 | 1.26 | 2.02 |
+| TecnoAi exact, 40 ms | **81.4** | 71.6 | 78.5 | 95.2 | 81.8 | 62 of 62 | 1.16 | 2.16 |
 | MediaPipe, 10 ms | **48.6** | 45.0 | 52.3 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
 | MediaPipe, 25 ms | **48.6** | 45.0 | 52.3 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
 | MediaPipe, 40 ms | **43.6** | 44.8 | 52.1 | 56.6 | 27.3 | 37 of 42 | 1.94 | 1.28 |
@@ -53,8 +53,8 @@ them, but in 0.6.1 they helped to choose one of three mixes of old and new weigh
 
 | Model | Hand found | Points within 5 % | 10 % | 20 % of the hand | Score, all points | Score, index fingertip |
 |---|---|---|---|---|---|---|
-| TecnoAi exact | 75.3 % | 32.8 % | 57.7 % | 71.7 % | **50.2** | 48.5 |
-| TecnoAi compact | 75.9 % | 33.1 % | 56.9 % | 71.5 % | **49.9** | 48.5 |
+| TecnoAi exact | 75.9 % | 32.9 % | 58.1 % | 72.3 % | **50.5** | 48.8 |
+| TecnoAi compact | 76.5 % | 33.2 % | 57.1 % | 71.9 % | **50.1** | 48.6 |
 | TecnoAi compact before 0.6.1 | 75.7 % | 31.0 % | 56.5 % | 71.4 % | **49.2** | 46.8 |
 | MediaPipe | 73.8 % | 29.1 % | 54.1 % | 69.4 % | **47.2** | 45.3 |
 
@@ -62,13 +62,26 @@ them, but in 0.6.1 they helped to choose one of three mixes of old and new weigh
 
 | Model | Hand found | Points within 5 % | 10 % | 20 % of the hand | Score, all points | Score, index fingertip |
 |---|---|---|---|---|---|---|
-| TecnoAi exact | 88.8 % | 32.9 % | 63.2 % | 82.5 % | **55.4** | 58.0 |
-| TecnoAi compact | 89.0 % | 31.7 % | 62.2 % | 81.8 % | **54.5** | 56.6 |
+| TecnoAi exact | 89.7 % | 33.1 % | 63.6 % | 83.2 % | **55.8** | 58.3 |
+| TecnoAi compact | 89.6 % | 31.9 % | 62.5 % | 82.2 % | **54.7** | 56.9 |
 | TecnoAi compact before 0.6.1 | 89.1 % | 31.7 % | 62.4 % | 82.7 % | **54.9** | 57.1 |
 | MediaPipe | 88.1 % | 29.9 % | 59.9 % | 80.6 % | **52.9** | 55.8 |
 
 The terms of the photos do not allow selling, so they are neither in this repository nor in the app. Every hand is cut out so that
 it fills about half the width of the picture, and shown three times, as a camera would.
+
+## Hard light on real photos
+
+300 real photos of hand signs, darkened with the grain of a phone camera or lit as if a window were behind the hand; each is looked at
+for two seconds. Until 0.6.2 the finder always saw the picture as it is. Since 0.6.3 it gets every other look at the whole picture with
+brighter shadows (`lifted` in `rust/analyzer/src/lib.rs`), at no cost in time. The strength was chosen with these photos.
+
+| Hand found | 0.6.2 | 0.6.3 |
+|---|---|---|
+| Window behind | 153 of 300 | 169 |
+| 3 % of good light | 133 | 138 |
+| 1.5 % of good light | 46 | 48 |
+| Something else taken for a hand (2,400 pictures of faces and rooms) | 141 | 134 |
 
 ## On the phone
 

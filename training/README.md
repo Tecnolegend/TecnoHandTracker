@@ -111,3 +111,9 @@ pictures of the owner's hand. No pictures are in this repository.
    0.78 palm lengths apart and not one scroll worked, which the benchmark does not notice. Check with `replay` and `strokes`.
 
 A smaller model for 160 pixels was trained for four hours and given up: 5.1 % of a palm off in good light instead of 1.8.
+
+## Tried and left out
+
+- 0.6.3: 110 minutes more for the compact model, with 24,065 more hands, a fifth of each step tilted up to 50 degrees and stretched, taught
+  by the version before. Small buttons far away got more exact (88 % of the pictures, before 79 %), but 304 of 2,400 pictures without
+  a hand were taken for one, before 141; half of the change: 196. The score did not get clearly better (82.1 and 84.6, before 84.5).
