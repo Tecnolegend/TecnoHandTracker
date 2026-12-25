@@ -1,6 +1,8 @@
 package com.tecnolegend.tecnohandtracker
 
 import android.graphics.Rect
+import android.media.AudioManager
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -51,6 +53,20 @@ class LifecycleTest {
             device.ui.pressBack()
             device.control("Start")
         }
+    }
+
+    @Test
+    fun theVolumeButtonsWorkInTheApp() {
+        val audio = device.context.getSystemService(AudioManager::class.java)
+        // Without music the buttons change whatever the phone has chosen for that.
+        val streams = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION)
+        val now = { streams.sumOf { audio.getStreamVolume(it) } }
+        val before = now()
+        repeat(3) { device.ui.pressKeyCode(KeyEvent.KEYCODE_VOLUME_DOWN) }
+        device.waitUntil("quieter") { now() < before }
+        val low = now()
+        repeat(3) { device.ui.pressKeyCode(KeyEvent.KEYCODE_VOLUME_UP) }
+        device.waitUntil("louder") { now() > low }
     }
 
     @Test

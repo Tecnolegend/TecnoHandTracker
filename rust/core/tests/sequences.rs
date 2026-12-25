@@ -343,6 +343,31 @@ fn volume_goes_on_while_the_gesture_is_held() {
     }
 }
 
+/// The telephone is held at any slant, and from both sides of the hand.
+#[test]
+fn the_phone_sign_works_at_every_tilt() {
+    let mut missed = vec![];
+    for degrees in (-90..=90).step_by(10) {
+        for mirrored in [false, true] {
+            let (sin, cos) = (degrees as f32).to_radians().sin_cos();
+            let points = pose::points(Shape::Call).map(|p| {
+                let x = if mirrored { -p.x } else { p.x };
+                Vec2::new(x * cos - p.y * sin, x * sin + p.y * cos)
+            });
+            let hand = pose::place(&points, CENTER, PALM);
+            let mut p = Player::new();
+            point(&mut p);
+            for _ in 0..30 {
+                p.feed(Some(&hand));
+            }
+            if p.events() != [Event::Trigger(Action::VolumeDown)] {
+                missed.push((degrees, mirrored, p.events()));
+            }
+        }
+    }
+    assert!(missed.is_empty(), "{missed:?}");
+}
+
 /// Measured on a hand that leaves the picture: for a moment an open hand looks like three fingers.
 #[test]
 fn a_new_sign_has_to_be_there_when_it_fires() {

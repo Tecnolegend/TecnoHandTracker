@@ -69,6 +69,24 @@ The larger network is hardly better. It takes 0.08 ms on the build computer.
 
 0.6.0 added four signs, trained in 16 rounds. The old four stayed as good; all numbers are in `docs/benchmark/README.md`.
 
+### Signs from every side (0.6.2)
+
+The phone sign was only recognized at the tilt most people in the photos have. `viewpoints/label.py` names the signs of 23,878 hands
+in space (their points come from the exact hand model), `viewpoints/train.py` goes on training the network for 14 rounds with these
+hands turned in space and with all tilts of the phone sign, `viewpoints/false.py` tests on every fifth hand, which was kept out:
+
+| Recognized | 0.6.1, front | side or above | 0.6.2, front | side or above |
+|---|---|---|---|---|
+| phone sign, tilted -90 to 90 degrees | 45 % | 39 % | 100 % | 100 % |
+| fist, tilted -30 to 30 | 67 % | 62 % | 100 % | 100 % |
+| palm | 100 % | 59 % | 100 % | 99 % |
+| horns, three fingers, V | 100 % | 94, 97, 97 % | 100 % | 100 % |
+
+These hands were picked because the old network knew them at their usual tilt, so unclear ones are missing: 100 % is too kind. Hands that
+show nothing are taken for a phone sign in 0.12 % of the views (0 before). `compare.py`, 4,107 other people: every sign within 0.4 points
+of before, other signs taken for one 0.145 % (0.136). Whole chain on 60 labelled photos, turned by 60 degrees each way
+(`rust/bench/examples/signs.rs`): the phone got quieter in 51 and 46 before, 60 and 59 now.
+
 ## Compact hand model
 
     python compact_points.py hand_landmarker.task crops.npy hand_points_compact.tflite

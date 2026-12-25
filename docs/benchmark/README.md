@@ -192,9 +192,28 @@ What to work on, from this table: very fast hands, partly covered hands, signs i
 
 | | Palm | Two fingers | Fist | Thumb up | Thumb down | Phone sign | Horns | Three fingers | Other signs taken for one |
 |---|---|---|---|---|---|---|---|---|---|
-| Still | 99.4 % | 99.0 % | 97.8 % | 97.8 % | 96.9 % | 97.9 % | 98.4 % | 98.2 % | 0.14 % |
-| Shaken by 3 % of a palm | 99.1 % | 98.9 % | 97.4 % | 97.5 % | 96.5 % | 97.9 % | 98.3 % | 98.2 % | 0.13 % |
-| Shaken by 6 % of a palm | 96.7 % | 98.3 % | 95.6 % | 96.2 % | 94.9 % | 97.6 % | 98.0 % | 97.5 % | 0.13 % |
+| Still | 99.5 % | 99.1 % | 97.8 % | 98.2 % | 97.2 % | 97.8 % | 98.6 % | 98.3 % | 0.15 % |
+| Shaken by 3 % of a palm | 99.2 % | 99.0 % | 97.6 % | 98.1 % | 96.9 % | 97.7 % | 98.5 % | 98.3 % | 0.15 % |
+| Shaken by 6 % of a palm | 97.0 % | 98.6 % | 95.8 % | 97.0 % | 95.4 % | 97.5 % | 98.2 % | 97.9 % | 0.17 % |
+
+**From every side** (since 0.6.2). Hands that were not in the training, turned in space by 25 to 30 degrees; the phone sign at every tilt
+from -90 to 90 degrees. Only clear signs were picked, so 100 % is too kind.
+
+| Version | Phone sign, front | side or above | Fist, front | side or above | Palm, side or above | Horns, side or above |
+|---|---|---|---|---|---|---|
+| before 0.6.2 | 45 % | 39 % | 67 % | 62 % | 59 % | 94 % |
+| **0.6.2** | 100 % | 100 % | 100 % | 100 % | 99 % | 100 % |
+
+**The whole way, from a photo to the action** (`rust/bench/examples/signs.rs`), photos of other people, each looked at for two seconds:
+
+| Sign | Photos | Hand found | Right action, before | 0.6.2 | Wrong action |
+|---|---|---|---|---|---|
+| Phone sign, as photographed | 60 | 60 | 60 | 60 | 0 |
+| Phone sign, turned 60 degrees left / right | 60, 60 | 60, 60 | 46, 51 | 59, 60 | 0 |
+| Horns | 100 | 99 | 99 | 99 | 0 |
+| Three fingers | 100 | 99 | 96 | 98 | 0 |
+| Thumb up | 100 | 98 | 97 | 97 | 0 |
+| Thumb down | 100 | 95 | 94 | 94 | 0 |
 
 ## Low light
 

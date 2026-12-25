@@ -93,6 +93,8 @@ class MainActivity : GameActivity() {
      */
     @SuppressLint("GestureBackNavigation")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The native side would swallow these. Not handled here, the window changes the volume as everywhere else.
+        if (event.keyCode in VOLUME_KEYS) return false
         if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
         return true
@@ -200,6 +202,9 @@ class MainActivity : GameActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
+        val VOLUME_KEYS = setOf(
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+        )
         var processUsed = false
 
         init {
