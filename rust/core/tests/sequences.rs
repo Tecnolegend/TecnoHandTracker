@@ -368,6 +368,30 @@ fn the_phone_sign_works_at_every_tilt() {
     assert!(missed.is_empty(), "{missed:?}");
 }
 
+/// Fingers close in passing on the way to a sign. That may not count as a click or keep the sign from working.
+#[test]
+fn volume_signs_work_from_every_shape() {
+    let mut wrong = vec![];
+    for (to, action) in [
+        (Shape::Call, Action::VolumeDown),
+        (Shape::Rock, Action::VolumeUp),
+    ] {
+        for from in [Shape::Point, Shape::Palm, Shape::Fist, Shape::Victory] {
+            for frames in [3, 6, 12] {
+                let mut p = Player::new();
+                point(&mut p);
+                p.hold(from, CENTER, 0.3);
+                p.morph(from, to, CENTER, frames);
+                p.hold(to, CENTER, 1.0);
+                if p.events() != [Event::Trigger(action)] {
+                    wrong.push((from, to, frames, p.events()));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// Measured on a hand that leaves the picture: for a moment an open hand looks like three fingers.
 #[test]
 fn a_new_sign_has_to_be_there_when_it_fires() {
