@@ -3,7 +3,7 @@
 How good is the **Tecno Analyzer** with its **TecnoAi** models? One score from 0 to 100, tests that are hard enough that nobody
 gets 100, and real photos marked by people. Every scene and every version is listed, also the bad results.
 
-**At 25 ms per picture:** TecnoAi exact 81.4, TecnoAi compact 81.0, MediaPipe 48.6.
+**At 25 ms per picture:** TecnoAi exact 81.4, TecnoAi compact 82.2 (81.0 before 0.6.1), MediaPipe 48.6.
 
 ## The score
 
@@ -30,9 +30,9 @@ about 60 targets, so chance plays a part: a difference of less than about 3 poin
 
 | Model, time per picture | Score | Precision | Steadiness | Usefulness | Reliability | Targets | Seconds each | Bits/s |
 |---|---|---|---|---|---|---|---|---|
-| TecnoAi compact, 10 ms | **80.9** | 66.2 | 84.9 | 95.5 | 80.0 | 62 of 62 | 1.16 | 2.17 |
-| TecnoAi compact, 25 ms | **81.0** | 66.8 | 84.2 | 95.5 | 80.0 | 62 of 62 | 1.16 | 2.17 |
-| TecnoAi compact, 40 ms | **81.4** | 66.8 | 78.0 | 93.7 | 90.0 | 61 of 61 | 1.18 | 2.12 |
+| TecnoAi compact, 10 ms | **84.4** | 73.0 | 90.9 | 95.5 | 80.0 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi compact, 25 ms | **82.2** | 73.3 | 89.8 | 95.4 | 72.7 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi compact, 40 ms | **81.9** | 72.4 | 79.5 | 95.4 | 81.8 | 62 of 62 | 1.16 | 2.16 |
 | TecnoAi exact, 10 ms | **80.9** | 71.2 | 84.7 | 88.7 | 80.0 | 57 of 58 | 1.26 | 2.01 |
 | TecnoAi exact, 25 ms | **81.4** | 72.0 | 85.5 | 89.1 | 80.0 | 57 of 58 | 1.26 | 2.02 |
 | TecnoAi exact, 40 ms | **83.2** | 71.7 | 78.1 | 95.2 | 90.0 | 62 of 62 | 1.16 | 2.16 |
@@ -47,14 +47,15 @@ nothing in most dim scenes. On the phone its GPU version did better, see below.
 
 The painted scenes use few hands. These two public test sets have hundreds, with gloves, tools, blur and folded fingers, and the
 true points come from people or from a room full of cameras, not from another model. None of the models was trained by us with
-them. A point counts if it is within a share of the size of the hand; the score is the average over limits from 1 % to 20 %.
+them, but in 0.6.1 they helped to choose one of three mixes of old and new weights. A point counts if it is within a share of the size of the hand; the score is the average over limits from 1 % to 20 %.
 
 **846 photos marked by people** ([CMU hand keypoints](https://huggingface.co/datasets/Voxel51/hand-keypoints), test part)
 
 | Model | Hand found | Points within 5 % | 10 % | 20 % of the hand | Score, all points | Score, index fingertip |
 |---|---|---|---|---|---|---|
 | TecnoAi exact | 75.3 % | 32.8 % | 57.7 % | 71.7 % | **50.2** | 48.5 |
-| TecnoAi compact | 75.7 % | 31.0 % | 56.5 % | 71.4 % | **49.2** | 46.8 |
+| TecnoAi compact | 75.9 % | 33.1 % | 56.9 % | 71.5 % | **49.9** | 48.5 |
+| TecnoAi compact before 0.6.1 | 75.7 % | 31.0 % | 56.5 % | 71.4 % | **49.2** | 46.8 |
 | MediaPipe | 73.8 % | 29.1 % | 54.1 % | 69.4 % | **47.2** | 45.3 |
 
 **990 photos measured by many cameras** ([FreiHAND](https://lmb.informatik.uni-freiburg.de/resources/datasets/FreihandDataset.en.html), every fourth of the test part)
@@ -62,7 +63,8 @@ them. A point counts if it is within a share of the size of the hand; the score 
 | Model | Hand found | Points within 5 % | 10 % | 20 % of the hand | Score, all points | Score, index fingertip |
 |---|---|---|---|---|---|---|
 | TecnoAi exact | 88.8 % | 32.9 % | 63.2 % | 82.5 % | **55.4** | 58.0 |
-| TecnoAi compact | 89.1 % | 31.7 % | 62.4 % | 82.7 % | **54.9** | 57.1 |
+| TecnoAi compact | 89.0 % | 31.7 % | 62.2 % | 81.8 % | **54.5** | 56.6 |
+| TecnoAi compact before 0.6.1 | 89.1 % | 31.7 % | 62.4 % | 82.7 % | **54.9** | 57.1 |
 | MediaPipe | 88.1 % | 29.9 % | 59.9 % | 80.6 % | **52.9** | 55.8 |
 
 The terms of the photos do not allow selling, so they are neither in this repository nor in the app. Every hand is cut out so that
@@ -124,9 +126,9 @@ scenes together:
 
 | Model, time per picture | Found | Exact | On icon | Jumps | Wrong hands | Gestures | False actions |
 |---|---|---|---|---|---|---|---|
-| TecnoAi compact, 10 ms | 98.2 % | 82.9 % | 95.2 % | 16 px | 0 | 2 of 2 | 0 |
-| TecnoAi compact, 25 ms | 98.2 % | 83.4 % | 94.3 % | 15 px | 0 | 2 of 2 | 0 |
-| TecnoAi compact, 40 ms | 98.0 % | 83.6 % | 89.1 % | 27 px | 0 | 2 of 2 | 0 |
+| TecnoAi compact, 10 ms | 98.2 % | 91.8 % | 97.3 % | 13 px | 0 | 2 of 2 | 0 |
+| TecnoAi compact, 25 ms | 98.4 % | 91.7 % | 97.5 % | 13 px | 0 | 2 of 2 | 0 |
+| TecnoAi compact, 40 ms | 98.0 % | 91.3 % | 91.9 % | 26 px | 0 | 2 of 2 | 0 |
 | TecnoAi exact, 10 ms | 98.2 % | 90.3 % | 96.9 % | 15 px | 0 | 2 of 2 | 0 |
 | TecnoAi exact, 25 ms | 98.4 % | 90.6 % | 96.9 % | 16 px | 0 | 2 of 2 | 0 |
 | TecnoAi exact, 40 ms | 98.0 % | 91.4 % | 90.6 % | 33 px | 0 | 2 of 2 | 0 |
@@ -139,35 +141,35 @@ scenes together:
 
 | Scene | TecnoAi compact | TecnoAi exact | MediaPipe |
 |---|---|---|---|
-| Held still | 100.0 / 99.2 / 100.0 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
-| Slow | 100.0 / 99.2 / 100.0 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
-| Waving | 100.0 / 78.2 / 97.1 | 100.0 / 94.1 / 100.0 | 100.0 / 88.3 / 99.0 |
-| Fast waving | 96.6 / 58.0 / 82.9 | 96.6 / 66.4 / 83.8 | 97.5 / 67.5 / 73.3 |
-| Icon to icon | 100.0 / 93.3 / 99.0 | 100.0 / 95.8 / 98.1 | 100.0 / 97.5 / 99.0 |
-| Still, dim | 100.0 / 99.2 / 100.0 | 100.0 / 100.0 / 100.0 | 0.0 / 0.0 / 0.0 |
-| Waving, dim | 100.0 / 82.4 / 98.1 | 100.0 / 92.4 / 98.1 | 0.0 / 0.0 / 0.0 |
-| Waving, dark | 78.4 / 45.7 / 65.7 | 82.1 / 62.4 / 84.8 | 0.0 / 0.0 / 0.0 |
-| Far away | 97.5 / 72.9 / 100.0 | 97.5 / 90.7 / 100.0 | 50.8 / 48.3 / 56.2 |
-| Very close | 100.0 / 80.7 / 86.7 | 100.0 / 89.9 / 97.1 | 100.0 / 90.8 / 100.0 |
-| Skin color behind | 100.0 / 59.7 / 95.2 | 100.0 / 71.2 / 97.1 | 100.0 / 75.0 / 94.3 |
-| Flickering lamp | 100.0 / 89.9 / 99.0 | 100.0 / 96.6 / 100.0 | 100.0 / 93.3 / 100.0 |
-| Turning | 100.0 / 96.6 / 100.0 | 100.0 / 99.2 / 100.0 | 100.0 / 98.3 / 100.0 |
-| Comes and goes | 100.0 / 91.4 / 100.0 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
-| Nobody there | 0.0 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 |
+| Held still | 100.0% / 99.2% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
+| Slow | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
+| Waving | 100.0% / 94.1% / 100.0% | 100.0% / 94.1% / 100.0% | 100.0% / 88.3% / 99.0% |
+| Fast waving | 96.6% / 76.5% / 85.7% | 96.6% / 66.4% / 83.8% | 97.5% / 67.5% / 73.3% |
+| Icon to icon | 100.0% / 99.2% / 99.0% | 100.0% / 95.8% / 98.1% | 100.0% / 97.5% / 99.0% |
+| Still, dim | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 0.0% / 0.0% / 0.0% |
+| Waving, dim | 100.0% / 90.8% / 99.0% | 100.0% / 92.4% / 98.1% | 0.0% / 0.0% / 0.0% |
+| Waving, dark | 82.1% / 72.6% / 86.7% | 82.1% / 62.4% / 84.8% | 0.0% / 0.0% / 0.0% |
+| Far away | 97.5% / 90.7% / 100.0% | 97.5% / 90.7% / 100.0% | 50.8% / 48.3% / 56.2% |
+| Very close | 100.0% / 86.6% / 97.1% | 100.0% / 89.9% / 97.1% | 100.0% / 90.8% / 100.0% |
+| Skin color behind | 100.0% / 70.6% / 99.0% | 100.0% / 71.2% / 97.1% | 100.0% / 75.0% / 94.3% |
+| Flickering lamp | 100.0% / 97.5% / 100.0% | 100.0% / 96.6% / 100.0% | 100.0% / 93.3% / 100.0% |
+| Turning | 100.0% / 99.2% / 100.0% | 100.0% / 99.2% / 100.0% | 100.0% / 98.3% / 100.0% |
+| Comes and goes | 100.0% / 98.3% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
+| Nobody there | 0.0% / 0.0% / 0.0% | 0.0% / 0.0% / 0.0% | 0.0% / 0.0% / 0.0% |
 | Two fingers, dim | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | Thumb up, dim | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | NO, 0 wrong |
-| Far and dim | 94.0 / 47.0 / 99.0 | 94.1 / 59.3 / 99.0 | 0.0 / 0.0 / 0.0 |
-| Nearly night | 30.8 / 10.3 / 20.0 | 44.5 / 31.8 / 11.4 | 0.0 / 0.0 / 0.0 |
-| Very fast | 93.9 / 26.3 / 9.5 | 93.9 / 33.7 / 12.4 | 81.7 / 27.5 / 12.4 |
-| Fast and dim | 98.3 / 60.2 / 81.9 | 98.3 / 66.9 / 73.3 | 0.0 / 0.0 / 0.0 |
-| Shaking phone | 100.0 / 83.2 / 93.3 | 100.0 / 91.6 / 97.1 | 100.0 / 89.2 / 94.3 |
-| Window behind | 85.3 / 84.5 / 92.4 | 85.3 / 85.3 / 92.4 | 0.0 / 0.0 / 0.0 |
-| Another hand | 100.0 / 92.4 / 100.0 | 100.0 / 99.2 / 99.0 | 0.0 / 0.0 / 0.0 |
-| Partly covered | 100.0 / 84.0 / 61.0 | 100.0 / 87.4 / 83.8 | 96.7 / 87.5 / 68.6 |
-| At the edge | 100.0 / 59.7 / 67.6 | 100.0 / 67.2 / 65.7 | 100.0 / 59.2 / 69.5 |
-| Lamp off and on | 100.0 / 84.9 / 97.1 | 100.0 / 98.3 / 100.0 | 100.0 / 92.5 / 98.1 |
-| Small and quick | 100.0 / 91.6 / 100.0 | 100.0 / 92.4 / 100.0 | 26.7 / 25.8 / 28.6 |
-| Everything at once | 94.0 / 44.0 / 54.3 | 94.0 / 58.1 / 39.0 | 0.0 / 0.0 / 0.0 |
+| Far and dim | 94.1% / 83.1% / 99.0% | 94.1% / 59.3% / 99.0% | 0.0% / 0.0% / 0.0% |
+| Nearly night | 97.5% / 79.0% / 92.4% | 44.5% / 31.8% / 11.4% | 0.0% / 0.0% / 0.0% |
+| Very fast | 96.8% / 38.9% / 11.4% | 93.9% / 33.7% / 12.4% | 81.7% / 27.5% / 12.4% |
+| Fast and dim | 98.3% / 72.0% / 84.8% | 98.3% / 66.9% / 73.3% | 0.0% / 0.0% / 0.0% |
+| Shaking phone | 100.0% / 95.0% / 96.2% | 100.0% / 91.6% / 97.1% | 100.0% / 89.2% / 94.3% |
+| Window behind | 85.3% / 85.3% / 92.4% | 85.3% / 85.3% / 92.4% | 0.0% / 0.0% / 0.0% |
+| Another hand | 100.0% / 96.6% / 100.0% | 100.0% / 99.2% / 99.0% | 0.0% / 0.0% / 0.0% |
+| Partly covered | 100.0% / 88.2% / 41.0% | 100.0% / 87.4% / 83.8% | 96.7% / 87.5% / 68.6% |
+| At the edge | 100.0% / 65.5% / 77.1% | 100.0% / 67.2% / 65.7% | 100.0% / 59.2% / 69.5% |
+| Lamp off and on | 100.0% / 95.8% / 100.0% | 100.0% / 98.3% / 100.0% | 100.0% / 92.5% / 98.1% |
+| Small and quick | 100.0% / 95.0% / 100.0% | 100.0% / 92.4% / 100.0% | 26.7% / 25.8% / 28.6% |
+| Everything at once | 94.0% / 66.7% / 81.0% | 94.0% / 58.1% / 39.0% | 0.0% / 0.0% / 0.0% |
 | V, far away | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | V, nearly night | NO, 0 wrong | NO, 0 wrong | NO, 0 wrong |
 | V, shaking phone | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong |
@@ -178,11 +180,11 @@ scenes together:
 | Thumb up, another hand | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | yes 1.4 s, 0 wrong |
 | Tap icons | 13 of 13 targets, 1.11 s each, 0 wrong | 9 of 10 targets, 1.60 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
 | Tap small buttons | 12 of 12 targets, 1.20 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 11 of 11 targets, 1.31 s each, 0 wrong |
-| Tap small buttons, dim | 13 of 13 targets, 1.11 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 0 of 3 targets, 0 wrong |
+| Tap small buttons, dim | 12 of 12 targets, 1.20 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 0 of 3 targets, 0 wrong |
 | Tap small buttons, far | 11 of 11 targets, 1.31 s each, 0 wrong | 11 of 11 targets, 1.31 s each, 0 wrong | 6 of 7 targets, 2.39 s each, 0 wrong |
-| Tap icons, shaking phone | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
+| Tap icons, shaking phone | 14 of 14 targets, 1.03 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
 
-What to work on, from this table: very fast hands, hands in near darkness, and hands in front of a window.
+What to work on, from this table: very fast hands, partly covered hands, signs in near darkness and in front of a window.
 
 ## Hand signs
 
@@ -201,10 +203,15 @@ fingertip is off, in percent of a palm, median and 90th percentile, 400 photos e
 
 | Model | Good light | 8 % of it | 2.5 % of it |
 |---|---|---|---|
-| TecnoAi compact (0.5.0) | 1.8, 4.0 | 2.7, 9.0 | 5.7, 28.5 |
+| TecnoAi compact before 0.6.1 | 1.8, 4.0 | 2.7, 9.0 | 5.7, 28.5 |
+| **TecnoAi compact 0.6.1** | 1.5, 3.9 | 2.2, 7.0 | 4.2, 15.8 |
 
-In the darkest pictures it recognized a hand in 358 of 400, otherwise in 396 and 400. A new model for poor light is being
-trained.
+In the darkest pictures it recognized a hand in 358 of 400 before and in 391 now, otherwise in all 400.
+
+**What did not get better:** a sign that nobody made in "Partly covered", none before. On 300 photos of faces, 8 pictures each, it saw a
+hand in 141 pictures instead of 117, and the cursor moved in 23 instead of 24; no gesture fired. A V in near darkness and a fist in
+front of a window are still not recognized. Scrolling on the owner's recorded video: 7.8 of 8 strokes down and 8 of 8 up, before 7.9
+and 8. This benchmark has no scroll test yet, although a wrong model can break exactly that.
 
 ## All tests of the app
 

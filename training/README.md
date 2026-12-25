@@ -77,3 +77,19 @@ The larger network is hardly better. It takes 0.08 ms on the build computer.
 The first makes the 8-bit model, the second trains its last layers again so that the points agree with
 the exact model. Without that, touching fingertips seem far apart. The crops used were 1,290 of
 MediaPipe's test photos, turned, mirrored and darkened, and 1,263 of the owner's hand.
+
+### Low light (0.6.1)
+
+`low_light/` has the scripts as they were run, with short names and fixed folders, meant as a record more than a tool. `ds/all.pkl` holds
+23,878 photos of hands (HaGRID) with the points the exact model finds on the bright photo, 5,780 pictures without a hand, and
+pictures of the owner's hand. No pictures are in this repository.
+
+1. `convert.py`: the exact model as arrays; the network in `net.py` gives the same numbers
+2. `train.py 224 112 big.npz low.npz 1 1e-4`: 7,000 rounds on darkened, blurred, covered and backlit copies, 112 minutes on 4 cores
+3. Mix: three quarters old weights, a quarter new. **Do not skip this.** The new weights alone were better in the dark and in the
+   painted benchmark, but forgot unusual hands: 45.2 instead of 49.2 on the CMU photos. 25, 50 and 75 % were tried on those photos.
+4. `export.py`, `trim.py`: 8 bits, 3.7 MB
+5. `correct.py`: the last layer of the points in space again. **Do not skip this either.** Without it touching fingertips measured
+   0.78 palm lengths apart and not one scroll worked, which the benchmark does not notice. Check with `replay` and `strokes`.
+
+A smaller model for 160 pixels was trained for four hours and given up: 5.1 % of a palm off in good light instead of 1.8.

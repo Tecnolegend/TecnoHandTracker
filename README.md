@@ -71,8 +71,8 @@ the next picture, take a screenshot or lock the phone.
 ## How well it works
 
 The hand is found by our own **Tecno Analyzer**, written in Rust, with the **TecnoAi** models. In
-[our open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **81.0 of 100**, Google's MediaPipe 48.6 in
-its standard Python version. On 846 real photos marked by people it is 49.2 against 47.2. The bad results are listed there, too. On a
+[our open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **82.2 of 100**, Google's MediaPipe 48.6 in
+its standard Python version. On 846 real photos marked by people it is 49.9 against 47.2. The bad results are listed there, too. On a
 4 GB phone (Infinix Smart 10 Plus), version 0.5.0:
 
 | | |
