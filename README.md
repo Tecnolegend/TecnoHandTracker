@@ -5,7 +5,7 @@
 # TecnoHandTracker: control your Android phone with hand gestures
 
 <p align="center">
-  <a href="https://github.com/Tecnolegend/TecnoHandTracker/releases"><img src="https://img.shields.io/badge/version-0.6.5%20beta-E50914" alt="Version 0.6.5 beta"></a>
+  <a href="download/README.md"><img src="https://img.shields.io/badge/version-0.6.5%20beta-E50914" alt="Version 0.6.5 beta"></a>
   <img src="https://img.shields.io/badge/Android-11%20and%20newer-151518" alt="Android 11 and newer">
   <img src="https://img.shields.io/badge/internet%20permission-none-151518" alt="No internet permission">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-all%20rights%20reserved-151518" alt="License: all rights reserved, free to use"></a>
