@@ -12,5 +12,4 @@ local.properties
 keystore.properties
 signing.properties
 .env
-.claude/settings.local.json
 __pycache__/
