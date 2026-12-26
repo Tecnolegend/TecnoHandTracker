@@ -93,6 +93,13 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
 ## Status
+In work after 0.6.5, not in an APK yet: two faults of the cursor, found because the finger was found exactly while the cursor stood elsewhere.
+- Pointing with the thumb near the middle finger passed for the grip for scrolling, and the cursor stood still as long as it lasted. A grip
+  that travels 0.8 palm lengths without a stroke now lets go (`WANDERS`). Filmed scrolling: up to 0.42; pointing taken for it: 1.8 and more.
+- After a finger was hidden for a moment, the cursor kept a wrong distance to it. Now it glides back (`GLIDES_BACK`).
+Time on the icon, exact model: "Nearly night" 3 -> 62 %, "Everything at once" 53 -> 71 %; compact: "Partly covered" 70 -> 78 %, "Nearly
+night" 92 -> 95 %, "Very fast" 23 -> 21 %. Filmed strokes the same. APKs do not attach to a GitHub release, so they stay in `download/`.
+
 0.6.5-beta: a second finder for poor light (`rust/analyzer/src/dark_finder.tflite`, made in `training/finder`). It takes the second look at the
 whole picture; the original keeps the first one. Score 90.3 (84.5), steps and time per picture as before. In 300 dark or backlit photos of
 signs 223 to 266 hands found (48 to 169), other checks equal or slightly better. As the only finder it lost unusual hands in good light.

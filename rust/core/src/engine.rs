@@ -104,6 +104,13 @@ const BACK_AGAIN: f32 = 0.25;
 /// After being locked the cursor goes on from where it stands. Its distance to the finger shrinks
 /// only while the hand moves, over about this share of the screen, so it never moves by itself.
 const CATCH_UP: f32 = 0.35;
+/// After a moment in which the finger was hidden or blurred, the cursor glides back to it this quickly,
+/// in seconds. There it was no gesture that moved the fingertip, so nothing is worth keeping.
+const GLIDES_BACK: f32 = 0.08;
+/// A hand that holds the grip for scrolling and goes this far, in palm lengths, without a stroke is
+/// pointing, with its thumb near the middle finger. Real scrolling was filmed with up to 0.42, pointing
+/// that was taken for it with 1.8 and more.
+const WANDERS: f32 = 0.8;
 /// A hand that is this many palm lengths away from where it should be was probably misdetected.
 /// It only counts if the next picture agrees.
 const LEAP: f32 = 0.9;
@@ -176,6 +183,8 @@ struct Scroll {
     finger: Vec2,
     /// Where the hand was in the last picture.
     center: Vec2,
+    /// Where it was when the grip began, or after the last stroke.
+    rest: Vec2,
     down: bool,
 }
 
@@ -217,6 +226,10 @@ pub struct Engine {
     trail_next: usize,
     last: Output,
     frozen: bool,
+    /// The cursor stands still only because the finger was not seen pointing.
+    lapsed: bool,
+    /// The cursor is on its way back to the finger after that.
+    gliding: bool,
     seen: Option<Seen>,
     doubted: bool,
     last_seen: Option<f64>,
@@ -268,6 +281,8 @@ impl Engine {
             trail_next: 0,
             last: Output::default(),
             frozen: false,
+            lapsed: false,
+            gliding: false,
             seen: None,
             doubted: false,
             last_seen: None,
@@ -401,10 +416,15 @@ impl Engine {
             self.offset = self.cursor - target;
             self.calm = self.cursor;
             self.aim.settle();
+            self.gliding = std::mem::take(&mut self.lapsed);
         } else {
             // Pushing on at an edge of the screen or of the hand area uses the distance up.
             let pushed = clamp_unit(self.free + step) - target;
-            let keep = (-step.length() / CATCH_UP).exp();
+            let mut keep = (-step.length() / CATCH_UP).exp();
+            if self.gliding {
+                keep *= (-dt as f32 / GLIDES_BACK).exp();
+                self.gliding = self.short_sides(self.offset).length() > STILL;
+            }
             self.offset = Vec2::new(
                 shrink(self.offset.x, pushed.x) * keep,
                 shrink(self.offset.y, pushed.y) * keep,
@@ -547,6 +567,7 @@ impl Engine {
             && clamp_unit(pointer).distance(self.cursor) < BACK_AGAIN
         {
             self.frozen = true; // Goes on from where the cursor still stands.
+            self.lapsed = false;
             self.awake = true;
             self.fresh = false;
             self.busy_at = time;
@@ -575,6 +596,18 @@ impl Engine {
             None
         } else {
             self.pinch.update(hand, self.settings.pinch, dt)
+        };
+        let scrolls = matches!(finger, Some(Finger::Middle | Finger::Ring));
+        let wanders = scrolls
+            && self
+                .scroll
+                .is_some_and(|s| !s.down && hand.moved_from(s.rest) > WANDERS);
+        let finger = if wanders {
+            self.pinch.let_go(hand);
+            self.scroll = None;
+            None
+        } else {
+            finger
         };
         let wanted = match finger {
             Some(_) => None,
@@ -635,13 +668,14 @@ impl Engine {
         }
 
         // `event` covers the frame that ends a touch: it has to end where it was.
-        let frozen = self.touch.is_some()
+        let busy = self.touch.is_some()
             || event != Event::None
             || finger.is_some()
-            || !points
             || !self.awake
-            || self.is_closing(hand, time)
             || holding.is_some_and(|h| h.progress >= FREEZE_AT);
+        // A hidden finger looks bent, as if it was about to pinch. If it was, it is busy soon.
+        let frozen = busy || !points || self.is_closing(hand, time);
+        self.lapsed = wanders || (!busy && (self.lapsed || !self.frozen));
         let step = pointer - self.pointed.replace(pointer).unwrap_or(pointer);
         if frozen {
             self.frozen = true;
@@ -698,6 +732,7 @@ impl Engine {
             start: self.cursor,
             finger: self.cursor,
             center: hand.center(),
+            rest: hand.center(),
             down: false,
         });
         let moved = hand.moved_from(s.center);
@@ -728,6 +763,7 @@ impl Engine {
                 let from = WHEEL_FLING_FROM / WHEEL_GAIN;
                 fling = on_screen(speed.clamp(from, FLING_MAX / WHEEL_GAIN));
                 s.down = false;
+                s.rest = s.center;
                 Event::Up
             }
         };

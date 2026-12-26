@@ -942,6 +942,49 @@ fn moving_the_grip_does_not_scroll() {
     assert_eq!(p.events(), []);
 }
 
+/// While pointing, the thumb may lie near the middle finger. That looks like the grip for scrolling, and
+/// once made the cursor stand still for as long as it lasted.
+#[test]
+fn a_grip_that_travels_is_pointing() {
+    let away = CENTER + Vec2::new(0.12, -0.08);
+    let mut p = Player::new();
+    point(&mut p);
+    let start = p.log.last().unwrap().cursor;
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
+    let near = CENTER + Vec2::new(0.03, 0.0);
+    p.slide(Shape::MiddlePinch, CENTER, near, 10);
+    let still = p.log.last().unwrap().cursor;
+    assert!(still.distance(start) < 0.05, "{start:?} {still:?}");
+    p.slide(Shape::MiddlePinch, near, away, 10);
+    let end = p.hold(Shape::MiddlePinch, away, 0.5).cursor;
+    assert!(end.distance(start) > 0.2, "{start:?} {end:?}");
+    assert_eq!(p.events(), []);
+    // Made anew, the grip scrolls again.
+    p.morph(Shape::MiddlePinch, Shape::Point, CENTER, 6);
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 6);
+    p.hold(Shape::MiddlePinch, CENTER, 0.3);
+    wheel(&mut p, Shape::MiddlePinch, ramp(1.0, 0.0), 0.3);
+    assert_eq!(directions(&p), [-1.0]);
+}
+
+/// Something covers the finger, or it is blurred, while the hand goes on.
+#[test]
+fn a_finger_hidden_for_a_moment_leaves_no_distance_behind() {
+    let to = CENTER + Vec2::new(0.1, -0.1);
+    let mut last = vec![];
+    for hidden in [Shape::Point, Shape::Fist] {
+        let mut p = Player::new();
+        point(&mut p);
+        let (a, b) = (CENTER.lerp(to, 0.3), CENTER.lerp(to, 0.9));
+        p.slide(Shape::Point, CENTER, a, 4);
+        p.slide(hidden, a, b, 5);
+        p.slide(Shape::Point, b, to, 2);
+        last.push(p.hold(Shape::Point, to, 0.35).cursor);
+        assert_eq!(p.events(), []);
+    }
+    assert!(last[0].distance(last[1]) < 0.03, "{last:?}");
+}
+
 /// An app icon of 60 dp, `dx` screen widths right of the middle.
 fn icon(dx: f32) -> Target {
     let half = Vec2::new(0.073, 0.073 * 1080.0 / 2400.0);

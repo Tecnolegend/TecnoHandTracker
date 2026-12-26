@@ -247,6 +247,14 @@ impl PinchDetector {
         Some(finger)
     }
 
+    /// The grip was a mistake. It counts again once the fingers have been apart.
+    pub fn let_go(&mut self, hand: &Hand) {
+        *self = Self {
+            widest: [hand.index_pinch(), hand.middle_pinch(), hand.ring_pinch()],
+            ..Self::default()
+        };
+    }
+
     pub fn is_held(&self) -> bool {
         self.held.is_some()
     }
