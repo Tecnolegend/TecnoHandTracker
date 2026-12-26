@@ -15,7 +15,7 @@
 cursor, pinch to tap, curl a finger to scroll, hold up a sign to go back or pause a video. It uses the normal front camera and
 works over your apps: YouTube, Chrome, recipes, slides, your home screen. No extra device, no account, no internet.
 
-### [Download the APK (beta, 40 MB)](https://github.com/Tecnolegend/TecnoHandTracker/releases/download/v0.6.4-beta/TecnoHandTracker-0.6.4-beta.apk)
+### [Download the APK (beta, 40 MB)](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.4-beta.apk)
 
 This is a **beta**: it works on the phone it was tested on, but expect rough edges, and please
 [report what goes wrong](https://github.com/Tecnolegend/TecnoHandTracker/issues).
@@ -30,7 +30,7 @@ You need Android 11 or newer, a 64-bit phone with a front camera, and about five
 
 <p align="center"><img src="docs/images/install.png" alt="Four steps to install TecnoHandTracker: download the APK, turn Play Protect scanning off if it blocks the app, allow restricted settings in App info, turn on the accessibility service" width="100%"></p>
 
-**1. Download.** On your phone, tap [Download the APK](https://github.com/Tecnolegend/TecnoHandTracker/releases/download/v0.6.4-beta/TecnoHandTracker-0.6.4-beta.apk) and open the file. If Android asks, allow your browser to install
+**1. Download.** On your phone, tap [Download the APK](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.4-beta.apk) and open the file. If Android asks, allow your browser to install
 unknown apps, then go back.
 
 **2. If Play Protect blocks it.** Google Play Protect stops apps from outside the Play Store that use the accessibility service,
@@ -56,7 +56,7 @@ The names can differ a little from phone to phone. Only download the app from th
 <details>
 <summary><b>Check the file, update, or remove the app</b></summary>
 
-- **Check:** each [release](https://github.com/Tecnolegend/TecnoHandTracker/releases) lists the SHA-256 of its APK. Compare it with `sha256sum TecnoHandTracker-0.6.4-beta.apk`.
+- **Check:** the [download page](download/README.md) lists the SHA-256 of the APK. Compare it with `sha256sum TecnoHandTracker-0.6.4-beta.apk`.
 - **From a computer:** `adb install TecnoHandTracker-0.6.4-beta.apk`
 - **Update:** install the newer APK over the old one, your settings stay. The app never updates itself, because it cannot go online.
 - **"App not installed":** an older test version is still there. Remove it first, this is needed only once.
@@ -173,7 +173,7 @@ measured, rebuilt as a test and then fixed. Read the whole story: **[how TecnoHa
 **Does it react when I only talk with my hands?** A sign has to be held still for a moment, and the presenting mode switches
 most signs off. A fist for two seconds pauses it.
 
-**Is it in the Play Store?** No. You get it from the [releases](https://github.com/Tecnolegend/TecnoHandTracker/releases) on this page.
+**Is it in the Play Store?** No. You get it from the [download page](download/README.md) here.
 
 **Why does Play Protect warn about it?** Because it uses the accessibility service and does not come from the Play Store. Scam apps use the same
 service to steal, so Google blocks all of them. This app has no internet permission, so it has no way to send anything anywhere, and you can read its

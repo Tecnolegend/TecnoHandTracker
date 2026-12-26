@@ -87,8 +87,8 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 2. `python3 scripts/notices.py` if a dependency changed.
 3. All tests, then `./gradlew lintRelease assembleRelease` with `keystore.properties` in place. Always the same key: with another one
    nobody can update.
-4. Tag `v<version>` and a GitHub release with the APK and its SHA-256. The download links in `README.md` and `docs/index.html` name
-   the version, so change them too. While it is a beta, mark the release as a pre-release.
+4. Tag `v<version>` and a GitHub release with the APK and its SHA-256. The APK also lies in `download/`, which `README.md` and `docs/index.html`
+   link to: replace it with its checksum and change the links. Every version adds 40 MB to the history, so only for real releases. While it is a beta, mark the release as a pre-release.
 
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
