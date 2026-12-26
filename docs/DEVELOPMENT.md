@@ -88,7 +88,7 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 3. All tests, then `./gradlew lintRelease assembleRelease` with `keystore.properties` in place. Always the same key: with another one
    nobody can update.
 4. Tag `v<version>` and a GitHub release with the APK and its SHA-256. The APK also lies in `download/`, which `README.md` and `docs/index.html`
-   link to: replace it with its checksum and change the links. Every version adds 40 MB to the history, so only for real releases. While it is a beta, mark the release as a pre-release.
+   link to: replace it with its checksum and change the links. Every version adds 43 MB to the history, so only for real releases. While it is a beta, mark the release as a pre-release.
 
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
@@ -98,7 +98,8 @@ whole picture; the original keeps the first one. Score 90.3 (84.5), steps and ti
 signs 223 to 266 hands found (48 to 169), other checks equal or slightly better. As the only finder it lost unusual hands in good light.
 The disk was full during one check, and cut-off photo files gave numbers that were too low: look at `df` first, and compare a new
 baseline with the published one.
-All Rust tests and lint pass. Device tests on the Android 15 emulator: running, not finished yet. No APK of it yet, not tried on a phone.
+All Rust tests and lint pass, device tests on the Android 15 emulator 48 of 48. The release build runs there with the camera on. Not tried on a phone.
+Before the device tests, uninstall a release build from the emulator: the test build has another signature, is refused, and nothing runs.
 
 0.6.4-beta: first public release. Same tracking as 0.6.3; signed with the release key, license texts inside the APK (`licenses.txt`).
 All Rust tests and lint pass. The release build on the Android 15 emulator, by hand: installs, first pages, service on, camera and analyzer
