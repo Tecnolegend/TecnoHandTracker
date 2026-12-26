@@ -11,6 +11,7 @@ endorse it. The full license texts are inside the APK (`assets/licenses.txt`) an
 |---|---|---|
 | `app/src/main/assets/hand_landmarker.task` | Hand models of [MediaPipe](https://github.com/google-ai-edge/mediapipe), Copyright The MediaPipe Authors. Changed only in how the package file starts | Apache License 2.0 |
 | `app/src/main/assets/hand_points_compact.tflite` | The same hand model, changed: made smaller (8 bits), then trained further, also with hand photos of HaGRID | Apache License 2.0 for MediaPipe's part. The HaGRID terms below for whatever counts as adapted from HaGRID |
+| `rust/analyzer/src/dark_finder.tflite` | The part of the same package that finds the palm, changed: trained further for poor light with hand photos of HaGRID | Apache License 2.0 for MediaPipe's part. The HaGRID terms below for whatever counts as adapted from HaGRID |
 | `rust/core/src/shapes.bin` | Trained with annotations of [HaGRIDv2](https://github.com/hukenovs/hagrid), changed: turned, mirrored, stretched and shaken | The HaGRID terms below for whatever counts as adapted from HaGRID |
 | `rust/bench/hands.bin`, `app/src/androidTest/assets/*.jpg` | Test photos of MediaPipe, cut out. Not in the APK | Apache License 2.0 |
 

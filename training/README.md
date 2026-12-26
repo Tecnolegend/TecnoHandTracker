@@ -112,6 +112,23 @@ pictures of the test hand. No pictures are in this repository.
 
 A smaller model for 160 pixels was trained for four hours and given up: 5.1 % of a palm off in good light instead of 1.8.
 
+## Finding the hand in poor light (0.6.5)
+
+`finder/` has the scripts as they were run. The network that finds the palm (192 pixels, first part of `hand_landmarker.task`) learned to
+say about a dark, grainy or backlit copy of a picture what the original says about the bright one, so no labels were needed.
+The result is `rust/analyzer/src/dark_finder.tflite`.
+
+1. `get.py`: 50,380 whole photos of people with hands (HaGRID), without the 625 test photos (checked by content; the same people may
+   appear in other photos). 600 were kept out to watch the training
+2. `train.py`: 20 and 85 minutes on 4 cores. A third of the copies stays bright, a third is dark, a third has a window behind the hand.
+   Where the original finds nothing, the network learns to stay quiet
+3. `net.py` writes the weights back to the same places of the file, so size and speed stay the same
+
+**It does not replace the original.** Alone it found only 70.3 % of the 846 CMU hands instead of 76.5 %. So the original looks first, and this
+one takes the second look at the whole picture, the one with bright shadows. That was the best of five ways, chosen with the
+photos and scenes of the benchmark. Other ways: it takes every look but the first (about the same, but in "Everything at once" it settled
+on something else than the hand), without bright shadows (a little worse), alone (above).
+
 ## Tried and left out
 
 - 0.6.3: 110 minutes more for the compact model, with 24,065 more hands, a fifth of each step tilted up to 50 degrees and stretched, taught

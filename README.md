@@ -124,8 +124,8 @@ the next picture, take a screenshot or lock the phone.
 ## How well it works
 
 The hand is found by the **Tecno Analyzer**, written in Rust, with the **TecnoAi** models. In
-[the open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **84.5 of 100**, Google's MediaPipe 48.6 in
-its standard Python version. On 846 real photos marked by people it is 50.1 against 47.2. The bad results are listed there, too. On a
+[the open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **90.3 of 100** in 0.6.5, which is still being tested (84.5 in 0.6.4, the download), Google's MediaPipe 48.6 in
+its standard Python version. On 846 real photos marked by people it is 50.4 against 47.2. The bad results are listed there, too. On a
 4 GB phone (Infinix Smart 10 Plus), version 0.5.0:
 
 | | |
@@ -135,7 +135,7 @@ its standard Python version. On 846 real photos marked by people it is 50.1 agai
 | Cursor is on the icon you point at | 92 % of the time |
 | Hand signs recognized, in photos of 4,107 people it never saw | 97 to 99 % |
 
-What it cannot do well yet: very dark rooms, very fast hands, a bright window behind you, hands tilted far towards the camera, two hands at once. It also uses battery, on that
+What it cannot do well yet: very fast hands, very dark rooms and a bright window behind you (better since 0.6.5, but not solved), hands tilted far towards the camera, two hands at once. It also uses battery, on that
 phone about 0.7 to 1 watt for the tracking, and the camera on top. It was tried on one real phone and on Android 11 and 15 emulators. The modes and the four signs three
 fingers, horns, phone sign and thumb down are new in 0.6.0 and still wait for their first test on a real phone. How much it helps people with a disability
 has not been studied; if you can tell us, please open an issue.
@@ -152,7 +152,7 @@ flowchart LR
 |---|---|
 | **Kotlin** | Talks to Android: camera, cursor above other apps, touches |
 | **Rust** | Everything that thinks: hand analyzer, finger follower, gestures, and all the screens |
-| **TecnoAi** | Small AI models, 16 MB together. The signs were trained with 1.3 million hands of 64,000 people |
+| **TecnoAi** | Small AI models, 19 MB together. The signs were trained with 1.3 million hands of 64,000 people |
 | **Tests** | 42 painted scenes, 1,836 real photos and 48 tests on Android emulators |
 
 The first version lost the hand in poor light, dragged when it should click and did not stop scrolling. Each problem was filmed or

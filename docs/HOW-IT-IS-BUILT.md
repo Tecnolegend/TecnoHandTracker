@@ -33,7 +33,7 @@ models, partly trained further, through LiteRT, but cuts out, follows and checks
 | Android | Kotlin 2.5, CameraX 1.7 | Camera, permissions, cursor above other apps, touches, notification |
 | Bridge | JNI, one call per picture, shared buffers | Passes pictures and results without making garbage |
 | Tecno Analyzer | Rust, LiteRT 2.4.2 | Finds the hand, places 21 points, second look when unsure |
-| TecnoAi | Three small models, 16 MB together | Exact points, compact points for slower phones, hand signs |
+| TecnoAi | Four small models, 19 MB together | Exact points, compact points for slower phones, finding a hand in poor light, hand signs |
 | Core | Rust, no Android in it | Follows the finger, smooths, recognizes gestures, keeps settings |
 | Screens | Rust, egui on OpenGL | Guide, modes, settings, calibration, benchmark |
 
@@ -74,6 +74,7 @@ named in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 | 0.5 | New look for every screen |
 | 0.6 | Modes for cooking, videos and slides, four more signs, better sight in the dark, signs from every side |
 | 0.6.4 beta | First public release |
+| 0.6.5 beta | A second finder, trained for the dark and for windows behind the hand |
 
 ## Build it yourself
 

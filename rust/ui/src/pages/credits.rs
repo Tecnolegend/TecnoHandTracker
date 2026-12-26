@@ -11,7 +11,7 @@ const CREDITS: [(&str, &str); 4] = [
     ),
     (
         "What TecnoAi builds on",
-        "Hand points: the hand models of MediaPipe by Google, Apache License 2.0. The compact model is a changed version of them.\n\nHand signs: trained by us with changed annotations of HaGRIDv2 by Alexander Kapitanov and others, github.com/hukenovs/hagrid, under a variant of CC BY-SA 4.0 that is linked there.",
+        "Hand points: the hand models of MediaPipe by Google, Apache License 2.0. The compact model and the one for poor light are changed versions of them, trained further with photos of HaGRID.\n\nHand signs: trained by us with changed annotations of HaGRIDv2 by Alexander Kapitanov and others, github.com/hukenovs/hagrid, under a variant of CC BY-SA 4.0 that is linked there.",
     ),
     (
         "Software inside",

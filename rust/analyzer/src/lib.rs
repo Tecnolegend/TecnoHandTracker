@@ -19,6 +19,8 @@ use tht_core::Vec2;
 use tht_core::grain::{Cleaner, Picture};
 use tht_core::landmark::COUNT;
 
+/// The first model, trained further by us for poor light, see `training/finder`.
+const DARK_FINDER: &[u8] = include_bytes!("dark_finder.tflite");
 /// Side of the picture the first model takes. The second one says it itself.
 const FINDER: usize = 192;
 /// Palm positions the first model judges.
@@ -49,6 +51,8 @@ pub struct Found {
 
 pub struct Analyzer {
     finder: Model,
+    /// The same network, trained further for poor light.
+    dark_finder: Model,
     points: Model,
     /// Side of the picture the second model takes.
     side: usize,
@@ -85,6 +89,13 @@ impl Analyzer {
             finder: Model::new(
                 runtime,
                 finder,
+                threads,
+                &[1, f, f, 3],
+                &[&[1, places, PER_PLACE as i32], &[1, places, 1]],
+            )?,
+            dark_finder: Model::new(
+                runtime,
+                DARK_FINDER,
                 threads,
                 &[1, f, f, 3],
                 &[&[1, places, PER_PLACE as i32], &[1, places, 1]],
@@ -183,16 +194,20 @@ impl Analyzer {
         let cut = Picture::new(&self.cut, FINDER, FINDER, FINDER * 4).expect("right size");
         self.grain = self.cleaner.clean(cut, &mut self.clean[..size]);
         // A hand in front of a window or at night is nearly black. The other look at the whole picture
-        // has bright shadows; not every one, because that washes out hands in good light.
-        if self.missed % 4 == 2 {
+        // has bright shadows and a finder that knows them. The first look stays as it is: in good
+        // light the original finder sees more unusual hands.
+        let finder = if self.missed % 4 == 2 {
             for v in &mut self.clean[..size] {
                 *v = self.lift[usize::from(*v)];
             }
-        }
-        fill(self.finder.input(), &self.clean[..size]);
+            &mut self.dark_finder
+        } else {
+            &mut self.finder
+        };
+        fill(finder.input(), &self.clean[..size]);
         self.looks += 1;
-        self.finder.run()?;
-        let (places, scores) = (self.finder.output(0), self.finder.output(1));
+        finder.run()?;
+        let (places, scores) = (finder.output(0), finder.output(1));
         let limit = -(1.0 / PALM - 1.0f32).ln();
         let mut best = (limit, None);
         for (i, score) in scores.iter().enumerate() {

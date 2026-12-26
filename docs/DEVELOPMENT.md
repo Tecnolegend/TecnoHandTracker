@@ -93,6 +93,13 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
 ## Status
+0.6.5-beta: a second finder for poor light (`rust/analyzer/src/dark_finder.tflite`, made in `training/finder`). It takes the second look at the
+whole picture; the original keeps the first one. Score 90.3 (84.5), steps and time per picture as before. In 300 dark or backlit photos of
+signs 223 to 266 hands found (48 to 169), other checks equal or slightly better. As the only finder it lost unusual hands in good light.
+The disk was full during one check, and cut-off photo files gave numbers that were too low: look at `df` first, and compare a new
+baseline with the published one.
+All Rust tests and lint pass. Device tests on the Android 15 emulator: running, not finished yet. No APK of it yet, not tried on a phone.
+
 0.6.4-beta: first public release. Same tracking as 0.6.3; signed with the release key, license texts inside the APK (`licenses.txt`).
 All Rust tests and lint pass. The release build on the Android 15 emulator, by hand: installs, first pages, service on, camera and analyzer
 running. The 48 device tests belong to the debug build and were last run on 0.6.3. Not tried on a phone yet.
