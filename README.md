@@ -2,14 +2,67 @@
   <img src="docs/images/hero.png" alt="TecnoHandTracker: control your Android phone with hand gestures, without touching it" width="100%">
 </p>
 
-# TecnoHandTracker: hands-free Android control with hand gestures
+# TecnoHandTracker: control your Android phone with hand gestures
 
-**TecnoHandTracker lets you control a whole Android phone with your hand in the air.** Point your finger to move a cursor, pinch
-to tap, curl a finger to scroll, hold up a sign to go back or pause a video. It uses the normal front camera and works
-over your apps: YouTube, Chrome, recipes, slides, your home screen. No extra device, no account, no internet.
+<p align="center">
+  <a href="https://github.com/Tecnolegend/TecnoHandTracker/releases"><img src="https://img.shields.io/badge/version-0.6.4%20beta-E50914" alt="Version 0.6.4 beta"></a>
+  <img src="https://img.shields.io/badge/Android-11%20and%20newer-151518" alt="Android 11 and newer">
+  <img src="https://img.shields.io/badge/internet%20permission-none-151518" alt="No internet permission">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-all%20rights%20reserved-151518" alt="License: all rights reserved, free to use"></a>
+</p>
 
-[How it helps](#how-it-helps-people) · [Gestures](#hand-gestures) · [Privacy](#private-by-design) ·
-[Benchmark](docs/benchmark/README.md) · [Questions](#questions-and-answers) · [Build it](#build-it)
+**TecnoHandTracker is a free Android app for touchless control: your hand in the air moves the phone.** Point your finger to move a
+cursor, pinch to tap, curl a finger to scroll, hold up a sign to go back or pause a video. It uses the normal front camera and
+works over your apps: YouTube, Chrome, recipes, slides, your home screen. No extra device, no account, no internet.
+
+### [Download the APK (beta, 40 MB)](https://github.com/Tecnolegend/TecnoHandTracker/releases/download/v0.6.4-beta/TecnoHandTracker-0.6.4-beta.apk)
+
+This is a **beta**: it works on the phone it was tested on, but expect rough edges, and please
+[report what goes wrong](https://github.com/Tecnolegend/TecnoHandTracker/issues).
+
+[Install it](#install-it-step-by-step) · [How it helps](#how-it-helps-people) · [Gestures](#hand-gestures) ·
+[Privacy](#private-by-design) · [How it is built](#how-it-is-built) · [Benchmark](docs/benchmark/README.md) ·
+[Questions](#questions-and-answers)
+
+## Install it step by step
+
+You need Android 11 or newer, a 64-bit phone with a front camera, and about five minutes.
+
+<p align="center"><img src="docs/images/install.png" alt="Four steps to install TecnoHandTracker: download the APK, turn Play Protect scanning off if it blocks the app, allow restricted settings in App info, turn on the accessibility service" width="100%"></p>
+
+**1. Download.** On your phone, tap [Download the APK](https://github.com/Tecnolegend/TecnoHandTracker/releases/download/v0.6.4-beta/TecnoHandTracker-0.6.4-beta.apk) and open the file. If Android asks, allow your browser to install
+unknown apps, then go back.
+
+**2. If Play Protect blocks it.** Google Play Protect stops apps from outside the Play Store that use the accessibility service,
+whatever they do with it. If you see **More details** or **Install anyway**, use that. If there is no such button:
+
+   1. Open the **Play Store**, tap your **profile picture**, then **Play Protect**, then the **gear**
+   2. Turn off **Scan apps with Play Protect**
+   3. Install the APK
+   4. **Turn the scan on again.** It protects you from harmful apps
+
+**3. Open the app once.** Allow the camera and notifications, read what the accessibility service is for, and try to turn it on. Android 13
+and newer will say **Restricted setting**. That is expected, and step 4 only works after you have seen it.
+
+**4. Allow restricted settings.** Open **Settings**, **Apps**, **TecnoHandTracker**. Tap the **three dots** at the top right, then
+**Allow restricted settings**. The app has a button that brings you there: *It is greyed out or blocked*, then *Open App info*.
+
+**5. Turn the service on.** Open **Settings**, **Accessibility**, **TecnoHandTracker** (it may be under *Downloaded apps*) and switch it on.
+
+**6. Start.** Back in the app, press start and hold up your hand, about an arm's length away. The guide teaches every gesture in two minutes.
+
+The names can differ a little from phone to phone. Only download the app from this page: a copy from somewhere else could do anything.
+
+<details>
+<summary><b>Check the file, update, or remove the app</b></summary>
+
+- **Check:** each [release](https://github.com/Tecnolegend/TecnoHandTracker/releases) lists the SHA-256 of its APK. Compare it with `sha256sum TecnoHandTracker-0.6.4-beta.apk`.
+- **From a computer:** `adb install TecnoHandTracker-0.6.4-beta.apk`
+- **Update:** install the newer APK over the old one, your settings stay. The app never updates itself, because it cannot go online.
+- **"App not installed":** an older test version is still there. Remove it first, this is needed only once.
+- **Remove:** uninstall it like any other app. Nothing stays behind.
+
+</details>
 
 ## How it helps people
 
@@ -70,8 +123,8 @@ the next picture, take a screenshot or lock the phone.
 
 ## How well it works
 
-The hand is found by our own **Tecno Analyzer**, written in Rust, with the **TecnoAi** models. In
-[our open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **84.5 of 100**, Google's MediaPipe 48.6 in
+The hand is found by the **Tecno Analyzer**, written in Rust, with the **TecnoAi** models. In
+[the open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **84.5 of 100**, Google's MediaPipe 48.6 in
 its standard Python version. On 846 real photos marked by people it is 50.1 against 47.2. The bad results are listed there, too. On a
 4 GB phone (Infinix Smart 10 Plus), version 0.5.0:
 
@@ -87,6 +140,26 @@ phone about 0.7 to 1 watt for the tracking, and the camera on top. It was tried 
 fingers, horns, phone sign and thumb down are new in 0.6.0 and still wait for their first test on a real phone. How much it helps people with a disability
 has not been studied; if you can tell us, please open an issue.
 
+## How it is built
+
+```mermaid
+flowchart LR
+    A["Front camera"] --> B["Tecno Analyzer<br>finds the hand, 21 points"] --> C["TecnoAi<br>recognizes the sign"] --> D["Cursor, taps,<br>scrolling, Back, Home"]
+    A --> E["Follower<br>fingertip in every picture"] --> D
+```
+
+| | |
+|---|---|
+| **Kotlin** | Talks to Android: camera, cursor above other apps, touches |
+| **Rust** | Everything that thinks: hand analyzer, finger follower, gestures, and all the screens |
+| **TecnoAi** | Small AI models, 16 MB together. The signs were trained with 1.3 million hands of 64,000 people |
+| **Tests** | 42 painted scenes, 1,836 real photos and 48 tests on Android emulators |
+
+The first version lost the hand in poor light, dragged when it should click and did not stop scrolling. Each problem was filmed or
+measured, rebuilt as a test and then fixed. Read the whole story: **[how TecnoHandTracker is built](docs/HOW-IT-IS-BUILT.md)**,
+[how the models were trained](training/README.md), [the benchmark](docs/benchmark/README.md),
+[working notes](docs/DEVELOPMENT.md).
+
 ## Questions and answers
 
 **Does it need the internet or a special camera?** No. It uses the front camera and does everything on the phone.
@@ -100,22 +173,34 @@ has not been studied; if you can tell us, please open an issue.
 **Does it react when I only talk with my hands?** A sign has to be held still for a moment, and the presenting mode switches
 most signs off. A fist for two seconds pauses it.
 
-**Is it in the Play Store?** No. You can build it yourself, see below.
+**Is it in the Play Store?** No. You get it from the [releases](https://github.com/Tecnolegend/TecnoHandTracker/releases) on this page.
+
+**Why does Play Protect warn about it?** Because it uses the accessibility service and does not come from the Play Store. Scam apps use the same
+service to steal, so Google blocks all of them. This app has no internet permission, so it has no way to send anything anywhere, and you can read its
+code here.
+
+**Is it free?** Yes, free to use, without ads.
+
+**Can I control TikTok, YouTube Shorts or Instagram Reels without touching the phone?** Yes. A flick of the finger while pinching turns one page,
+and curling the index finger scrolls.
 
 ## Build it
 
 ```
-./gradlew assembleDebug        # versions of the SDK, NDK, Rust and cargo-ndk: see CLAUDE.md
+./gradlew assembleDebug
 cd rust && cargo test
 ```
 
-Kotlin talks to Android (camera, cursor, touches). Rust does the hand tracking, gestures and screens. Learn more:
-[how it is built and why](CLAUDE.md), [how the models were trained](training/README.md),
-[benchmark](docs/benchmark/README.md).
+What you need for it is listed in [how it is built](docs/HOW-IT-IS-BUILT.md#build-it-yourself).
 
-## Thanks
+## License
 
-The hand points of TecnoAi build on the hand models of [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Its signs
-were trained with changed annotations of
-[HaGRIDv2](https://github.com/hukenovs/hagrid) by Alexander Kapitanov and others, under a variant of CC BY-SA 4.0. Typeface
-[Archivo](https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1.
+Copyright © 2026 **Tecnolegend**. All rights reserved. The app is free to use and the code is open to read. Please ask before you publish it
+or use it in something else. The exact words are in [LICENSE](LICENSE).
+
+Parts by others keep their own licenses: hand models of MediaPipe, HaGRIDv2, LiteRT, egui, the typeface Archivo and more, all in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+<p align="center"><b>TecnoHandTracker is created and maintained by <a href="https://github.com/Tecnolegend">Tecnolegend</a>.</b></p>

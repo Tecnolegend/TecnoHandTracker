@@ -13,7 +13,7 @@ pub enum Wheel {
     End(f32),
 }
 
-/// Finger movement that starts a stroke, in units of [`crate::Hand::index_reach`]. The smallest curls of the owner
+/// Finger movement that starts a stroke, in units of [`crate::Hand::index_reach`]. The smallest curls filmed
 /// are 0.18.
 const START: f32 = 0.13;
 /// A curl is at least this fast, per second. Slower is a hand that relaxes.

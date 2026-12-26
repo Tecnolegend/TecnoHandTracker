@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import java.util.Properties
 import javax.inject.Inject
 
 plugins {
@@ -10,6 +11,10 @@ val pinnedNdk = "28.2.13676358"
 // Phone builds are arm64 only. CI passes -Pabis=x86_64 for the emulator.
 val requestedAbis = providers.gradleProperty("abis").orElse("arm64-v8a").map { it.split(",") }
 
+// The release key stays outside the repository. Without this file the release APK is built unsigned.
+val releaseKey = rootProject.file("keystore.properties").takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+
 android {
     namespace = "com.tecnolegend.tecnohandtracker"
     compileSdk = 37
@@ -20,10 +25,25 @@ android {
         applicationId = "com.tecnolegend.tecnohandtracker"
         minSdk = 30
         targetSdk = 37
-        versionCode = 25
-        versionName = "0.6.3"
+        versionCode = 26
+        versionName = "0.6.4-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += requestedAbis.get() }
+    }
+
+    signingConfigs {
+        releaseKey?.let { key ->
+            create("release") {
+                storeFile = file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release { signingConfig = signingConfigs.findByName("release") }
     }
 
     buildFeatures { aidl = true }

@@ -48,7 +48,7 @@ class GlideTest {
         assertTrue("$moving", moving.all { it > 2f && it < 8f }) // 5 px per refresh is ideal.
     }
 
-    /** What the owner's phone does: about 12 positions per second. */
+    /** What the test phone does: about 12 positions per second. */
     @Test
     fun aSlowCameraDoesNotMakeItJumpAndStop() {
         play(2.0, camera = 12.0) { (it * 600).toFloat() }
@@ -61,7 +61,7 @@ class GlideTest {
         assertTrue("$jerk", jerk < 3.5f) // 2.7 when written. Before the spring it was 12.
     }
 
-    /** The owner's recording of 0.4.4: the speed of the cursor pulsed with every camera picture. */
+    /** A recording of 0.4.4: the speed of the cursor pulsed with every camera picture. */
     @Test
     fun picturesThatComeUnevenlyDoNotShow() {
         play(4.0, late = { it * 7 % 5 * 0.003 }) { t -> (300 - 300 * cos(PI * t)).toFloat() }

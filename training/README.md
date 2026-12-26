@@ -11,7 +11,7 @@ computer, once. The app learns nothing on the phone and sends nothing anywhere.
 Kvanchiani, Aleksandr Nagaev and others, under a
 [variant of CC BY-SA 4.0](https://github.com/hukenovs/hagrid/blob/master/license/en_us.pdf).
 Only the annotations are used (719 MB): 1.3 million hands of 64,000 people. The app has to credit
-the data. Check the share-alike terms before publishing the app.
+the data. See `THIRD_PARTY_NOTICES.md`.
 
 Changed: the points were stretched to the shape of the picture, turned a little, mirrored and
 shaken. The annotations do not say what shape a picture has. `prep.py` estimates it for each person
@@ -54,7 +54,7 @@ So it is better when the points shake and about the same when they do not.
 | palm | 64 of 66 | 62 of 66 |
 | half open hand taken for a palm | 56 of 64 | 0 of 64 |
 
-Since 0.4.0 it is also trained with the points of 23 photos of the owner's hand, each turned, blurred and darkened many times
+Since 0.4.0 it is also trained with the points of 23 photos of the test hand, each turned, blurred and darkened many times
 (`own.npz` with the points P, the shape Y and the photo K; an eighth argument leaves photos out). Before, a thumb up with
 a bent hand was never recognized and a straight one in 75 %; now 98 and 100 %. A network that had not seen the straight one
 got it right in 100 %. `compare.py` on the people who were not in the training, limit 0.88:
@@ -94,13 +94,13 @@ of before, other signs taken for one 0.145 % (0.136). Whole chain on 60 labelled
 
 The first makes the 8-bit model, the second trains its last layers again so that the points agree with
 the exact model. Without that, touching fingertips seem far apart. The crops used were 1,290 of
-MediaPipe's test photos, turned, mirrored and darkened, and 1,263 of the owner's hand.
+MediaPipe's test photos, turned, mirrored and darkened, and 1,263 of the test hand.
 
 ### Low light (0.6.1)
 
 `low_light/` has the scripts as they were run, with short names and fixed folders, meant as a record more than a tool. `ds/all.pkl` holds
 23,878 photos of hands (HaGRID) with the points the exact model finds on the bright photo, 5,780 pictures without a hand, and
-pictures of the owner's hand. No pictures are in this repository.
+pictures of the test hand. No pictures are in this repository.
 
 1. `convert.py`: the exact model as arrays; the network in `net.py` gives the same numbers
 2. `train.py 224 112 big.npz low.npz 1 1e-4`: 7,000 rounds on darkened, blurred, covered and backlit copies, 112 minutes on 4 cores

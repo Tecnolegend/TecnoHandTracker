@@ -1047,7 +1047,7 @@ fn auto_aim_prefers_the_smaller_of_two() {
     }
 }
 
-/// Seen in the owner's video: pointing with an open hand froze the cursor for seconds.
+/// Seen in a test video: pointing with an open hand froze the cursor for seconds.
 #[test]
 fn a_hold_that_has_fired_lets_the_cursor_move_again() {
     let mut p = Player::new();
@@ -1353,7 +1353,7 @@ fn a_hand_raised_in_the_scroll_grip_scrolls_without_pointing_first() {
     assert!(p.events().contains(&Event::Down), "{:?}", p.story());
 }
 
-/// Measured on the owner's clicks: thumb and index finger sink by a third of a palm while they are
+/// Measured on filmed clicks: thumb and index finger sink by a third of a palm while they are
 /// together, and the hand itself hardly moves.
 #[test]
 fn a_click_near_the_camera_is_not_a_drag() {
@@ -1424,7 +1424,7 @@ fn gripping(curl: f32, grip: usize, fold: f32, tilt: f32) -> Hand {
     Hand::from_camera(&points, 1000.0, 1000.0, tht_core::Rotation::Deg0, false).with_space(&space)
 }
 
-/// The owner's hand in daily use, unlike in the first films: the gripping finger is bent and the
+/// A hand in daily use, unlike in the first films: the gripping finger is bent and the
 /// hand leans forwards or backwards. The app then did not scroll at all.
 #[test]
 fn a_bent_or_tilted_hand_scrolls_too() {
@@ -1476,7 +1476,7 @@ fn claw() -> Hand {
     pose::place(&points, CENTER, PALM)
 }
 
-/// Filmed: the owner relaxed the hand between two gestures and the app held a drag for 3 seconds.
+/// Filmed: the hand relaxed between two gestures and the app held a drag for 3 seconds.
 #[test]
 fn a_relaxed_hand_neither_clicks_nor_drags() {
     let mut p = Player::new();
@@ -1526,7 +1526,7 @@ fn opening_slowly_ends_a_drag() {
     assert_eq!(p.story(), [Event::Down, Event::Move, Event::Up]);
 }
 
-/// The owner wants to drag in every direction, also in a circle, not only up and sideways.
+/// Drags go in every direction, also in a circle, not only up and sideways.
 #[test]
 fn a_drag_follows_the_hand_in_a_circle() {
     for (first, then) in [((0.0, -1.0), (1.0, 0.0)), ((1.0, 0.0), (0.0, 1.0))] {

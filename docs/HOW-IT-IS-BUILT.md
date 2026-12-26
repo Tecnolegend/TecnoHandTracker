@@ -89,3 +89,7 @@ cd rust && cargo test            # every gesture test, no phone needed
 
 `./gradlew assembleRelease` signs the APK if there is a `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and
 `keyPassword`. That file and the key never belong in the repository. After changing a dependency, run `python3 scripts/notices.py`.
+
+---
+
+TecnoHandTracker is created and maintained by [Tecnolegend](https://github.com/Tecnolegend).

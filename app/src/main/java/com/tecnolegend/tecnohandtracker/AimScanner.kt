@@ -11,7 +11,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 /**
  * Finds out where the buttons and icons of the app in front are, for auto aim. Uses only their
  * position, size and whether they can be tapped. Never add anything here that uses texts or
- * descriptions: the owner allowed positions and nothing else.
+ * descriptions: positions and nothing else.
  *
  * Runs on its own thread, because a slow app answers slowly. [request] and [close] are for the main
  * thread, and [onTargets] is called there with left, top, right and bottom of each target, 0 to 1.

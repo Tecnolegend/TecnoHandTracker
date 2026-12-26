@@ -242,7 +242,7 @@ In the darkest pictures it recognized a hand in 358 of 400 before and in 391 now
 
 **What did not get better:** a sign that nobody made in "Partly covered", none before. On 300 photos of faces, 8 pictures each, it saw a
 hand in 141 pictures instead of 117, and the cursor moved in 23 instead of 24; no gesture fired. A V in near darkness and a fist in
-front of a window are still not recognized. Scrolling on the owner's recorded video: 7.8 of 8 strokes down and 8 of 8 up, before 7.9
+front of a window are still not recognized. Scrolling on a recorded video: 7.8 of 8 strokes down and 8 of 8 up, before 7.9
 and 8. This benchmark has no scroll test yet, although a wrong model can break exactly that.
 
 ## All tests of the app

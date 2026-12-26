@@ -63,7 +63,7 @@ fn main() {
                     std::array::from_fn(|i| std::array::from_fn(|c| v(COUNT * 2 + i * 3 + c)));
                 if turned {
                     space = space.map(turn);
-                    // About as large as in the owner's video.
+                    // About as large as in the test video.
                     points = space.map(|p| Vec2::new(0.5 + p[0] * 4.4, 0.5 + p[1] * 3.3));
                 }
                 let hand = Hand::from_camera(&points, 480.0, 640.0, Rotation::Deg0, true)

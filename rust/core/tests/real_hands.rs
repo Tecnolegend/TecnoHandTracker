@@ -59,7 +59,7 @@ fn real_hands_that_do_not_pinch_never_click_or_go_back() {
     }
 }
 
-/// The owner showing how scrolling should feel, filmed at 30 frames per second: thumb and middle
+/// How scrolling should feel, filmed at 30 frames per second: thumb and middle
 /// finger together, index finger moving like on a mouse wheel.
 fn play(recording: &str, settings: Settings) -> Vec<(f64, tht_core::Output)> {
     let mut engine = Engine::new(settings, 1080.0, 2400.0);
