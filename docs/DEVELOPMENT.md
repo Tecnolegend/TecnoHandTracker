@@ -94,6 +94,8 @@ Test builds (debug) have another signature, so Android wants the old app removed
 
 ## Status
 0.6.4-beta: first public release. Same tracking as 0.6.3; signed with the release key, license texts inside the APK (`licenses.txt`).
+All Rust tests and lint pass. The release build on the Android 15 emulator, by hand: installs, first pages, service on, camera and analyzer
+running. The 48 device tests belong to the debug build and were last run on 0.6.3. Not tried on a phone yet.
 
 0.6.3, hard light: the finder sees every other whole picture with brighter shadows (numbers in `docs/benchmark/README.md`). Tried and
 left out: 110 more minutes of training of the compact model with 24,000 more hands, tilted and stretched ones (all or half of the new
