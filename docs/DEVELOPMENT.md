@@ -100,6 +100,11 @@ In work after 0.6.5, not in an APK yet: two faults of the cursor, found because 
 Time on the icon, exact model: "Nearly night" 3 -> 62 %, "Everything at once" 53 -> 71 %; compact: "Partly covered" 70 -> 78 %, "Nearly
 night" 92 -> 95 %, "Very fast" 23 -> 21 %. Filmed strokes the same. APKs do not attach to a GitHub release, so they stay in `download/`.
 
+Android 15 emulator with these fixes: 47 of 48. `closeAndReopenTenTimes` found the home screen: the known restart race, this time proven by
+the log. `MainActivity.onDestroy` killed `:ui`, the app was opened 0.1 s later, and Android wrote "is removed with pending start" and dropped
+the new screen. Not caused by the cursor. Still open; opening the app once more helps. A fix needs a start screen in the main process that
+waits for the old process to end.
+
 0.6.5-beta: a second finder for poor light (`rust/analyzer/src/dark_finder.tflite`, made in `training/finder`). It takes the second look at the
 whole picture; the original keeps the first one. Score 90.3 (84.5), steps and time per picture as before. In 300 dark or backlit photos of
 signs 223 to 266 hands found (48 to 169), other checks equal or slightly better. As the only finder it lost unusual hands in good light.
