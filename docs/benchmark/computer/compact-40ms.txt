@@ -18,13 +18,13 @@ Two fingers, dim   | 100.0% 100.0%     0 |    0.9%  1.5% |       0      0     0 
 Thumb up, dim      | 100.0% 100.0%     0 |    1.7%  3.2% |       0      0     0    0.0% | yes 0.9 s, 0 wrong
 Far and dim        |  96.6%  82.8%     1 |    3.1%  6.5% |      14     66    19   93.3% | 0 wrong
 Nearly night       |  96.7%  76.7%     0 |    3.1%  9.0% |      36     86    38   75.2% | 0 wrong
-Very fast          |  62.8%  30.2%     0 |    5.4% 120.2% |     486   1170   584    3.8% | 0 wrong
+Very fast          |  62.8%  30.2%     0 |    5.4% 120.2% |     491   1170   584    3.8% | 0 wrong
 Fast and dim       |  96.0%  72.0%     0 |    3.1%  9.2% |      72    282   137   44.8% | 0 wrong
 Shaking phone      | 100.0%  93.2%     0 |    2.4%  5.6% |      32     74    41   81.9% | 0 wrong
 Window behind      |  96.6%  96.6%     0 |    1.1%  2.0% |       4     10     1  100.0% | 0 wrong
 Another hand       | 100.0%  96.6%     0 |    2.4%  4.7% |      14     46    23   98.1% | 0 wrong
-Partly covered     | 100.0%  86.7%     0 |    2.6% 110.4% |      32    211    41   66.7% | 0 wrong
-At the edge        | 100.0%  63.3%     0 |    2.7% 120.1% |      36    273    55   60.0% | 0 wrong
+Partly covered     | 100.0%  86.7%     0 |    2.6% 110.4% |      21    166    58   86.7% | 0 wrong
+At the edge        | 100.0%  63.3%     0 |    2.7% 120.1% |      32    269    46   61.9% | 0 wrong
 Lamp off and on    | 100.0%  91.5%     0 |    2.3%  5.6% |      18     55    21   94.3% | 0 wrong
 Small and quick    | 100.0%  91.7%     0 |    2.0%  5.6% |      11     49    10   97.1% | 0 wrong
 Everything at once |  96.0%  70.0%     0 |    3.6%  9.8% |      42    125    57   62.9% | 0 wrong
@@ -41,4 +41,4 @@ Tap small buttons  | 100.0% 100.0%     0 |    1.9%  3.6% |       0      0     0 
 Tap small buttons, dim | 100.0% 100.0%     0 |    1.3%  2.5% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
 Tap small buttons, far |  99.6%  79.6%     0 |    3.8%  7.3% |       0      0     0    0.0% | 11 of 11 targets, 1.31 s each, 0 wrong
 Tap icons, shaking phone | 100.0%  95.1%     0 |    2.0%  4.8% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
-Summary { score: 88.03286, precision: 75.471855, steadiness: 83.38983, usefulness: 95.42915, reliability: 100.0, reached: 62, targets: 62, target_seconds: 1.1586084, throughput: 2.163582, hard_found: 96.70862, hard_exact: 86.15682, hard_control: 73.17461, found: 99.321266, exact: 92.533936, control: 92.616486, wrong: 0, false_actions: 0, gestures: 2, all_gestures: 2, jerk: 26.481617, detect_median: 40.0, detect_p95: 80.0, follow_median: 0.276104 }
+Summary { score: 88.260605, precision: 75.471855, steadiness: 84.25612, usefulness: 95.42915, reliability: 100.0, reached: 62, targets: 62, target_seconds: 1.1586084, throughput: 2.163582, hard_found: 96.70862, hard_exact: 86.15682, hard_control: 75.0, found: 99.321266, exact: 92.533936, control: 92.616486, wrong: 0, false_actions: 0, gestures: 2, all_gestures: 2, jerk: 26.481617, detect_median: 40.0, detect_p95: 80.0, follow_median: 0.24833001 }

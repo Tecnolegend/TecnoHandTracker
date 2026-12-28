@@ -5,7 +5,7 @@
 # TecnoHandTracker: control your Android phone with hand gestures
 
 <p align="center">
-  <a href="download/README.md"><img src="https://img.shields.io/badge/version-0.6.5%20beta-E50914" alt="Version 0.6.5 beta"></a>
+  <a href="download/README.md"><img src="https://img.shields.io/badge/version-0.6.6%20beta-E50914" alt="Version 0.6.6 beta"></a>
   <img src="https://img.shields.io/badge/Android-11%20and%20newer-151518" alt="Android 11 and newer">
   <img src="https://img.shields.io/badge/internet%20permission-none-151518" alt="No internet permission">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-all%20rights%20reserved-151518" alt="License: all rights reserved, free to use"></a>
@@ -15,7 +15,7 @@
 cursor, pinch to tap, curl a finger to scroll, hold up a sign to go back or pause a video. It uses the normal front camera and
 works over your apps: YouTube, Chrome, recipes, slides, your home screen. No extra device, no account, no internet.
 
-### [Download the APK (beta, 43 MB)](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.5-beta.apk)
+### [Download the APK (beta, 43 MB)](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.6-beta.apk)
 
 This is a **beta**: it works on the phone it was tested on, but expect rough edges, and please
 [report what goes wrong](https://github.com/Tecnolegend/TecnoHandTracker/issues).
@@ -30,7 +30,7 @@ You need Android 11 or newer, a 64-bit phone with a front camera, and about five
 
 <p align="center"><img src="docs/images/install.png" alt="Four steps to install TecnoHandTracker: download the APK, turn Play Protect scanning off if it blocks the app, allow restricted settings in App info, turn on the accessibility service" width="100%"></p>
 
-**1. Download.** On your phone, tap [Download the APK](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.5-beta.apk) and open the file. If Android asks, allow your browser to install
+**1. Download.** On your phone, tap [Download the APK](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.6-beta.apk) and open the file. If Android asks, allow your browser to install
 unknown apps, then go back.
 
 **2. If Play Protect blocks it.** Google Play Protect stops apps from outside the Play Store that use the accessibility service,
@@ -56,8 +56,8 @@ The names can differ a little from phone to phone. Only download the app from th
 <details>
 <summary><b>Check the file, update, or remove the app</b></summary>
 
-- **Check:** the [download page](download/README.md) lists the SHA-256 of the APK. Compare it with `sha256sum TecnoHandTracker-0.6.5-beta.apk`.
-- **From a computer:** `adb install TecnoHandTracker-0.6.5-beta.apk`
+- **Check:** the [download page](download/README.md) lists the SHA-256 of the APK. Compare it with `sha256sum TecnoHandTracker-0.6.6-beta.apk`.
+- **From a computer:** `adb install TecnoHandTracker-0.6.6-beta.apk`
 - **Update:** install the newer APK over the old one, your settings stay. The app never updates itself, because it cannot go online.
 - **"App not installed":** an older test version is still there. Remove it first, this is needed only once.
 - **Remove:** uninstall it like any other app. Nothing stays behind.
@@ -124,7 +124,7 @@ the next picture, take a screenshot or lock the phone.
 ## How well it works
 
 The hand is found by the **Tecno Analyzer**, written in Rust, with the **TecnoAi** models. In
-[the open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **90.3 of 100** (84.5 in 0.6.4), Google's MediaPipe 48.6 in
+[the open benchmark](docs/benchmark/README.md) with 42 hard scenes TecnoAi compact scores **90.4 of 100** (84.5 in 0.6.4), Google's MediaPipe 48.8 in
 its standard Python version. On 846 real photos marked by people it is 50.4 against 47.2. The bad results are listed there, too. On a
 4 GB phone (Infinix Smart 10 Plus), version 0.5.0:
 

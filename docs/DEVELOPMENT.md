@@ -87,18 +87,21 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 2. `python3 scripts/notices.py` if a dependency changed.
 3. All tests, then `./gradlew lintRelease assembleRelease` with `keystore.properties` in place. Always the same key: with another one
    nobody can update.
-4. Tag `v<version>` and a GitHub release with the APK and its SHA-256. The APK also lies in `download/`, which `README.md` and `docs/index.html`
-   link to: replace it with its checksum and change the links. Every version adds 43 MB to the history, so only for real releases. While it is a beta, mark the release as a pre-release.
+4. The APK lies in `download/`, which `README.md` and `docs/index.html` link to: replace it with its checksum and change the links. Then tag
+   `v<version>` and a GitHub release without files, whose text links to that download. Every version adds 43 MB to the history, so only for real releases. While it is a beta, mark the release as a pre-release.
 
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
 ## Status
-In work after 0.6.5, not in an APK yet: two faults of the cursor, found because the finger was found exactly while the cursor stood elsewhere.
+0.6.6-beta: same models, two faults of the cursor fixed, found because the finger was found exactly while the cursor stood elsewhere.
 - Pointing with the thumb near the middle finger passed for the grip for scrolling, and the cursor stood still as long as it lasted. A grip
   that travels 0.8 palm lengths without a stroke now lets go (`WANDERS`). Filmed scrolling: up to 0.42; pointing taken for it: 1.8 and more.
 - After a finger was hidden for a moment, the cursor kept a wrong distance to it. Now it glides back (`GLIDES_BACK`).
 Time on the icon, exact model: "Nearly night" 3 -> 62 %, "Everything at once" 53 -> 71 %; compact: "Partly covered" 70 -> 78 %, "Nearly
-night" 92 -> 95 %, "Very fast" 23 -> 21 %. Filmed strokes the same. APKs do not attach to a GitHub release, so they stay in `download/`.
+night" 92 -> 95 %, "Very fast" 23 -> 21 %. Filmed strokes the same, faces taken for hands 134 of 2,400 as before.
+Score compact 90.4 (90.3), exact 85.6 (84.8). All Rust tests, lint and the release build on the Android 15
+emulator (starts, service on, camera, models load) are fine. Not tried on a phone. The 0.6.5 APK stays in `download/`, unlisted, because the
+announcement in Discussions links to it; it can go once that link is changed. APKs do not attach to a GitHub release, so they stay in `download/`.
 
 Android 15 emulator with these fixes: 47 of 48. `closeAndReopenTenTimes` found the home screen: the known restart race, this time proven by
 the log. `MainActivity.onDestroy` killed `:ui`, the app was opened 0.1 s later, and Android wrote "is removed with pending start" and dropped

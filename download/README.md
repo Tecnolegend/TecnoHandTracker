@@ -1,13 +1,13 @@
 # Download TecnoHandTracker
 
-**[Download TecnoHandTracker-0.6.5-beta.apk](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.5-beta.apk)** (beta, 43 MB, Android 11 and newer, 64-bit)
+**[Download TecnoHandTracker-0.6.6-beta.apk](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.6-beta.apk)** (beta, 43 MB, Android 11 and newer, 64-bit)
 
 How to install it, with pictures: [step by step](../README.md#install-it-step-by-step)
 
 SHA-256, to check that the file is the real one:
 
 ```
-127c5485b84316c7380fdb6d9314a9d918317335a24967e6a30637bfb3763042
+ea0542b6dcd3c8c7ed7ff5c9297c95cf2b6a6f7f5a92bd40e869cd4e32455b95
 ```
 
 Created and maintained by [Tecnolegend](https://github.com/Tecnolegend). Terms: [LICENSE](../LICENSE),

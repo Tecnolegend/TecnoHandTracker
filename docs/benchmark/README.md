@@ -3,7 +3,7 @@
 How good is the **Tecno Analyzer** with its **TecnoAi** models? One score from 0 to 100, tests that are hard enough that nobody
 gets 100, and real photos marked by people. Every scene and every version is listed, also the bad results.
 
-**At 25 ms per picture:** TecnoAi compact 90.3 (84.5 in 0.6.4, 82.2 in 0.6.1, 81.0 before), TecnoAi exact 84.8 (79.3), MediaPipe 48.6.
+**At 25 ms per picture:** TecnoAi compact 90.4 (90.3 in 0.6.5, 84.5 in 0.6.4, 82.2 in 0.6.1), TecnoAi exact 85.6 (84.8), MediaPipe 48.8.
 
 ## The score
 
@@ -30,15 +30,15 @@ about 60 targets, so chance plays a part: a difference of less than about 3 poin
 
 | Model, time per picture | Score | Precision | Steadiness | Usefulness | Reliability | Targets | Seconds each | Bits/s |
 |---|---|---|---|---|---|---|---|---|
-| TecnoAi compact, 10 ms | **90.0** | 75.4 | 91.3 | 95.5 | 100.0 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi compact, 25 ms | **90.3** | 75.7 | 91.9 | 95.4 | 100.0 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi compact, 40 ms | **88.0** | 75.5 | 83.4 | 95.4 | 100.0 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi exact, 10 ms | **87.4** | 74.5 | 88.5 | 88.7 | 100.0 | 57 of 58 | 1.26 | 2.01 |
-| TecnoAi exact, 25 ms | **84.8** | 74.8 | 85.3 | 89.1 | 90.9 | 57 of 58 | 1.26 | 2.02 |
-| TecnoAi exact, 40 ms | **85.6** | 74.5 | 83.2 | 95.2 | 90.9 | 62 of 62 | 1.16 | 2.16 |
-| MediaPipe, 10 ms | **48.6** | 45.0 | 52.3 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
-| MediaPipe, 25 ms | **48.6** | 45.0 | 52.3 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
-| MediaPipe, 40 ms | **43.6** | 44.8 | 52.1 | 56.6 | 27.3 | 37 of 42 | 1.94 | 1.28 |
+| TecnoAi compact, 10 ms | **90.1** | 75.4 | 91.6 | 95.5 | 100.0 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi compact, 25 ms | **90.4** | 75.7 | 92.4 | 95.4 | 100.0 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi compact, 40 ms | **88.3** | 75.5 | 84.3 | 95.4 | 100.0 | 62 of 62 | 1.16 | 2.16 |
+| TecnoAi exact, 10 ms | **87.8** | 74.5 | 89.8 | 88.7 | 100.0 | 57 of 58 | 1.26 | 2.01 |
+| TecnoAi exact, 25 ms | **85.6** | 74.8 | 88.7 | 89.1 | 90.9 | 57 of 58 | 1.26 | 2.02 |
+| TecnoAi exact, 40 ms | **85.7** | 74.5 | 83.5 | 95.2 | 90.9 | 62 of 62 | 1.16 | 2.16 |
+| MediaPipe, 10 ms | **48.8** | 45.0 | 52.8 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
+| MediaPipe, 25 ms | **48.8** | 45.0 | 52.8 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
+| MediaPipe, 40 ms | **43.7** | 44.8 | 52.8 | 56.6 | 27.3 | 37 of 42 | 1.94 | 1.28 |
 
 MediaPipe is the Python version of Google's hand tracker with its standard settings on the processor, as a yardstick. It finds
 nothing in most dim scenes. On the phone its GPU version did better, see below.
@@ -157,8 +157,8 @@ scenes together:
 | TecnoAi exact, 10 ms | 99.7 % | 91.8 % | 97.9 % | 15 px | 0 | 2 of 2 | 0 |
 | TecnoAi exact, 25 ms | 99.7 % | 92.4 % | 97.9 % | 15 px | 0 | 2 of 2 | 0 |
 | TecnoAi exact, 40 ms | 99.3 % | 92.7 % | 91.4 % | 31 px | 0 | 2 of 2 | 0 |
-| MediaPipe, 10 ms | 66.6 % | 60.6 % | 71.5 % | 11 px | 0 | 0 of 2 | 0 |
-| MediaPipe, 25 ms | 66.6 % | 60.6 % | 71.5 % | 11 px | 0 | 0 of 2 | 0 |
+| MediaPipe, 10 ms | 66.6 % | 60.6 % | 71.8 % | 11 px | 0 | 0 of 2 | 0 |
+| MediaPipe, 25 ms | 66.6 % | 60.6 % | 71.8 % | 11 px | 0 | 0 of 2 | 0 |
 | MediaPipe, 40 ms | 66.2 % | 58.9 % | 67.8 % | 19 px | 0 | 0 of 2 | 0 |
 
 **Every scene at 25 ms:** found / exact / on icon, in percent. For signs: recognized, and after how long. All raw results are in
@@ -169,14 +169,14 @@ scenes together:
 | Held still | 100.0% / 99.2% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
 | Slow | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
 | Waving | 100.0% / 94.1% / 100.0% | 100.0% / 94.1% / 100.0% | 100.0% / 88.3% / 99.0% |
-| Fast waving | 98.3% / 72.6% / 84.8% | 98.3% / 70.9% / 82.9% | 97.5% / 67.5% / 73.3% |
+| Fast waving | 98.3% / 72.6% / 84.8% | 98.3% / 70.9% / 82.9% | 97.5% / 67.5% / 76.2% |
 | Icon to icon | 100.0% / 99.2% / 99.0% | 100.0% / 95.8% / 98.1% | 100.0% / 97.5% / 99.0% |
 | Still, dim | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 0.0% / 0.0% / 0.0% |
 | Waving, dim | 100.0% / 90.8% / 99.0% | 100.0% / 92.4% / 98.1% | 0.0% / 0.0% / 0.0% |
 | Waving, dark | 98.3% / 86.6% / 97.1% | 98.3% / 82.4% / 99.0% | 0.0% / 0.0% / 0.0% |
 | Far away | 98.3% / 93.2% / 100.0% | 98.3% / 93.2% / 100.0% | 50.8% / 48.3% / 56.2% |
 | Very close | 100.0% / 86.6% / 97.1% | 100.0% / 89.9% / 97.1% | 100.0% / 90.8% / 100.0% |
-| Skin color behind | 100.0% / 70.6% / 99.0% | 100.0% / 71.2% / 97.1% | 100.0% / 75.0% / 94.3% |
+| Skin color behind | 100.0% / 70.6% / 99.0% | 100.0% / 71.2% / 97.1% | 100.0% / 75.0% / 95.2% |
 | Flickering lamp | 100.0% / 97.5% / 100.0% | 100.0% / 96.6% / 100.0% | 100.0% / 93.3% / 100.0% |
 | Turning | 100.0% / 99.2% / 100.0% | 100.0% / 99.2% / 100.0% | 100.0% / 98.3% / 100.0% |
 | Comes and goes | 100.0% / 98.3% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
@@ -184,17 +184,17 @@ scenes together:
 | Two fingers, dim | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | Thumb up, dim | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | NO, 0 wrong |
 | Far and dim | 98.3% / 83.1% / 100.0% | 98.3% / 66.7% / 99.0% | 0.0% / 0.0% / 0.0% |
-| Nearly night | 97.5% / 79.0% / 92.4% | 94.9% / 65.3% / 2.9% | 0.0% / 0.0% / 0.0% |
-| Very fast | 96.0% / 39.6% / 22.9% | 87.6% / 34.8% / 5.7% | 81.7% / 27.5% / 12.4% |
+| Nearly night | 97.5% / 79.0% / 95.2% | 94.9% / 65.3% / 61.9% | 0.0% / 0.0% / 0.0% |
+| Very fast | 96.0% / 39.6% / 21.0% | 87.6% / 34.8% / 6.7% | 81.7% / 27.5% / 13.3% |
 | Fast and dim | 98.3% / 72.0% / 79.0% | 98.3% / 64.4% / 84.8% | 0.0% / 0.0% / 0.0% |
 | Shaking phone | 100.0% / 95.0% / 96.2% | 100.0% / 91.6% / 97.1% | 100.0% / 89.2% / 94.3% |
 | Window behind | 98.3% / 98.3% / 100.0% | 98.3% / 98.3% / 100.0% | 0.0% / 0.0% / 0.0% |
 | Another hand | 100.0% / 96.6% / 100.0% | 100.0% / 99.2% / 99.0% | 0.0% / 0.0% / 0.0% |
-| Partly covered | 100.0% / 88.2% / 69.5% | 100.0% / 87.4% / 83.8% | 96.7% / 87.5% / 68.6% |
-| At the edge | 100.0% / 65.5% / 77.1% | 100.0% / 67.2% / 31.4% | 100.0% / 59.2% / 69.5% |
+| Partly covered | 100.0% / 88.2% / 78.1% | 100.0% / 87.4% / 84.8% | 96.7% / 87.5% / 76.2% |
+| At the edge | 100.0% / 65.5% / 78.1% | 100.0% / 67.2% / 38.1% | 100.0% / 59.2% / 69.5% |
 | Lamp off and on | 100.0% / 95.8% / 100.0% | 100.0% / 98.3% / 100.0% | 100.0% / 92.5% / 98.1% |
 | Small and quick | 100.0% / 95.0% / 100.0% | 100.0% / 92.4% / 100.0% | 26.7% / 25.8% / 28.6% |
-| Everything at once | 98.3% / 65.3% / 82.9% | 98.3% / 58.5% / 53.3% | 0.0% / 0.0% / 0.0% |
+| Everything at once | 98.3% / 65.3% / 82.9% | 98.3% / 58.5% / 71.4% | 0.0% / 0.0% / 0.0% |
 | V, far away | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | V, nearly night | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | V, shaking phone | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong |
@@ -208,6 +208,10 @@ scenes together:
 | Tap small buttons, dim | 12 of 12 targets, 1.20 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 0 of 3 targets, 0 wrong |
 | Tap small buttons, far | 11 of 11 targets, 1.31 s each, 0 wrong | 11 of 11 targets, 1.31 s each, 0 wrong | 6 of 7 targets, 2.39 s each, 0 wrong |
 | Tap icons, shaking phone | 14 of 14 targets, 1.03 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
+
+0.6.6 has the same models as 0.6.5 and a better cursor logic, which MediaPipe's points go through, too. On icon in 0.6.5: exact model,
+"Nearly night" 2.9 % and "Everything at once" 53.3 %; compact model, "Partly covered" 69.5 % and "Very fast" 22.9 %, the only
+scene that got a little worse.
 
 What to work on, from this table: very fast hands, partly covered hands, hands at the edge, and the exact model in near darkness.
 
