@@ -7,7 +7,7 @@ use crate::theme;
 const CREDITS: [(&str, &str); 4] = [
     (
         "TecnoHandTracker",
-        "Made by Tecnolegend. The Tecno Analyzer finds your hand in the camera picture, with the TecnoAi models. Both work only on this phone.",
+        "Made by Tecnolegend. Open source under the Apache License 2.0, github.com/Tecnolegend/TecnoHandTracker.\n\nThe Tecno Analyzer finds your hand in the camera picture, with the TecnoAi models. Both work only on this phone.",
     ),
     (
         "What TecnoAi builds on",

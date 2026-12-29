@@ -1,0 +1,12 @@
+TecnoHandTracker
+Copyright 2026 Tecnolegend (https://github.com/Tecnolegend)
+
+Created and maintained by Tecnolegend.
+https://github.com/Tecnolegend/TecnoHandTracker
+
+Licensed under the Apache License, Version 2.0. Its text is in the file LICENSE.
+
+This product contains work of others under their own licenses, among it hand
+models of MediaPipe, Copyright The MediaPipe Authors, and models trained with
+the HaGRID and HaGRIDv2 datasets. All of it is listed in
+THIRD_PARTY_NOTICES.md.

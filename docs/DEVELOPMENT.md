@@ -70,7 +70,10 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
   position and size of things that can be tapped, never texts, and reads nothing while off. Keep it that way.
 - Palm, V, fist and thumb up come from a trained network (5 MB; first 493 KB) (`shapes.rs`, `training/README.md`), the rules in
   `still_shows` only keep a hold going. Pinches and scrolling stay rules: no public data has these grips.
-- HaGRIDv2, MediaPipe's models and the rest are credited on the Credits page (button in Settings). Check its share-alike terms before publishing.
+- HaGRIDv2, MediaPipe's models and the rest are credited on the Credits page (button in Settings). Its terms allow sharing and selling, with
+  credit, and keep whatever counts as adapted from it under the same kind of license.
+- License: Apache 2.0 since 2026-12-29, before "all rights reserved". `LICENSE` is the official text without a change, so GitHub recognizes it;
+  the name to pass on is in `NOTICE`. Run `scripts/notices.py` after changing `THIRD_PARTY_NOTICES.md`.
 - Look (0.5.0): red means on (the camera sees you, a switch is set, a ring fills). What can be pressed is white or gray. The hand of
   `art.rs` is the picture of every page: dark while the camera is off, on red while it looks for you, a fist while paused.
   Typeface Archivo (`rust/ui/fonts`, SIL Open Font License), cut down to Latin letters; egui's own fonts fill the gaps.

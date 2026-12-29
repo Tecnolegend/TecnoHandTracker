@@ -8,7 +8,7 @@
   <a href="download/README.md"><img src="https://img.shields.io/badge/version-0.6.6%20beta-E50914" alt="Version 0.6.6 beta"></a>
   <img src="https://img.shields.io/badge/Android-11%20and%20newer-151518" alt="Android 11 and newer">
   <img src="https://img.shields.io/badge/internet%20permission-none-151518" alt="No internet permission">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-all%20rights%20reserved-151518" alt="License: all rights reserved, free to use"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-151518" alt="License: Apache 2.0, open source"></a>
 </p>
 
 **TecnoHandTracker is a free Android app for touchless control: your hand in the air moves the phone.** Point your finger to move a
@@ -195,8 +195,12 @@ What you need for it is listed in [how it is built](docs/HOW-IT-IS-BUILT.md#buil
 
 ## License
 
-Copyright © 2026 **Tecnolegend**. All rights reserved. The app is free to use and the code is open to read. Please ask before you publish it
-or use it in something else. The exact words are in [LICENSE](LICENSE).
+Copyright © 2026 **Tecnolegend**. TecnoHandTracker is open source under the [Apache License 2.0](LICENSE). You may use, change, share and
+sell it, as code or as an app, when you:
+
+- pass on the [LICENSE](LICENSE) and the [NOTICE](NOTICE), which names Tecnolegend
+- say in the files you changed that you changed them
+- give your own version another name and icon: the license does not cover the names TecnoHandTracker, TecnoAi and Tecno Analyzer
 
 Parts by others keep their own licenses: hand models of MediaPipe, HaGRIDv2, LiteRT, egui, the typeface Archivo and more, all in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

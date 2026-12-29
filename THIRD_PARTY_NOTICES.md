@@ -1,7 +1,7 @@
 # Third-party notices
 
-TecnoHandTracker is made by Tecnolegend. It contains work of others, listed here under their own terms. Nothing in
-[LICENSE](LICENSE) takes away rights that these licenses give you. The authors named here have no part in this app and do not
+TecnoHandTracker is made by Tecnolegend. Its own work is under the Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). It
+contains work of others, listed here under their own terms. The authors named here have no part in this app and do not
 endorse it. The full license texts are inside the APK (`assets/licenses.txt`) and in this repository at
 `app/src/main/assets/licenses.txt`.
 
@@ -18,7 +18,8 @@ endorse it. The full license texts are inside the APK (`assets/licenses.txt`) an
 **HaGRID** and **HaGRIDv2** by Alexander Kapitanov, Karina Kvanchiani, Alexander Nagaev, Roman Kraynov, Andrei Makhliarchuk,
 Anton Nuzhdin and others: "Public license with attribution and conditions reserved", a reworked CC BY-SA 4.0,
 <https://github.com/hukenovs/hagrid/blob/master/license/en_us.pdf>. The data comes without any warranty. No picture of it is in
-this repository or in the app.
+this repository or in the app. Whoever passes on the three files named above, changed or not, has to keep this credit and the link, and
+whatever counts as adapted from HaGRID stays under that license, also Tecnolegend's part of it.
 
 ## Typeface
 
