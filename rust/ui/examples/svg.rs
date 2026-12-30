@@ -132,10 +132,12 @@ fn main() {
         ("guide-palm", Page::Guide, 7, 1.2),
         ("guide-victory", Page::Guide, 8, 1.2),
         ("guide-fist", Page::Guide, 9, 1.5),
-        ("guide-three", Page::Guide, 10, 1.0),
-        ("guide-rock", Page::Guide, 11, 1.0),
-        ("guide-call", Page::Guide, 12, 1.0),
-        ("guide-down", Page::Guide, 13, 1.0),
+        ("guide-left", Page::Guide, 10, 0.8),
+        ("guide-right", Page::Guide, 11, 0.8),
+        ("guide-three", Page::Guide, 12, 1.0),
+        ("guide-rock", Page::Guide, 13, 1.0),
+        ("guide-call", Page::Guide, 14, 1.0),
+        ("guide-down", Page::Guide, 15, 1.0),
     ];
     for (name, page, taps, time) in shots {
         let whole = size(page);

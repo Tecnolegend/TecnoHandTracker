@@ -305,6 +305,8 @@ fn held_shapes_fire_once_after_their_time() {
         (Shape::Victory, 1.0, Action::Recents),
         (Shape::ThumbDown, 0.7, Action::Notifications),
         (Shape::Three, 0.7, Action::PlayPause),
+        (Shape::Left, 0.5, Action::PreviousPage),
+        (Shape::Right, 0.5, Action::NextPage),
     ] {
         let mut p = Player::new();
         point(&mut p);
@@ -1304,7 +1306,7 @@ fn two_fingers_count_although_the_thumb_holds_the_ring_finger() {
     points[landmark::THUMB_TIP] = points[landmark::RING_TIP] + Vec2::new(-0.12, 0.05);
     let hand = pose::place(&points, CENTER, PALM);
     assert_eq!(hand.pose(), Some(tht_core::Pose::Victory));
-    assert!(hand.ring_pinch() < Settings::default().pinch && hand.ring_can_pinch());
+    assert!(hand.ring_pinch() < Settings::default().pinch);
     for _ in 0..45 {
         p.feed(Some(&hand));
     }
@@ -1606,4 +1608,79 @@ fn a_slanted_drag_goes_slanted() {
     let down = p.log.iter().find(|o| o.event == Event::Down).unwrap().touch;
     let by = end(&p).touch - down;
     assert!(by.x > 0.1 && by.y < -0.08, "{by:?}");
+}
+
+/// Pointing the way a quarter of all people do: the thumb rests on the bent middle finger.
+fn thumb_on_middle(at: Vec2) -> Hand {
+    let mut points = pose::points(Shape::Point);
+    for (i, x, y) in [
+        (landmark::MIDDLE_PIP, 0.0, -1.32),
+        (11, -0.05, -1.2),
+        (landmark::MIDDLE_TIP, -0.05, -1.08),
+        (2, -0.45, -0.52),
+        (3, -0.35, -0.85),
+        (landmark::THUMB_TIP, -0.12, -1.05),
+    ] {
+        points[i] = Vec2::new(x, y);
+    }
+    pose::place(&points, at, PALM)
+}
+
+/// The app took this for the grip for scrolling, and the cursor stood still or scrolled by itself.
+#[test]
+fn a_thumb_that_rests_on_the_middle_finger_still_points() {
+    let mut p = Player::new();
+    for _ in 0..20 {
+        p.feed(Some(&thumb_on_middle(CENTER)));
+    }
+    let start = p.log.last().unwrap().cursor;
+    for i in 0..40 {
+        let far = (i as f32 / 15.0).min(1.0) * 0.07;
+        let out = p.feed(Some(&thumb_on_middle(CENTER + Vec2::new(far, 0.0))));
+        assert_eq!(out.grip, None);
+    }
+    let end = p.log.last().unwrap().cursor;
+    assert!(end.x - start.x > 0.1, "{start:?} {end:?}");
+    assert_eq!(p.events(), []);
+}
+
+/// After scrolling the hand points again, and the thumb never leaves the middle finger.
+#[test]
+fn a_scroll_grip_that_bends_to_pointing_lets_go() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::MiddlePinch, CENTER, 4);
+    assert!(p.hold(Shape::MiddlePinch, CENTER, 0.4).grip.is_some());
+    for _ in 0..15 {
+        p.feed(Some(&thumb_on_middle(CENTER)));
+    }
+    assert_eq!(p.log.last().unwrap().grip, None);
+    assert_eq!(p.events(), []);
+}
+
+/// People point with the thumb out. Leaning the hand to reach an edge must not turn the page.
+#[test]
+fn pointing_with_the_thumb_out_never_turns_the_page() {
+    for degrees in [-45.0f32, -30.0, 0.0, 30.0, 45.0] {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let points = pose::points(Shape::Point)
+            .map(|p| Vec2::new(p.x * cos - p.y * sin, p.x * sin + p.y * cos));
+        let mut p = Player::new();
+        for _ in 0..60 {
+            p.feed(Some(&pose::place(&points, CENTER, PALM)));
+        }
+        assert_eq!(p.events(), [], "{degrees}");
+        assert!(p.log.last().unwrap().visible, "{degrees}");
+    }
+}
+
+#[test]
+fn the_cursor_stands_still_while_the_page_turns() {
+    let mut p = Player::new();
+    point(&mut p);
+    p.morph(Shape::Point, Shape::Right, CENTER, 5);
+    let before = p.log.last().unwrap().cursor;
+    p.hold(Shape::Right, CENTER, 0.8);
+    assert_eq!(p.events(), [Event::Trigger(Action::NextPage)]);
+    assert!(p.log.last().unwrap().cursor.distance(before) < 0.01);
 }

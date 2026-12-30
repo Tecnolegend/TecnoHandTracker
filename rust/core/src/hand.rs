@@ -7,6 +7,7 @@ use crate::shapes;
 pub mod landmark {
     pub const COUNT: usize = 21;
     pub const WRIST: usize = 0;
+    pub const THUMB_MCP: usize = 2;
     pub const THUMB_TIP: usize = 4;
     pub const INDEX_MCP: usize = 5;
     pub const INDEX_PIP: usize = 6;
@@ -76,11 +77,14 @@ pub enum Pose {
     Rock,
     /// Index, middle and ring finger up.
     Three,
+    /// Thumb up, index finger to the left as the person sees it.
+    Left,
+    Right,
 }
 
 impl Pose {
-    /// In the order in which the network answers, after "none of these".
-    pub const ALL: [Self; 8] = [
+    /// Those the network knows, in the order in which it answers, after "none of these".
+    const LEARNED: [Self; 8] = [
         Self::Palm,
         Self::Victory,
         Self::Fist,
@@ -117,11 +121,27 @@ const STILL_OPEN: f32 = 1.03;
 const STILL_CURLED: f32 = 1.03;
 /// Height of a raised thumb above the fingers, in palm lengths.
 const THUMB_UP: f32 = 0.4;
+/// For the signs left and right the index finger is at most this steep, and the thumb not more slanted
+/// than that. Going on, twice as much is fine.
+const LEVEL: f32 = 0.7;
+const THUMB_SLANT: f32 = 1.2;
+/// The least length of index finger and thumb in them, in palm lengths.
+const SIDEWAYS: f32 = 0.35;
 /// Depth is less exact than the image: touching fingertips measure up to this much apart.
 const DEPTH_ERROR: f32 = 0.12;
 /// A finger curled tighter than this cannot be pinching. When pointing, the thumb often
 /// rests on the curled middle finger, which must not count.
 const CAN_PINCH: f32 = 0.78;
+/// Many people point with the thumb on the bent middle finger: of 158 photographed, 40. For a grip the
+/// finger comes out of the fist to meet the thumb, filmed around 1.03, or the others are open.
+/// Fingers that merely lie under the thumb are around 0.83, and at most 0.94 but for one.
+const MEETS: f32 = 0.97;
+/// With a curled index finger, filmed from 0.86.
+const MEETS_CURLED: f32 = 0.88;
+/// While it holds, a little less will do.
+const STILL_MEETS: f32 = 0.91;
+/// The fingers that do not grip are open.
+const OPEN: f32 = 1.05;
 /// An index finger that holds a pinch is straighter than this. In a fist it is below 0.8.
 const CURLED: f32 = 0.9;
 /// Middle and ring finger may be bent this much if the thumb is at the very tip.
@@ -132,6 +152,16 @@ const AT_TIP: f32 = 0.6;
 
 /// The network has to be this sure of a shape. Clear ones reach more than 0.95.
 const SURE: f32 = 0.88;
+
+/// A hand that points has a stretched index finger. Curling it, as for a stroke, pulls the others in too.
+fn meets(finger: f32, index: f32, already: bool) -> bool {
+    match (index > EXTENDED, already) {
+        (true, false) => finger > MEETS,
+        (true, true) => finger > STILL_MEETS,
+        (false, false) => finger > MEETS_CURLED,
+        (false, true) => true,
+    }
+}
 
 fn length(a: [f32; 3], b: [f32; 3]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
@@ -296,11 +326,22 @@ impl Hand {
     }
 
     pub fn middle_can_pinch(&self) -> bool {
-        self.can_grip(MIDDLE_TIP, MIDDLE_PIP)
+        self.can_grip(MIDDLE_TIP, MIDDLE_PIP) && self.middle_meets_thumb(false)
     }
 
     pub fn ring_can_pinch(&self) -> bool {
-        self.can_grip(RING_TIP, RING_PIP)
+        self.can_grip(RING_TIP, RING_PIP) && self.ring_meets_thumb(false)
+    }
+
+    /// The finger comes to the thumb. Otherwise the thumb only rests on it while the hand points.
+    pub fn middle_meets_thumb(&self, already: bool) -> bool {
+        let [index, middle, ring, little] = self.fingers();
+        meets(middle, index, already) || (ring > OPEN && little > OPEN)
+    }
+
+    pub fn ring_meets_thumb(&self, already: bool) -> bool {
+        let [index, middle, ring, little] = self.fingers();
+        meets(ring, index, already) || (middle > OPEN && little > OPEN)
     }
 
     fn can_grip(&self, tip: usize, pip: usize) -> bool {
@@ -347,6 +388,9 @@ impl Hand {
             Pose::Call => open[3] && fingers[0] < EXTENDED && (curled[1] || curled[2]),
             Pose::Rock => open[0] && open[3] && (curled[1] || curled[2]),
             Pose::Three => open[0] && open[1] && open[2] && fingers[3] < EXTENDED,
+            Pose::Left | Pose::Right => {
+                open[0] && curled[1] && curled[2] && self.sideways(2.0) == Some(pose)
+            }
         }
     }
 
@@ -365,7 +409,9 @@ impl Hand {
             (POINTING, POINTING_UP)
         };
         let up = self.points[INDEX_MCP].y - self.points[INDEX_TIP].y;
-        self.straightness(INDEX_TIP, INDEX_PIP) > straight && up > above * self.palm_size()
+        self.straightness(INDEX_TIP, INDEX_PIP) > straight
+            && up > above * self.palm_size()
+            && !matches!(self.pose(), Some(Pose::Left | Pose::Right))
     }
 
     /// Thumb and middle or ring finger are together and the index finger is raised to scroll. It is
@@ -383,7 +429,31 @@ impl Hand {
     }
 
     pub fn pose(&self) -> Option<Pose> {
-        Pose::ALL.into_iter().find(|p| self.shows(*p) > SURE)
+        let learned = Pose::LEARNED.into_iter().find(|p| self.shows(*p) > SURE);
+        learned.or_else(|| {
+            let [index, middle, ring, little] = self.fingers();
+            let shows = index > EXTENDED && middle < 1.0 && ring < 1.0 && little < OPEN;
+            if shows { self.sideways(1.0) } else { None }
+        })
+    }
+
+    /// The index finger points to a side and the thumb up. Of 1.27 million photographed hands about 1 in
+    /// 14,000 looks like this by chance, not counting people who frame a picture with their fingers.
+    fn sideways(&self, slack: f32) -> Option<Pose> {
+        let way = |from: usize, to: usize| {
+            let d = self.points[to] - self.points[from];
+            Vec2::new(d.x * self.aspect, d.y)
+        };
+        let (index, thumb) = (way(INDEX_MCP, INDEX_TIP), way(THUMB_MCP, THUMB_TIP));
+        let least = SIDEWAYS * self.palm_size();
+        let long = index.length() > least && thumb.length() > least;
+        let level = index.y.abs() < LEVEL * slack * index.x.abs();
+        let up = thumb.x.abs() < THUMB_SLANT * slack * -thumb.y;
+        (long && level && up && self.thumb_is_up(0.0)).then_some(if index.x < 0.0 {
+            Pose::Left
+        } else {
+            Pose::Right
+        })
     }
 }
 
@@ -412,6 +482,8 @@ mod tests {
             (Shape::Call, Some(Pose::Call)),
             (Shape::Rock, Some(Pose::Rock)),
             (Shape::Three, Some(Pose::Three)),
+            (Shape::Left, Some(Pose::Left)),
+            (Shape::Right, Some(Pose::Right)),
         ] {
             assert_eq!(pose::hand(shape, at, 0.15).pose(), expected, "{shape:?}");
         }

@@ -96,6 +96,22 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
 ## Status
+0.7.0-beta: the shaking cursor of 0.6.6, two new signs, the sign network trained on.
+- **Shaking.** Reported from the phone: the cursor flickers and shakes while the hand is still. `rust/bench/examples/steady.rs` films a photo of a
+  pointing hand for some seconds with a sway of 2 px, a tremble of 0.5 px, grain and flickering light. Of 158 other people who point, 40 were stuck in
+  the grip for scrolling: their thumb rests on the bent middle finger. The cursor froze, let go and froze again, and sometimes scrolled by itself.
+  Now a gripping finger has to come out of the fist (`MEETS`, `STILL_MEETS`; filmed around 1.03, resting ones around 0.83) or the others are open.
+  A curled index finger pulls the others in, so then less is asked (`MEETS_CURLED`): the first films in `tests/data` need it, found by their test.
+  1 of 158 now. Filmed strokes the same at four speeds and three tilts. The drawn grip in `pose.rs` was bent more than a real one; corrected.
+- **Left and right.** Thumb up, index finger to a side, half a second: `Pose::Left` and `Pose::Right`, `Hold` 9 and 10, `PreviousPage` and `NextPage`. A
+  rule (`Hand::sideways`), no network. On HaGRID's points: 96 % of 46,000 photographed L shapes turned sideways, 79 % if 25 degrees off; taken for it
+  among natural hands 0.003 to 0.08 % per class, except people who frame a picture with two hands, which is the same shape.
+  It holds for all modes; settings saved before get the two signs too.
+- **Network.** 12 more rounds of `training/viewpoints/train.py` with 35 photos of one more hand. Every sign within 0.4 points on 4,107 unseen people.
+  Two signs it did not know in those photos (phone sign, open hand from the back) are known now; they were in the training, so that is no test.
+- Tried and given up: letting the finger follower doubt smaller jumps of the detector. It hardly helped, and a finger that had left was found again too late.
+- Open: the compact model loses a fingertip that leans to the camera in front of a face (50 px off; exact model 2 px). Needs more such hands.
+
 0.6.6-beta: same models, two faults of the cursor fixed, found because the finger was found exactly while the cursor stood elsewhere.
 - Pointing with the thumb near the middle finger passed for the grip for scrolling, and the cursor stood still as long as it lasted. A grip
   that travels 0.8 palm lengths without a stroke now lets go (`WANDERS`). Filmed scrolling: up to 0.42; pointing taken for it: 1.8 and more.

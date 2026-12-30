@@ -19,7 +19,7 @@ enum Lesson {
     Hold(Hold),
 }
 
-const LESSONS: [Lesson; 14] = [
+const LESSONS: [Lesson; 16] = [
     Lesson::Move,
     Lesson::Tap,
     Lesson::LongPress,
@@ -30,6 +30,8 @@ const LESSONS: [Lesson; 14] = [
     Lesson::Hold(Hold::Palm),
     Lesson::Hold(Hold::Victory),
     Lesson::Hold(Hold::Fist),
+    Lesson::Hold(Hold::Left),
+    Lesson::Hold(Hold::Right),
     Lesson::Hold(Hold::Three),
     Lesson::Hold(Hold::Rock),
     Lesson::Hold(Hold::Call),
@@ -308,6 +310,8 @@ impl Lesson {
             Self::Hold(Hold::Palm) => "Show your open palm with spread fingers for 1 second.",
             Self::Hold(Hold::Victory) => "Hold up index and middle finger for 1 second.",
             Self::Hold(Hold::Fist) => "Make a fist for 2 seconds. Do the same to continue.",
+            Self::Hold(Hold::Left) => "Thumb up and index finger to the left, for half a second.",
+            Self::Hold(Hold::Right) => "Thumb up and index finger to the right, for half a second.",
             Self::Hold(Hold::Three) => {
                 "Hold up three fingers for a moment. The thumb keeps the little finger down."
             }
@@ -386,9 +390,13 @@ fn draw(ui: &Ui, on: Rect, rect: Rect, lesson: Lesson, now: f64, lit: f32, setti
             active = &[INDEX_TIP];
         }
         Lesson::Hold(hold) => {
-            hand = pose(super::settings::shape(hold), hold.duration());
+            hand = pose(
+                super::settings::shape(hold, settings.handedness),
+                hold.duration(),
+            );
             active = match hold {
                 Hold::ThumbUp | Hold::ThumbDown => &[THUMB_TIP],
+                Hold::Left | Hold::Right => &[INDEX_TIP],
                 _ => &[],
             };
         }
@@ -406,10 +414,10 @@ fn draw(ui: &Ui, on: Rect, rect: Rect, lesson: Lesson, now: f64, lit: f32, setti
     let side = if left_handed { -1.0 } else { 1.0 };
     let beside = egui::pos2(
         rect.center().x + side * (rect.height() * 0.52).min(rect.width() / 2.0 - 36.0),
-        // The little finger of the phone sign reaches far out.
+        // Some fingers reach far out.
         rect.top()
             + rect.height()
-                * if lesson == Lesson::Hold(Hold::Call) {
+                * if matches!(lesson, Lesson::Hold(Hold::Call | Hold::Left | Hold::Right)) {
                     0.08
                 } else {
                     0.3

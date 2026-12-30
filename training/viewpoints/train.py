@@ -27,7 +27,7 @@ def view(n):
     x=p[...,0]*yaw.cos()[:,None]+p[...,2]*yaw.sin()[:,None];z=-p[...,0]*yaw.sin()[:,None]+p[...,2]*yaw.cos()[:,None];yy=p[...,1]*q.cos()[:,None]-z*q.sin()[:,None]
     return turn(torch.stack([x,yy],-1),up[k]+rolls(y)*torch.where(y==6,1.,1.)),y
 O=np.load('own.npz') if os.path.exists('own.npz') else None
-if O is not None: OP=norm(torch.from_numpy(O['P']).float());OY=torch.from_numpy(O['Y']).long();OW=1/torch.bincount(OY,minlength=C).float()[OY]
+if O is not None: OP=norm(torch.from_numpy(O['P']).float());OY=torch.from_numpy(O['Y']).long();OW=1/torch.bincount(OY,minlength=C).clamp_min(4).float()[OY]
 print('own hand',O is not None)
 sz=[42,1024,1024,128,48,9];Wt=np.fromfile(R,'<f4');mods=[];o=0
 for i,j in zip(sz,sz[1:]):
@@ -38,6 +38,6 @@ for e in range(E):
     for i in range(len(tr)//B):
         b=od[i*B:i*B+B];y=Yt[b];p=T[b].clone();p[...,0]*=torch.exp(torch.randn(B,1)*.07);x1=shake(flip(turn(p,rolls(y))))
         v,yv=view(500);g=G[torch.randint(0,len(G),(200,))];xs=[x1,shake(flip(norm(v))),shake(flip(turn(g+torch.randn_like(g)*.05,torch.randn(200)*.3)))];ys=[y,yv,torch.zeros(200,dtype=torch.long)]
-        if O is not None: k=torch.multinomial(OW,120);xs.append(shake(flip(turn(OP[k],torch.randn(120)*.2))));ys.append(OY[k])
+        if O is not None: k=torch.multinomial(OW,120,True);xs.append(shake(flip(turn(OP[k],torch.randn(120)*.2))));ys.append(OY[k])
         loss=lf(net(torch.cat(xs).flatten(1)),torch.cat(ys));opt.zero_grad();loss.backward();opt.step();sch.step()
     print(e,round(loss.item(),4),round(time.time()-t0),'s',flush=True);np.concatenate([v.detach().numpy().ravel() for v in net.state_dict().values()]).astype('<f4').tofile(out)

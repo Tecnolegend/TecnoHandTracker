@@ -20,6 +20,8 @@ pub enum Shape {
     Call,
     Rock,
     Three,
+    Left,
+    Right,
 }
 
 type Finger = [(f32, f32); 4];
@@ -89,10 +91,11 @@ const INDEX_TO_THUMB: Finger = [
 const THUMB_TO_MIDDLE: Finger = [
     (-0.28, -0.22),
     (-0.48, -0.50),
-    (-0.52, -0.80),
-    (-0.42, -1.06),
+    (-0.55, -0.88),
+    (-0.47, -1.22),
 ];
-const MIDDLE_TO_THUMB: Finger = [(0.0, -1.0), (-0.14, -1.36), (-0.32, -1.34), (-0.42, -1.16)];
+/// As far out of the fist as in films of this grip.
+const MIDDLE_TO_THUMB: Finger = [(0.0, -1.0), (-0.14, -1.36), (-0.34, -1.44), (-0.46, -1.32)];
 const THUMB_TO_RING: Finger = [
     (-0.26, -0.22),
     (-0.40, -0.52),
@@ -148,6 +151,7 @@ pub fn points(shape: Shape) -> [Vec2; COUNT] {
         Shape::Call => CALL,
         Shape::Rock => [THUMB_IN, INDEX_OUT, MIDDLE_IN, RING_IN, PINKY_OUT],
         Shape::Three => [THUMB_IN, INDEX_OUT, MIDDLE_OUT, RING_OUT, PINKY_IN],
+        Shape::Left | Shape::Right => [THUMB_ASIDE, INDEX_OUT, MIDDLE_IN, RING_IN, PINKY_IN],
         Shape::ThumbUp | Shape::ThumbDown => [THUMB_ASIDE, INDEX_IN, MIDDLE_IN, RING_IN, PINKY_IN],
     };
     let mut out = [Vec2::default(); COUNT];
@@ -157,7 +161,8 @@ pub fn points(shape: Shape) -> [Vec2; COUNT] {
         }
     }
     match shape {
-        Shape::ThumbUp => out = out.map(|p| Vec2::new(-p.y - 0.7, p.x - 0.7)),
+        Shape::Left => out = out.map(|p| Vec2::new(p.y + 0.7, p.x - 0.7)),
+        Shape::ThumbUp | Shape::Right => out = out.map(|p| Vec2::new(-p.y - 0.7, p.x - 0.7)),
         Shape::ThumbDown => out = out.map(|p| Vec2::new(-p.y - 0.7, -p.x - 0.7)),
         _ => {}
     }

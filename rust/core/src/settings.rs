@@ -121,6 +121,8 @@ pub struct Mapping {
     pub call: Action,
     pub rock: Action,
     pub three: Action,
+    pub left: Action,
+    pub right: Action,
 }
 
 impl Default for Mapping {
@@ -140,6 +142,8 @@ impl Mapping {
             Hold::Call => self.call,
             Hold::Rock => self.rock,
             Hold::Three => self.three,
+            Hold::Left => self.left,
+            Hold::Right => self.right,
         }
     }
 
@@ -153,6 +157,8 @@ impl Mapping {
             Hold::Call => &mut self.call,
             Hold::Rock => &mut self.rock,
             Hold::Three => &mut self.three,
+            Hold::Left => &mut self.left,
+            Hold::Right => &mut self.right,
         }
     }
 }
@@ -180,6 +186,8 @@ impl Mode {
             call: Action::VolumeDown,
             rock: Action::VolumeUp,
             three: Action::PlayPause,
+            left: Action::PreviousPage,
+            right: Action::NextPage,
         };
         match self {
             Self::Everyday => everyday,
@@ -194,7 +202,7 @@ impl Mode {
                 thumb_down: Action::PlayPause,
                 ..everyday
             },
-            // People talk with their hands, so everything else is off.
+            // People talk with their hands, so nearly everything else is off.
             Self::Presenting => Mapping {
                 thumb_up: Action::None,
                 palm: Action::None,
@@ -204,6 +212,7 @@ impl Mode {
                 call: Action::None,
                 rock: Action::None,
                 three: Action::PreviousPage,
+                ..everyday
             },
         }
     }

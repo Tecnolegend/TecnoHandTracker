@@ -15,10 +15,12 @@ pub enum Hold {
     Call = 6,
     Rock = 7,
     Three = 8,
+    Left = 9,
+    Right = 10,
 }
 
 impl Hold {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::ThumbUp,
         Self::Palm,
         Self::Victory,
@@ -27,13 +29,15 @@ impl Hold {
         Self::Call,
         Self::Rock,
         Self::Three,
+        Self::Left,
+        Self::Right,
     ];
 
     /// Seconds the shape has to be held.
     pub fn duration(self) -> f64 {
         match self {
             // Used all the time, so it has to be quick.
-            Self::ThumbUp => 0.5,
+            Self::ThumbUp | Self::Left | Self::Right => 0.5,
             Self::ThumbDown | Self::Call | Self::Rock | Self::Three => 0.7,
             Self::Palm | Self::Victory => 1.0,
             Self::Fist => 2.0,
@@ -50,6 +54,8 @@ impl Hold {
             Self::Call => Pose::Call,
             Self::Rock => Pose::Rock,
             Self::Three => Pose::Three,
+            Self::Left => Pose::Left,
+            Self::Right => Pose::Right,
         }
     }
 }
@@ -65,6 +71,8 @@ impl From<Pose> for Hold {
             Pose::Call => Self::Call,
             Pose::Rock => Self::Rock,
             Pose::Three => Self::Three,
+            Pose::Left => Self::Left,
+            Pose::Right => Self::Right,
         }
     }
 }
@@ -180,9 +188,15 @@ impl PinchDetector {
             };
             let limit = (threshold * RELEASE_RATIO).min(p.tightest + OPENED_BY) + slack;
             p.opened = if p.distance > limit { p.opened + 1 } else { 0 };
-            let relaxed = is_index
-                && (distances[1] < distances[0] + STILL_INDEX
-                    || (hand.pose() == Some(Pose::Fist) && hand.index_is_curled()));
+            let relaxed = match p.finger {
+                Finger::Index => {
+                    distances[1] < distances[0] + STILL_INDEX
+                        || (hand.pose() == Some(Pose::Fist) && hand.index_is_curled())
+                }
+                // The hand points again and the thumb rests on the finger it held.
+                Finger::Middle => !hand.middle_meets_thumb(true),
+                Finger::Ring => !hand.ring_meets_thumb(true),
+            };
             p.relaxed = if relaxed { p.relaxed + 1 } else { 0 };
             if p.opened >= FRAMES || p.relaxed >= RELAXED || p.distance > threshold * WIDE_OPEN {
                 let mut widest = distances;

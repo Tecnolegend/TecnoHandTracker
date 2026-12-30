@@ -23,8 +23,8 @@ pub fn action_name(action: Action) -> &'static str {
         Action::VolumeDown => "Quieter",
         Action::PageDown => "Page down",
         Action::PageUp => "Page up",
-        Action::NextPage => "Swipe to next",
-        Action::PreviousPage => "Swipe to previous",
+        Action::NextPage => "Page to the right",
+        Action::PreviousPage => "Page to the left",
         Action::Screenshot => "Screenshot",
         Action::LockScreen => "Lock the phone",
     }
@@ -35,6 +35,8 @@ fn gesture_name(hold: Hold) -> &'static str {
     match hold {
         Hold::ThumbUp => "Thumb up, half a second",
         Hold::ThumbDown => "Thumb down, 0.7 seconds",
+        Hold::Left => "Point left, half a second",
+        Hold::Right => "Point right, half a second",
         Hold::Three => "Three fingers, 0.7 seconds",
         Hold::Rock => "Horns, 0.7 seconds",
         Hold::Call => "Phone sign, 0.7 seconds",
@@ -44,8 +46,16 @@ fn gesture_name(hold: Hold) -> &'static str {
     }
 }
 
-pub fn shape(hold: Hold) -> Shape {
+/// Hands are drawn as right hands and mirrored for the left one. Left has to stay left.
+pub fn shape(hold: Hold, hand: Handedness) -> Shape {
     match hold {
+        Hold::Left | Hold::Right => {
+            if (hold == Hold::Left) == (hand == Handedness::Left) {
+                Shape::Right
+            } else {
+                Shape::Left
+            }
+        }
         Hold::ThumbUp => Shape::ThumbUp,
         Hold::Palm => Shape::Palm,
         Hold::Victory => Shape::Victory,
@@ -282,7 +292,7 @@ fn can_resume(m: &tht_core::Mapping) -> bool {
 pub fn picture(ui: &mut Ui, size: Vec2, hold: Hold, hand: Handedness) {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let art = HandArt {
-        points: points(shape(hold)),
+        points: points(shape(hold, hand)),
         shift: Vec2::ZERO,
         left_handed: hand == Handedness::Left,
         active: &[],

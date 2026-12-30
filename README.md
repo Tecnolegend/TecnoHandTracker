@@ -5,7 +5,7 @@
 # TecnoHandTracker: control your Android phone with hand gestures
 
 <p align="center">
-  <a href="download/README.md"><img src="https://img.shields.io/badge/version-0.6.6%20beta-E50914" alt="Version 0.6.6 beta"></a>
+  <a href="download/README.md"><img src="https://img.shields.io/badge/version-0.7.0%20beta-E50914" alt="Version 0.7.0 beta"></a>
   <img src="https://img.shields.io/badge/Android-11%20and%20newer-151518" alt="Android 11 and newer">
   <img src="https://img.shields.io/badge/internet%20permission-none-151518" alt="No internet permission">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-151518" alt="License: Apache 2.0, open source"></a>
@@ -15,7 +15,7 @@
 cursor, pinch to tap, curl a finger to scroll, hold up a sign to go back or pause a video. It uses the normal front camera and
 works over your apps: YouTube, Chrome, recipes, slides, your home screen. No extra device, no account, no internet.
 
-### [Download the APK (beta, 43 MB)](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.6-beta.apk)
+### [Download the APK (beta, 43 MB)](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.7.0-beta.apk)
 
 This is a **beta**: it works on the phone it was tested on, but expect rough edges, and please
 [report what goes wrong](https://github.com/Tecnolegend/TecnoHandTracker/issues).
@@ -30,7 +30,7 @@ You need Android 11 or newer, a 64-bit phone with a front camera, and about five
 
 <p align="center"><img src="docs/images/install.png" alt="Four steps to install TecnoHandTracker: download the APK, turn Play Protect scanning off if it blocks the app, allow restricted settings in App info, turn on the accessibility service" width="100%"></p>
 
-**1. Download.** On your phone, tap [Download the APK](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.6.6-beta.apk) and open the file. If Android asks, allow your browser to install
+**1. Download.** On your phone, tap [Download the APK](https://github.com/Tecnolegend/TecnoHandTracker/raw/main/download/TecnoHandTracker-0.7.0-beta.apk) and open the file. If Android asks, allow your browser to install
 unknown apps, then go back.
 
 **2. If Play Protect blocks it.** Google Play Protect stops apps from outside the Play Store that use the accessibility service,
@@ -56,8 +56,8 @@ The names can differ a little from phone to phone. Only download the app from th
 <details>
 <summary><b>Check the file, update, or remove the app</b></summary>
 
-- **Check:** the [download page](download/README.md) lists the SHA-256 of the APK. Compare it with `sha256sum TecnoHandTracker-0.6.6-beta.apk`.
-- **From a computer:** `adb install TecnoHandTracker-0.6.6-beta.apk`
+- **Check:** the [download page](download/README.md) lists the SHA-256 of the APK. Compare it with `sha256sum TecnoHandTracker-0.7.0-beta.apk`.
+- **From a computer:** `adb install TecnoHandTracker-0.7.0-beta.apk`
 - **Update:** install the newer APK over the old one, your settings stay. The app never updates itself, because it cannot go online.
 - **"App not installed":** an older test version is still there. Remove it first, this is needed only once.
 - **Remove:** uninstall it like any other app. Nothing stays behind.
@@ -106,6 +106,8 @@ Each of these is a **mode**: one tap sets all the signs for it. You can change e
 | <img src="docs/images/sign-phone.png" width="56" alt="Thumb and little finger stretched out"> | **Phone sign**, 0.7 seconds | Quieter, goes on while you hold it |
 | <img src="docs/images/sign-down.png" width="56" alt="Thumb down"> | **Thumb down**, 0.7 seconds | Notifications |
 | <img src="docs/images/sign-fist.png" width="56" alt="Fist"> | **Fist**, 2 seconds | Pauses everything, and starts it again |
+| <img src="docs/images/sign-left.png" width="56" alt="Thumb up, index finger to the left"> | **Point left** with the thumb up, half a second | The page on the left, like swiping between home screens |
+| <img src="docs/images/sign-right.png" width="56" alt="Thumb up, index finger to the right"> | **Point right** with the thumb up, half a second | The page on the right |
 
 These are the signs of the everyday mode. Each held sign can also open quick settings, change tracks, turn pages, swipe to
 the next picture, take a screenshot or lock the phone.

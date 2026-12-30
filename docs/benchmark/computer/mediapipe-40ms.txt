@@ -18,7 +18,7 @@ Two fingers, dim   |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0 
 Thumb up, dim      |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
 Far and dim        |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Nearly night       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
-Very fast          |  55.0%  20.0%     0 |   10.0% 123.8% |     637   1295   232    3.8% | 1 wrong
+Very fast          |  55.0%  20.0%     0 |   10.0% 123.8% |     678   1357   315    2.9% | 1 wrong
 Fast and dim       |   0.0%   0.0%     1 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Shaking phone      | 100.0%  91.7%     0 |    3.0%  6.0% |      32     80    45   82.9% | 0 wrong
 Window behind      |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
@@ -36,9 +36,9 @@ Fist, window behind |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0
 Fist, turning      | 100.0% 100.0%     0 |    1.9%  3.6% |       0      0     0    0.0% | yes 2.4 s, 0 wrong
 Thumb up, far away |  97.8%  95.6%     0 |    2.2%  3.5% |       0      0     0    0.0% | yes 1.0 s, 0 wrong
 Thumb up, another hand |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
-Tap icons          | 100.0%  98.7%     0 |    1.8%  3.3% |       0      0     0    0.0% | 9 of 10 targets, 1.60 s each, 0 wrong
+Tap icons          | 100.0%  98.7%     0 |    1.9%  3.3% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
 Tap small buttons  | 100.0% 100.0%     0 |    1.9%  3.6% |       0      0     0    0.0% | 11 of 11 targets, 1.31 s each, 0 wrong
 Tap small buttons, dim |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 of 3 targets, 0 wrong
 Tap small buttons, far |  46.2%  35.1%     0 |    3.8% 10.5% |       0      0     0    0.0% | 4 of 5 targets, 3.59 s each, 0 wrong
 Tap icons, shaking phone |  92.4%  86.2%     0 |    2.6%  5.1% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
-Summary { score: 43.719906, precision: 44.814415, steadiness: 52.76836, usefulness: 56.649612, reliability: 27.272728, reached: 37, targets: 42, target_seconds: 1.941452, throughput: 1.2843673, hard_found: 43.51852, hard_exact: 37.037037, hard_control: 36.11111, found: 66.22222, exact: 58.88889, control: 67.81362, wrong: 0, false_actions: 0, gestures: 0, all_gestures: 2, jerk: 19.247717, detect_median: 40.0, detect_p95: 40.0, follow_median: 0.243276 }
+Summary { score: 44.55477, precision: 44.777233, steadiness: 52.730698, usefulness: 61.196636, reliability: 27.272728, reached: 41, targets: 45, target_seconds: 1.752042, throughput: 1.387458, hard_found: 43.51852, hard_exact: 37.037037, hard_control: 36.031746, found: 66.22222, exact: 58.88889, control: 67.81362, wrong: 0, false_actions: 0, gestures: 0, all_gestures: 2, jerk: 19.247717, detect_median: 40.0, detect_p95: 40.0, follow_median: 0.278422 }

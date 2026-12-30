@@ -69,6 +69,9 @@ The larger network is hardly better. It takes 0.08 ms on the build computer.
 
 0.6.0 added four signs, trained in 16 rounds. The old four stayed as good; all numbers are in `docs/benchmark/README.md`.
 
+0.7.0: 12 rounds more of `viewpoints/train.py` with 35 photos of one more hand (`own.npz`: points of both hand models, signs with few photos
+count less). All signs within 0.4 points of before on people it never saw. The signs left and right are a rule, not part of the network.
+
 ### Signs from every side (0.6.2)
 
 The phone sign was only recognized at the tilt most people in the photos have. `viewpoints/label.py` names the signs of 23,878 hands
