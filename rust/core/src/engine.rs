@@ -190,9 +190,24 @@ struct Scroll {
 
 /// A finger this far from the cursor, in short sides of the screen at full smoothing, is moved on
 /// purpose.
-const STILL: f32 = 0.024;
+const STILL: f32 = 0.012;
 /// How soon the cursor has caught up with a finger that far away, in seconds.
 const FOLLOWS: f32 = 0.03;
+/// A hand held still in the air sways by 20 to 45 pixels of a 720 pixel wide screen within a second. Slower than
+/// `SWAYS`, in short sides per second at medium smoothing, the cursor hardly goes along; from `MOVES` on it goes
+/// all the way. In between it is something of both.
+const SWAYS: f32 = 0.08;
+const MOVES: f32 = 0.25;
+/// This much of the swaying still shows, so the cursor never feels stuck.
+const SWAY_SHOWS: f32 = 0.15;
+/// The cursor falls back at most this far, in short sides at medium smoothing...
+const SLACK: f32 = 0.03;
+/// ...and catches up while the hand moves, over about this way. Never by itself.
+const SLACK_BACK: f32 = 0.04;
+/// How quickly the speed that decides follows the hand, in seconds. Swaying back and forth cancels out.
+const DRIFT_MEMORY: f32 = 0.12;
+/// How quickly the cursor gets to the edge of the screen when the hand points beyond, in seconds.
+const TO_EDGE: f32 = 0.1;
 /// Pictures whose cursor position is remembered, for the time detection takes.
 const TRAIL: usize = 16;
 
@@ -213,6 +228,10 @@ pub struct Engine {
     free: Vec2,
     /// `free` without the trembling of a hand that is held still.
     calm: Vec2,
+    /// Speed of the finger, in short sides per second.
+    drift: Vec2,
+    /// How far the cursor fell back behind a hand that sways, in short sides.
+    slack: Vec2,
     aim: Aim,
     /// Distance between the shown cursor and the finger after a lock.
     offset: Vec2,
@@ -272,6 +291,8 @@ impl Engine {
             cursor: Vec2::new(0.5, 0.5),
             free: Vec2::new(0.5, 0.5),
             calm: Vec2::new(0.5, 0.5),
+            drift: Vec2::default(),
+            slack: Vec2::default(),
             aim: Aim::default(),
             offset: Vec2::default(),
             pointed: None,
@@ -415,6 +436,8 @@ impl Engine {
         if std::mem::take(&mut self.frozen) {
             self.offset = self.cursor - target;
             self.calm = self.cursor;
+            self.slack = Vec2::default();
+            self.drift = Vec2::default();
             self.aim.settle();
             self.gliding = std::mem::take(&mut self.lapsed);
         } else {
@@ -430,8 +453,12 @@ impl Engine {
                 shrink(self.offset.y, pushed.y) * keep,
             );
         }
-        self.free = clamp_unit(target + self.offset);
-        let speed = self.short_sides(step).length() / dt as f32;
+        let free = target + self.offset;
+        let slack = self.fall_back(free, step, dt as f32);
+        self.free = clamp_unit(free - slack);
+        // The quicker of both: a hand that sets off is on its way at once, one that turns back is not at rest.
+        let now = self.short_sides(step).length() / dt as f32;
+        let speed = self.drift.length().max(now);
         // No hand in the air is ever quite still. The nearer the finger is to where the cursor
         // rests, the slower the cursor comes after it, so trembling hardly shows. It is never held
         // back altogether: letting go would be a jump.
@@ -456,6 +483,30 @@ impl Engine {
         self.cursor = clamp_unit(self.aim.update(self.calm, speed, dt, self.screen));
         self.trail[self.trail_next] = (time, self.cursor);
         self.trail_next = (self.trail_next + 1) % TRAIL;
+    }
+
+    /// How far the cursor stays behind `free`, because a hand in the air is never still.
+    fn fall_back(&mut self, free: Vec2, step: Vec2, dt: f32) -> Vec2 {
+        // The root, so that small movements get through at the steadiest setting, too.
+        let smoothing = (self.settings.smoothing * 2.0).sqrt();
+        let step = self.short_sides(step);
+        let follow = 1.0 - (-dt / DRIFT_MEMORY).exp();
+        self.drift = self.drift.lerp(step * (1.0 / dt), follow);
+        let (sways, moves) = (SWAYS * smoothing, (MOVES * smoothing).max(1e-3));
+        let k = ((self.drift.length() - sways) / (moves - sways)).clamp(0.0, 1.0);
+        let goes = SWAY_SHOWS + (1.0 - SWAY_SHOWS) * k * k * (3.0 - 2.0 * k);
+        let back = (-goes * step.length() / SLACK_BACK).exp();
+        self.slack = (self.slack + step * (1.0 - goes)) * back;
+        let most = SLACK * smoothing;
+        let long = self.slack.length();
+        if long > most {
+            self.slack = self.slack * (most / long);
+        }
+        let inside = |v: f32| v > 0.0 && v < 1.0;
+        let edge = (-dt / TO_EDGE).exp();
+        self.slack.x *= if inside(free.x) { 1.0 } else { edge };
+        self.slack.y *= if inside(free.y) { 1.0 } else { edge };
+        Vec2::new(self.slack.x / self.screen.x, self.slack.y / self.screen.y)
     }
 
     /// Where the cursor was when a picture was taken.

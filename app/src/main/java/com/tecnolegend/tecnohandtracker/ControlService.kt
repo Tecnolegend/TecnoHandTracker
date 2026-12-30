@@ -172,6 +172,7 @@ class ControlService : AccessibilityService() {
         updateScanner(transitions.autoAim)
         overlay?.target?.setColor(transitions.cursorColor)
         overlay?.cursor?.setStyle(transitions.cursorShape, transitions.cursorColor, transitions.cursorSize)
+        overlay?.cursor?.setAhead(transitions.ahead)
         overlay?.hand?.setColor(transitions.cursorColor)
         if (!transitions.showHand) overlay?.hand?.hide()
         main.removeCallbacks(updateHud)

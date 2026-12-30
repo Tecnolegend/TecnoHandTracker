@@ -96,6 +96,21 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
 ## Status
+0.7.1-beta: the cursor rests, auto aim is calmer, the delay can be set. Reported from the phone: 0.7.0 shakes less, but still shakes.
+- **Why.** `steady.rs` let the hand sway by 2 px of the picture. Filmed hands that rest sway by 20 to 45 px of a 720 px screen within a second, mostly up and
+  down, where the screen needs 5.6 px per pixel of the picture (3 sideways). `STILL` held only 9 px.
+- **Now** slower than `SWAYS` only 15 % of a movement shows, from `MOVES` on all of it (`Engine::fall_back`). The cursor falls back by at most `SLACK` and catches up
+  while the hand moves, never by itself. No waiting, so no delay for real movements. The smoothing slider scales it.
+- `rust/bench/examples/feel.rs` measures it without pictures in 30 s: resting, reaching, aiming. Hand 25 px a second: cursor 17.8 -> 2.9 px; calmest moments of a
+  film 14.6 -> 1.6 px, worst 33 -> 9. Reaches of 150 px and more as late as before (4 to 12 ms); 60 px: 31 -> 56 ms, and 7 px short. Small targets 3 % slower.
+  158 photographed people: way of the resting cursor 19 -> 3 px a second, 153 -> 156 calm. Filmed strokes and signs the same.
+- **Auto aim** fades between `PULLS_BELOW` and `FREE_FROM`, and a neighbor has to be nearer, not only the old target left. Sudden steps of the cursor (95 %)
+  39 -> 15 px, targets reached within 3 % of before. Against no aim, same hand: 9 % more bits per second on a home screen, 25 % on small buttons, 31 % on keys.
+  Scans follow a change after 150 ms at the earliest, not 300. Tried and given up: choosing the target ahead of the hand; it missed far more.
+- **Delay.** New setting `ahead`: the cursor runs 5 to 45 ms ahead (`Glide.leadFor`), 25 by default, 17 before. Simulated with 50 ms of detection: 56, 40, 26 ms late,
+  6, 8, 10 px past the end. The time the camera and the analyzer take is the same as before.
+- Benchmark compact 89.9 (90.4), exact 87.4 (87.0) at 25 ms: within chance. A device test timed out while measurements ran next to it, and passed alone.
+
 0.7.0-beta: the shaking cursor of 0.6.6, two new signs, the sign network trained on.
 - **Shaking.** Reported from the phone: the cursor flickers and shakes while the hand is still. `rust/bench/examples/steady.rs` films a photo of a
   pointing hand for some seconds with a sway of 2 px, a tremble of 0.5 px, grain and flickering light. Of 158 other people who point, 40 were stuck in

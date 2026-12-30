@@ -77,6 +77,7 @@ named in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 | 0.6.5 beta | A second finder, trained for the dark and for windows behind the hand |
 | 0.6.6 beta | A cursor that no longer stops while pointing or stays off after a hidden finger |
 | 0.7.0 beta | A cursor that stays calm when the thumb rests on the other fingers, and signs for the page on the left and right |
+| 0.7.1 beta | A cursor that rests while the hand sways, auto aim that no longer tugs on the way, and a slider for the delay |
 
 ## Build it yourself
 

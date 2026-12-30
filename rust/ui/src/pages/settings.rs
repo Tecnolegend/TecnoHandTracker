@@ -91,6 +91,7 @@ pub fn settings(ui: &mut Ui, cx: &mut Context) {
                 0.0..=1.0,
                 ("Quick", "Steady"),
             );
+            changed |= theme::slider(ui, "Delay", &mut s.ahead, 0.0..=1.0, ("Calmer", "Shorter"));
             changed |= theme::switch(
                 ui,
                 "Auto aim",

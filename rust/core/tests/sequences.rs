@@ -684,7 +684,8 @@ fn the_cursor_never_sticks_when_pointing_with_an_open_hand() {
         .windows(2)
         .filter(|w| w[0].cursor.distance(w[1].cursor) < 0.001)
         .count();
-    assert!(stuck <= 1, "{stuck} of 40 frames");
+    // A hand that starts to move counts as swaying for a moment.
+    assert!(stuck <= 3, "{stuck} of 40 frames");
     assert_eq!(p.events(), []);
 }
 
@@ -1683,4 +1684,62 @@ fn the_cursor_stands_still_while_the_page_turns() {
     p.hold(Shape::Right, CENTER, 0.8);
     assert_eq!(p.events(), [Event::Trigger(Action::NextPage)]);
     assert!(p.log.last().unwrap().cursor.distance(before) < 0.01);
+}
+
+/// Filmed hands that point at something sway by 20 to 45 pixels of a 720 pixel wide screen within a second.
+fn sway(i: usize) -> Vec2 {
+    let wave =
+        |turns: f32, shift: f32| (std::f32::consts::TAU * (turns * i as f32 / 30.0 + shift)).sin();
+    let sideways = 9.0 * wave(0.31, 0.1) + 5.0 * wave(0.83, 0.4) + 1.3 * wave(9.7, 0.2);
+    let upright = 13.0 * wave(0.23, 0.6) + 8.0 * wave(0.71, 0.3) + 2.3 * wave(11.3, 0.7);
+    // From the screen back to the camera picture.
+    let area = Settings::default().active_area();
+    Vec2::new(
+        sideways / 720.0 * (area.right - area.left),
+        upright / 1600.0 * (area.bottom - area.top),
+    )
+}
+
+/// Reported from the phone: the cursor shakes although the hand is held still.
+#[test]
+fn the_cursor_rests_while_a_still_hand_sways() {
+    let mut p = Player::new();
+    p.hold(Shape::Point, CENTER, 0.5);
+    let start = p.log.len();
+    for i in 0..300 {
+        p.feed(Some(&pose::hand(
+            Shape::Point,
+            CENTER + sway(i) - sway(0),
+            PALM,
+        )));
+    }
+    let cursors: Vec<_> = p.log[start..].iter().map(|o| o.cursor).collect();
+    let mut ranges: Vec<f32> = cursors
+        .windows(30)
+        .map(|w| {
+            let y = w.iter().map(|c| c.y * 1600.0);
+            y.clone().fold(f32::MIN, f32::max) - y.fold(f32::MAX, f32::min)
+        })
+        .collect();
+    ranges.sort_by(f32::total_cmp);
+    println!(
+        "{} px, at most {} px",
+        ranges[ranges.len() / 2],
+        ranges[ranges.len() - 1]
+    );
+    assert!(ranges[ranges.len() / 2] < 5.0);
+    assert!(ranges[ranges.len() - 1] < 10.0);
+}
+
+/// A steady cursor must still go where the hand goes, and stay there.
+#[test]
+fn a_small_movement_arrives() {
+    let mut p = Player::new();
+    p.hold(Shape::Point, CENTER, 0.5);
+    let from = p.log.last().unwrap().cursor;
+    let to = CENTER + Vec2::new(60.0 / 720.0 * 0.5, 0.0);
+    p.slide(Shape::Point, CENTER, to, 12);
+    p.hold(Shape::Point, to, 0.3);
+    let way = (p.log.last().unwrap().cursor.x - from.x) * 720.0;
+    assert!(way > 45.0, "{way} of 60 px");
 }

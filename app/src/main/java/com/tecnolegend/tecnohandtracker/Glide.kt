@@ -19,6 +19,9 @@ class Glide {
     var y = 0f
         private set
 
+    /** Seconds the cursor runs ahead, to make up for part of the delay of camera and detection. */
+    var lead = leadFor(0.5f)
+
     private var known = false
     private var fromX = 0f
     private var fromY = 0f
@@ -115,7 +118,7 @@ class Glide {
         // The rarer the pictures, the softer, or it would jump, stop and jump again.
         val pace = (interval / USUAL).coerceIn(LEAST_PACE, MOST_PACE)
         val hold = HOLD * pace
-        val ahead = min(age, hold) + LEAD
+        val ahead = min(age, hold) + lead
         val along = if (age < hold) 1f else 0f
         val vx = speedX * along
         val vy = speedY * along
@@ -139,23 +142,26 @@ class Glide {
         return nowNs - arrivedNs < MAX_GAP_NS
     }
 
-    /** Found by a search over simulated hands with uneven and missing pictures. Times in seconds. */
-    private companion object {
-        const val MAX_GAP_NS = 300_000_000L
-        const val USUAL = 0.0333f
-        const val LEAST_PACE = 0.5f
-        const val MOST_PACE = 3f
+    companion object {
+        /**
+         * Simulated with 50 ms of detection: 5 ms leave a delay of 56 ms and shoot 6 px past, 25 ms 40 and 8,
+         * 45 ms 26 and 10. [share] is the setting, 0 to 1.
+         */
+        fun leadFor(share: Float) = 0.005f + 0.04f * share
 
-        /** Makes up for part of the delay of camera and detection. More overshoots visibly. */
-        const val LEAD = 0.017f
+        // Found by a search over simulated hands with uneven and missing pictures. Times in seconds.
+        private const val MAX_GAP_NS = 300_000_000L
+        private const val USUAL = 0.0333f
+        private const val LEAST_PACE = 0.5f
+        private const val MOST_PACE = 3f
 
         /** How long the cursor goes on without a new picture. */
-        const val HOLD = 0.044f
-        const val SOFT = 0.019f
-        const val SOFT_BRAKING = 0.012f
-        const val TRUST = 0.7f
-        const val LOSES_ON = 2.1f
-        const val GAINS_ON = 0.4f
-        const val SURE_SPEED_DP = 60f
+        private const val HOLD = 0.044f
+        private const val SOFT = 0.019f
+        private const val SOFT_BRAKING = 0.012f
+        private const val TRUST = 0.7f
+        private const val LOSES_ON = 2.1f
+        private const val GAINS_ON = 0.4f
+        private const val SURE_SPEED_DP = 60f
     }
 }

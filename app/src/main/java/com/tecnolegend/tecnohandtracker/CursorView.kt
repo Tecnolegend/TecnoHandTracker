@@ -114,6 +114,11 @@ class CursorView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** How much of the delay is made up for, 0 to 1. */
+    fun setAhead(share: Float) {
+        glide.lead = Glide.leadFor(share)
+    }
+
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val size = (SIZE_DP * dp).toInt()
         setMeasuredDimension(size, size)

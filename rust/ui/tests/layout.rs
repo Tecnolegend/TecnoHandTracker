@@ -250,7 +250,8 @@ fn practice_ends_with_the_page() {
 
 #[test]
 fn a_change_is_saved_and_not_undone_by_an_old_echo() {
-    let mut h = Harness::new(PORTRAIT, true);
+    // Tall enough to reach the choice without scrolling.
+    let mut h = Harness::new(Vec2::new(PORTRAIT.x, 1200.0), true);
     h.open(Page::Settings);
     h.tap("Left");
     let Some(Command::SaveSettings(saved)) = h.commands.last().cloned() else {
@@ -283,7 +284,7 @@ fn the_benchmark_shows_its_result_and_ends_with_the_page() {
 #[test]
 fn the_credits_have_their_own_button_and_name_everyone() {
     // Tall enough to reach the button without scrolling.
-    let mut h = Harness::new(Vec2::new(PORTRAIT.x, 3400.0), true);
+    let mut h = Harness::new(Vec2::new(PORTRAIT.x, 3600.0), true);
     h.open(Page::Settings);
     h.tap("Credits");
     h.frame(vec![]);

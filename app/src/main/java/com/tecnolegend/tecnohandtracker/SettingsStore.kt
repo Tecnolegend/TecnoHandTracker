@@ -55,6 +55,7 @@ class SettingsStore(context: Context) {
         val cursorShape: String = cursor.getString("shape")
         val cursorColor = 0xFF000000.toInt() or cursor.getInt("color")
         val cursorSize = cursor.getDouble("size").toFloat()
+        val ahead = root.getDouble("ahead").toFloat()
         val autoAim = root.getBoolean("auto_aim")
         val showHud = root.getBoolean("show_hud")
         val showHand = root.getBoolean("show_hand")

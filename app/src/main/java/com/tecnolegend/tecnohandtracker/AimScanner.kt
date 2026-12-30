@@ -44,7 +44,7 @@ class AimScanner(
         waiting = true
         val now = SystemClock.uptimeMillis()
         requestedAt = now
-        val delay = (lastScanAt + PAUSE_MS - now).coerceAtLeast(CALM_MS)
+        val delay = (lastScanAt + maxOf(PAUSE_MS, 5 * lastScanMs) - now).coerceAtLeast(CALM_MS)
         worker.postDelayed({
             val started = SystemClock.uptimeMillis()
             val edges = scan(width, height)
@@ -100,9 +100,9 @@ class AimScanner(
         private const val LONGEST_MS = 400L
 
         /** Lets a change on the screen finish first. */
-        private const val CALM_MS = 60L
+        private const val CALM_MS = 40L
 
-        /** Between two scans, so apps that change all the time do not cost much power. */
-        private const val PAUSE_MS = 300L
+        /** Between two scans. Longer for apps that answer slowly, so at most a sixth of the time goes into it. */
+        private const val PAUSE_MS = 150L
     }
 }

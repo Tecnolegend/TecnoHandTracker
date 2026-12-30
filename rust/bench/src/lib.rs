@@ -3,7 +3,7 @@
 //! come in and only the follower sees them. A slower detector therefore gives a worse cursor, as on
 //! the phone. What the detector needs is measured by whoever calls it.
 
-mod person;
+pub mod person;
 pub mod scene;
 
 use person::{Person, Task};

@@ -15,13 +15,16 @@ pub const MAX_TARGETS: usize = 256;
 // Distances are in short sides of the screen; 0.05 is about 20 dp on a phone.
 
 /// The cursor is caught this far outside a target...
-const CATCH: f32 = 0.045;
+const CATCH: f32 = 0.06;
 /// ...and let go this far outside, so it does not flicker at the edge.
-const LET_GO: f32 = 0.07;
-/// A neighbor takes over once the cursor is this far outside the current target.
+const LET_GO: f32 = 0.085;
+/// A neighbor takes over once it is this much nearer than the current target.
 const HAND_OVER: f32 = 0.012;
 /// Faster than this, per second, the hand is on its way to somewhere else.
-const PASSING: f32 = 1.2;
+const PASSING: f32 = 0.9;
+/// Slower than this the pull is full, and it fades until this speed.
+const PULLS_BELOW: f32 = 0.5;
+const FREE_FROM: f32 = 1.0;
 /// The cursor may move freely inside a target, up to this distance from its edge. Icons are
 /// smaller than twice this, so there it goes to the middle.
 const INSET: f32 = 0.09;
@@ -104,38 +107,34 @@ impl Aim {
     /// `free` is where the hand points; returns where the cursor belongs. `speed` is that of the
     /// hand, in short sides per second.
     pub fn update(&mut self, free: Vec2, speed: f32, dt: f64, screen: Vec2) -> Vec2 {
-        let away = self.current.map(|t| t.distance(free, screen));
-        if away.is_some_and(|d| d > LET_GO) {
-            self.current = None;
-        }
-        // Inside a current target there may still be a smaller one, like a button in a row.
-        let reach = match (away, self.current) {
-            (Some(d), Some(_)) if d > HAND_OVER => d,
-            (Some(_), Some(_)) => 0.0,
-            _ => CATCH,
+        let distance = |t: Target| t.distance(free, screen);
+        let area = |t: Target| {
+            let s = t.size(screen);
+            s.x * s.y
         };
+        self.current = self.current.filter(|t| distance(*t) <= LET_GO);
         if speed < PASSING {
-            let area = |t: &Target| {
-                let s = t.size(screen);
-                s.x * s.y
-            };
             let best = self
                 .targets
                 .iter()
-                .map(|t| (t.distance(free, screen), area(t), t))
-                .filter(|(d, _, _)| *d <= reach)
+                .map(|t| (distance(*t), area(*t), *t))
+                .filter(|(d, _, _)| *d <= CATCH)
                 .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-            if let Some((_, size, t)) = best
-                && self
-                    .current
-                    .is_none_or(|c| away.is_some_and(|d| d > HAND_OVER) || size < area(&c) * 0.9)
+            if let Some((near, size, t)) = best
+                && self.current.is_none_or(|c| {
+                    let now = distance(c);
+                    // Inside a current target there may still be a smaller one, like a button in a row.
+                    near + HAND_OVER < now || (near <= now && size < area(c) * 0.9)
+                })
             {
-                self.current = Some(*t);
+                self.current = Some(t);
             }
         }
-        let wanted = self
-            .current
-            .map_or(Vec2::default(), |t| t.point(free, screen) - free);
+        // On the way across the screen, icons must not tug at the cursor.
+        let free_hand = ((speed - PULLS_BELOW) / (FREE_FROM - PULLS_BELOW)).clamp(0.0, 1.0);
+        let wanted = self.current.map_or(Vec2::default(), |t| {
+            (t.point(free, screen) - free) * (1.0 - free_hand)
+        });
         self.pull = self.pull.lerp(wanted, 1.0 - (-dt / PULL).exp() as f32);
         free + self.pull
     }

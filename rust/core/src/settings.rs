@@ -229,6 +229,8 @@ pub struct Settings {
     pub sensitivity: f32,
     /// 0 is fastest, 1 is steadiest.
     pub smoothing: f32,
+    /// How far the cursor runs ahead of the camera, 0 to 1. More hides more of the delay, but shoots past easier.
+    pub ahead: f32,
     pub handedness: Handedness,
     /// Set by calibration. `None` uses the default for the chosen hand.
     pub area: Option<Area>,
@@ -253,6 +255,7 @@ impl Default for Settings {
         Self {
             sensitivity: 1.0,
             smoothing: 0.5,
+            ahead: 0.5,
             handedness: Handedness::default(),
             area: None,
             pinch: 0.27,
@@ -295,6 +298,7 @@ impl Settings {
         let default = Self::default();
         self.sensitivity = clamp(self.sensitivity, SENSITIVITY, default.sensitivity);
         self.smoothing = clamp(self.smoothing, 0.0..=1.0, default.smoothing);
+        self.ahead = clamp(self.ahead, 0.0..=1.0, default.ahead);
         self.pinch = clamp(self.pinch, PINCH, default.pinch);
         self.cursor.size = clamp(self.cursor.size, CURSOR_SIZE, 1.0);
         self.cursor.color &= 0xFF_FFFF;

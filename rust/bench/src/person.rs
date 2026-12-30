@@ -81,7 +81,19 @@ impl Person {
         }
     }
 
-    fn target(&self) -> Vec2 {
+    /// Aims at some of these places only, in an order of its own.
+    pub fn only_at(&mut self, places: &[Vec2]) {
+        for t in &mut self.targets {
+            let near = |p: &&Vec2| p.distance(*t);
+            *t = *places
+                .iter()
+                .min_by(|a, b| near(a).total_cmp(&near(b)))
+                .unwrap();
+        }
+        self.targets.dedup();
+    }
+
+    pub fn target(&self) -> Vec2 {
         self.targets[(self.task.reached + self.task.missed) as usize % self.targets.len()]
     }
 

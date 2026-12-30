@@ -310,6 +310,17 @@ pixel, light that flickers, and grain. Compact model, 25 ms per picture. Two han
 
 Where it follows, half of the people see it tremble by less than 0.7 screen pixels in 95 % of the pictures.
 
+**Resting, as filmed (new in 0.7.1).** Real hands sway more than that: 20 to 45 screen pixels within a second. `rust/bench/examples/feel.rs` repeats this
+with a drawn hand, without pictures. The person who aims sees the cursor two pictures late.
+
+| | 0.7.0 | **0.7.1** |
+|---|---|---|
+| Hand sways by 25 px a second, cursor moves by | 17.8 px | 2.9 px |
+| Calmest moments of a filmed hand, 25 px, cursor moves by | 14.6 px | 1.6 px |
+| Cursor behind the hand in the middle of a way of 60 / 150 / 400 px | 31 / 11 / 4 ms | 56 / 12 / 4 ms |
+| Small targets, bits per second | 2.15 | 2.09 |
+| Auto aim, sudden steps of the cursor on a home screen | 39 px | 15 px |
+
 **The signs left and right** are a rule. Points of 46,484 photographed hands with thumb and index finger stretched, turned until the index finger points to a side:
 96 % known, 93 % if 15 degrees off, 78 % if 25 degrees off. Among 1.27 million hands that show something else, at most 0.08 % of any gesture are taken for one,
 except a hand that frames a picture with the other one: it has the same shape.
