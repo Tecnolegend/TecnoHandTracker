@@ -96,6 +96,19 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
 ## Status
+0.7.2-beta: calmer at rest and on the way. Reported from the phone: 0.7.1 still shakes a little. `feel.rs` got harder resting hands, which showed what was left.
+- **Wrong positions.** A resting finger that jumps by more than `JUMP` is believed with the next picture (`Engine::believe`). 37 -> 1 px a second.
+- **Swaying.** `SWAY_SHOWS` 5 % instead of 15, `SLACK` 0.05. Whoever sways more gets up to twice the calm: learned after `RESTS_AFTER` of rest (`swaying`).
+  Sways twice as much: 23 -> 5 px a second, as filmed 2.9 -> 0.9. `SWAYS` 0.1 was calmer, but swallowed half of a slow 43 px movement (found by a test).
+- **On the way** the One Euro filter lets less through across the direction (`ACROSS`): a third less wobble, no delay. 0.1 cost 1.4 points of the benchmark at
+  40 ms a picture, 0.3 costs 0.5 and nothing at 25.
+- **Auto aim** at rest needs a clearly nearer neighbor (`HAND_OVER_AT_REST`). One change in poor light is left in the test.
+- `steady.rs` takes `SWAY=2.5` for real swaying: 158 people, way of the resting cursor 24 -> 9 px a second, 156 calm as before. 2,400 pictures without a raised
+  hand: 0 actions. Phone, 0.7.1: compact 90.5 at 23.5 ms, see the benchmark.
+- Open: `closeAndReopenTenTimes` found the restart race again in 0.7.1 (see 0.5.0).
+- Android 15 emulator: `GlideTest` and `ControlTest` 28 of 29. A side swipe ended 11.5 px too far on the slow emulator (6 allowed), and passed 3 of 3 alone; seen in
+  0.6.0 too.
+
 0.7.1-beta: the cursor rests, auto aim is calmer, the delay can be set. Reported from the phone: 0.7.0 shakes less, but still shakes.
 - **Why.** `steady.rs` let the hand sway by 2 px of the picture. Filmed hands that rest sway by 20 to 45 px of a 720 px screen within a second, mostly up and
   down, where the screen needs 5.6 px per pixel of the picture (3 sideways). `STILL` held only 9 px.

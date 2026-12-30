@@ -1252,7 +1252,8 @@ fn a_hand_held_still_keeps_the_cursor_still() {
     // A small but real movement still counts.
     p.slide(Shape::Point, CENTER, CENTER + Vec2::new(0.03, 0.0), 10);
     p.hold(Shape::Point, CENTER + Vec2::new(0.03, 0.0), 0.3);
-    assert!(p.log.last().unwrap().cursor.distance(rest) > 0.03);
+    let way = p.log.last().unwrap().cursor.distance(rest);
+    assert!(way > 0.03, "{way}");
 }
 
 /// One blurred picture looks like closing fingers. That stops the cursor, but only for a moment. It
@@ -1742,4 +1743,26 @@ fn a_small_movement_arrives() {
     p.hold(Shape::Point, to, 0.3);
     let way = (p.log.last().unwrap().cursor.x - from.x) * 720.0;
     assert!(way > 45.0, "{way} of 60 px");
+}
+
+/// The points of a hand are wrong for one picture now and then, mostly in poor light.
+#[test]
+fn one_wrong_picture_does_not_move_a_resting_cursor() {
+    let mut p = Player::new();
+    p.hold(Shape::Point, CENTER, 1.0);
+    let rest = p.log.last().unwrap().cursor;
+    let start = p.log.len();
+    for i in 0..60 {
+        let off = if i % 20 == 10 { 0.05 } else { 0.0 };
+        p.feed(Some(&pose::hand(
+            Shape::Point,
+            CENTER + Vec2::new(off, -off),
+            PALM,
+        )));
+    }
+    let far = p.log[start..].iter().map(|o| o.cursor.distance(rest));
+    assert!(far.fold(0.0, f32::max) < 0.005);
+    // But a hand that is really somewhere else is followed with the next picture.
+    p.hold(Shape::Point, CENTER + Vec2::new(0.05, 0.0), 0.1);
+    assert!(p.log.last().unwrap().cursor.x - rest.x > 0.07);
 }

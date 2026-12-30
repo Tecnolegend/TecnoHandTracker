@@ -1,31 +1,31 @@
 scene              |  found  exact wrong | tip med  p95 | cursor med  p95  jerk on icon | actions
-Held still         | 100.0% 100.0%     0 |    1.4%  1.8% |       9     13     2  100.0% | 0 wrong
-Slow               | 100.0% 100.0%     0 |    2.4%  3.6% |      17     25     9  100.0% | 0 wrong
-Waving             | 100.0%  88.3%     0 |    3.0%  5.8% |      20     42    11   99.0% | 0 wrong
-Fast waving        |  97.5%  67.5%     0 |    3.9%  9.7% |      31    101    75   76.2% | 0 wrong
-Icon to icon       | 100.0%  97.5%     0 |    2.6%  4.6% |      18     33     8   99.0% | 0 wrong
+Held still         | 100.0% 100.0%     0 |    1.4%  1.8% |      20     25     2  100.0% | 0 wrong
+Slow               | 100.0% 100.0%     0 |    2.4%  3.6% |      17     29     9  100.0% | 0 wrong
+Waving             | 100.0%  88.3%     0 |    3.0%  5.8% |      19     42    10   99.0% | 0 wrong
+Fast waving        |  97.5%  67.5%     0 |    3.9%  9.7% |      35    117    79   74.3% | 0 wrong
+Icon to icon       | 100.0%  97.5%     0 |    2.6%  4.6% |      18     32     8   99.0% | 0 wrong
 Still, dim         |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Waving, dim        |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Waving, dark       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
-Far away           |  50.8%  48.3%     0 |    2.9%  4.4% |       9     33     8   56.2% | 0 wrong
-Very close         | 100.0%  90.8%     0 |    3.0%  5.6% |      26     48     8  100.0% | 0 wrong
-Skin color behind  | 100.0%  75.0%     0 |    4.0% 12.0% |      22     54    19   95.2% | 0 wrong
-Flickering lamp    | 100.0%  93.3%     0 |    2.7%  5.3% |      17     35     8  100.0% | 0 wrong
-Turning            | 100.0%  98.3%     0 |    2.6%  4.6% |      15     27     4  100.0% | 0 wrong
-Comes and goes     | 100.0% 100.0%     0 |    2.9%  4.1% |      18     28     5  100.0% | 0 wrong
+Far away           |  50.8%  48.3%     0 |    2.9%  4.4% |       9     32     6   56.2% | 0 wrong
+Very close         | 100.0%  90.8%     0 |    3.0%  5.6% |      26     46     7  100.0% | 0 wrong
+Skin color behind  | 100.0%  75.0%     0 |    4.0% 12.0% |      22     56    14   94.3% | 0 wrong
+Flickering lamp    | 100.0%  93.3%     0 |    2.7%  5.3% |      18     35     9  100.0% | 0 wrong
+Turning            | 100.0%  98.3%     0 |    2.6%  4.6% |      15     30     5  100.0% | 0 wrong
+Comes and goes     | 100.0% 100.0%     0 |    2.9%  4.1% |      18     29     3  100.0% | 0 wrong
 Nobody there       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Two fingers, dim   |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
 Thumb up, dim      |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
 Far and dim        |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Nearly night       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
-Very fast          |  81.7%  27.5%     0 |    7.2% 127.0% |     291    944   316   13.3% | 0 wrong
+Very fast          |  81.7%  27.5%     0 |    7.2% 127.0% |     295    865   310   15.2% | 0 wrong
 Fast and dim       |   0.0%   0.0%     2 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
-Shaking phone      | 100.0%  89.2%     0 |    3.0%  5.7% |      27     57    42   94.3% | 0 wrong
+Shaking phone      | 100.0%  89.2%     0 |    3.0%  5.7% |      27     57    32   93.3% | 0 wrong
 Window behind      |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Another hand       |   0.0%   0.0%   115 |    0.0%  0.0% |     322    483     4    0.0% | 1 wrong
-Partly covered     |  96.7%  87.5%     0 |    2.8% 53.5% |      21    237    99   76.2% | 0 wrong
-At the edge        | 100.0%  59.2%     0 |    3.0% 118.6% |      23    284     9   69.5% | 0 wrong
-Lamp off and on    | 100.0%  92.5%     0 |    2.8%  5.3% |      15     32    18   98.1% | 0 wrong
+Partly covered     |  96.7%  87.5%     0 |    2.8% 53.5% |      22    235    95   81.0% | 0 wrong
+At the edge        | 100.0%  59.2%     0 |    3.0% 118.6% |      21    285     9   69.5% | 0 wrong
+Lamp off and on    | 100.0%  92.5%     0 |    2.8%  5.3% |      14     33    16   98.1% | 0 wrong
 Small and quick    |  26.7%  25.8%     0 |    2.7%  4.8% |      10     18     8   28.6% | 0 wrong
 Everything at once |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 V, far away        |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | NO, 0 wrong
@@ -37,8 +37,8 @@ Fist, turning      | 100.0%  97.8%     0 |    2.0%  3.9% |       0      0     0 
 Thumb up, far away |  97.8%  96.7%     0 |    2.2%  3.3% |       0      0     0    0.0% | yes 0.9 s, 0 wrong
 Thumb up, another hand |  81.1%  81.1%     0 |    2.1%  2.9% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
 Tap icons          | 100.0%  99.6%     0 |    1.9%  3.2% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
-Tap small buttons  | 100.0%  99.6%     0 |    1.9%  3.4% |       0      0     0    0.0% | 11 of 11 targets, 1.31 s each, 0 wrong
+Tap small buttons  | 100.0%  99.6%     0 |    1.9%  3.5% |       0      0     0    0.0% | 11 of 11 targets, 1.31 s each, 0 wrong
 Tap small buttons, dim |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 of 3 targets, 0 wrong
-Tap small buttons, far |  51.6%  37.1%     0 |    4.2%  7.6% |       0      0     0    0.0% | 6 of 7 targets, 2.39 s each, 0 wrong
-Tap icons, shaking phone |  96.7%  90.2%     0 |    2.4%  5.4% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
-Summary { score: 48.75501, precision: 44.98566, steadiness: 52.76836, usefulness: 65.45787, reliability: 36.363636, reached: 43, targets: 47, target_seconds: 1.6705518, throughput: 1.4840693, hard_found: 43.842594, hard_exact: 36.851852, hard_control: 31.666666, found: 66.55556, exact: 60.61111, control: 71.82796, wrong: 0, false_actions: 0, gestures: 0, all_gestures: 2, jerk: 11.108253, detect_median: 25.0, detect_p95: 25.0, follow_median: 0.260684 }
+Tap small buttons, far |  51.6%  37.8%     0 |    4.1%  7.4% |       0      0     0    0.0% | 6 of 7 targets, 2.39 s each, 0 wrong
+Tap icons, shaking phone |  96.7%  91.3%     0 |    2.2%  5.1% |       0      0     0    0.0% | 12 of 12 targets, 1.20 s each, 0 wrong
+Summary { score: 48.476006, precision: 45.02721, steadiness: 52.881355, usefulness: 63.776752, reliability: 36.363636, reached: 42, targets: 46, target_seconds: 1.7103268, throughput: 1.4459549, hard_found: 43.842594, hard_exact: 36.851852, hard_control: 32.142857, found: 66.55556, exact: 60.61111, control: 71.6129, wrong: 0, false_actions: 0, gestures: 0, all_gestures: 2, jerk: 10.821214, detect_median: 25.0, detect_p95: 25.0, follow_median: 0.24746099 }

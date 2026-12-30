@@ -1,33 +1,33 @@
 scene              |  found  exact wrong | tip med  p95 | cursor med  p95  jerk on icon | actions
-Held still         | 100.0% 100.0%     0 |    2.5%  3.0% |      13     18     2  100.0% | 0 wrong
-Slow               | 100.0% 100.0%     0 |    2.1%  3.4% |      16     25     9  100.0% | 0 wrong
-Waving             | 100.0%  94.1%     0 |    2.7%  5.5% |      18     37    13  100.0% | 0 wrong
-Fast waving        |  98.3%  70.9%     0 |    3.4%  9.4% |      28     89    74   82.9% | 0 wrong
+Held still         | 100.0% 100.0%     0 |    2.5%  3.0% |      14     19     2  100.0% | 0 wrong
+Slow               | 100.0% 100.0%     0 |    2.1%  3.4% |      15     29    10  100.0% | 0 wrong
+Waving             | 100.0%  94.1%     0 |    2.7%  5.5% |      18     38    11  100.0% | 0 wrong
+Fast waving        |  98.3%  70.9%     0 |    3.4%  9.4% |      28     80    75   82.9% | 0 wrong
 Icon to icon       | 100.0%  95.8%     0 |    2.5%  4.9% |      18     34     8   98.1% | 0 wrong
-Still, dim         | 100.0% 100.0%     0 |    1.9%  2.9% |      10     16     2  100.0% | 0 wrong
-Waving, dim        | 100.0%  92.4%     0 |    2.6%  5.2% |      17     42    18   98.1% | 0 wrong
-Waving, dark       |  98.3%  82.4%     0 |    2.8%  7.1% |      20     53    29   99.0% | 0 wrong
-Far away           |  98.3%  93.2%     0 |    2.8%  5.1% |       9     31    10  100.0% | 0 wrong
-Very close         | 100.0%  89.9%     0 |    2.8%  6.5% |      24     49    10   97.1% | 0 wrong
-Skin color behind  | 100.0%  71.2%     0 |    3.6%  9.5% |      20     49    21   97.1% | 0 wrong
-Flickering lamp    | 100.0%  96.6%     0 |    2.9%  4.8% |      16     36    12  100.0% | 0 wrong
-Turning            | 100.0%  99.2%     0 |    2.3%  4.0% |      14     22     4  100.0% | 0 wrong
-Comes and goes     | 100.0% 100.0%     0 |    2.4%  4.2% |      15     28     2  100.0% | 0 wrong
+Still, dim         | 100.0% 100.0%     0 |    1.9%  2.9% |       4     10     2  100.0% | 0 wrong
+Waving, dim        | 100.0%  92.4%     0 |    2.6%  5.2% |      16     41    15   99.0% | 0 wrong
+Waving, dark       |  98.3%  82.4%     0 |    2.8%  7.1% |      19     49    25   98.1% | 0 wrong
+Far away           |  98.3%  93.2%     0 |    2.8%  5.1% |       9     30     9  100.0% | 0 wrong
+Very close         | 100.0%  89.9%     0 |    2.8%  6.5% |      25     48    10   97.1% | 0 wrong
+Skin color behind  | 100.0%  71.2%     0 |    3.6%  9.5% |      21     52    18   95.2% | 0 wrong
+Flickering lamp    | 100.0%  96.6%     0 |    2.9%  4.8% |      16     35    10  100.0% | 0 wrong
+Turning            | 100.0%  99.2%     0 |    2.3%  4.0% |      14     24     5  100.0% | 0 wrong
+Comes and goes     | 100.0% 100.0%     0 |    2.4%  4.2% |      15     31     4  100.0% | 0 wrong
 Nobody there       |   0.0%   0.0%     0 |    0.0%  0.0% |       0      0     0    0.0% | 0 wrong
 Two fingers, dim   | 100.0% 100.0%     0 |    1.6%  2.3% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
 Thumb up, dim      | 100.0% 100.0%     0 |    1.5%  2.7% |       0      0     0    0.0% | yes 0.9 s, 0 wrong
-Far and dim        |  98.3%  66.7%     0 |    3.9%  8.2% |      13     38    23   99.0% | 0 wrong
-Nearly night       |  94.9%  65.3%     0 |    3.4% 11.4% |      27     69    49   87.6% | 0 wrong
-Very fast          |  87.6%  34.8%     0 |    7.0% 126.9% |     435   1248   336    6.7% | 0 wrong
-Fast and dim       |  98.3%  64.4%     0 |    3.6%  9.9% |      26     89    64   84.8% | 0 wrong
-Shaking phone      | 100.0%  91.6%     0 |    2.8%  5.3% |      27     54    36   97.1% | 0 wrong
-Window behind      |  98.3%  98.3%     0 |    1.3%  2.4% |       8     12     1  100.0% | 0 wrong
-Another hand       | 100.0%  99.2%     0 |    2.6%  4.4% |      16     30    16   99.0% | 0 wrong
-Partly covered     | 100.0%  87.4%     0 |    2.5% 57.8% |      19    188    84   84.8% | 0 wrong
-At the edge        | 100.0%  67.2%     0 |    3.1% 130.3% |      88    285    15   38.1% | 1 wrong
-Lamp off and on    | 100.0%  98.3%     0 |    2.4%  4.7% |      12     28    14  100.0% | 0 wrong
-Small and quick    | 100.0%  92.4%     0 |    2.3%  5.3% |       8     33    11  100.0% | 0 wrong
-Everything at once |  98.3%  58.5%     0 |    4.4% 15.1% |      34    156    98   75.2% | 0 wrong
+Far and dim        |  98.3%  66.7%     0 |    3.9%  8.2% |      13     38    21  100.0% | 0 wrong
+Nearly night       |  94.9%  65.3%     0 |    3.4% 11.4% |      28     69    41   92.4% | 0 wrong
+Very fast          |  87.6%  34.8%     0 |    7.0% 126.9% |     459   1221   321    7.6% | 0 wrong
+Fast and dim       |  98.3%  64.4%     0 |    3.6%  9.9% |      29     86    57   84.8% | 0 wrong
+Shaking phone      | 100.0%  91.6%     0 |    2.8%  5.3% |      26     55    34   94.3% | 0 wrong
+Window behind      |  98.3%  98.3%     0 |    1.3%  2.4% |       8     13     2  100.0% | 0 wrong
+Another hand       | 100.0%  99.2%     0 |    2.6%  4.4% |      16     28    13  100.0% | 0 wrong
+Partly covered     | 100.0%  87.4%     0 |    2.5% 57.8% |      17    131    82   89.5% | 0 wrong
+At the edge        | 100.0%  67.2%     0 |    3.1% 130.3% |      91    284    17   36.2% | 1 wrong
+Lamp off and on    | 100.0%  98.3%     0 |    2.4%  4.7% |      13     28    13  100.0% | 0 wrong
+Small and quick    | 100.0%  92.4%     0 |    2.3%  5.3% |       7     33     9  100.0% | 0 wrong
+Everything at once |  98.3%  58.5%     0 |    4.4% 15.1% |      35    154    87   72.4% | 0 wrong
 V, far away        |  98.9%  98.9%     0 |    1.6%  2.3% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
 V, nearly night    |  97.8%  93.3%     0 |    3.1%  5.0% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
 V, shaking phone   | 100.0% 100.0%     0 |    1.9%  3.0% |       0      0     0    0.0% | yes 1.4 s, 0 wrong
@@ -36,9 +36,9 @@ Fist, window behind |  97.8%  96.6%     0 |    2.6%  4.0% |       0      0     0
 Fist, turning      | 100.0% 100.0%     0 |    2.3%  4.3% |       0      0     0    0.0% | yes 2.4 s, 0 wrong
 Thumb up, far away |  98.9%  97.7%     0 |    2.0%  3.4% |       0      0     0    0.0% | yes 0.9 s, 0 wrong
 Thumb up, another hand |  98.9%  98.9%     0 |    1.4%  2.4% |       0      0     0    0.0% | yes 0.9 s, 0 wrong
-Tap icons          | 100.0%  99.3%     0 |    1.8%  3.2% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
-Tap small buttons  | 100.0%  99.3%     0 |    1.8%  3.5% |       0      0     0    0.0% | 12 of 12 targets, 1.20 s each, 0 wrong
-Tap small buttons, dim | 100.0%  99.6%     0 |    1.6%  3.4% |       0      0     0    0.0% | 12 of 12 targets, 1.20 s each, 0 wrong
-Tap small buttons, far |  99.8%  78.2%     0 |    3.8%  7.6% |       0      0     0    0.0% | 11 of 11 targets, 1.31 s each, 0 wrong
-Tap icons, shaking phone | 100.0%  94.4%     0 |    2.4%  5.2% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
-Summary { score: 86.973595, precision: 74.82371, steadiness: 89.90584, usefulness: 93.565414, reliability: 90.90909, reached: 61, targets: 61, target_seconds: 1.177602, throughput: 2.1213272, hard_found: 98.43082, hard_exact: 84.73609, hard_control: 81.031746, found: 99.66235, exact: 92.40292, control: 97.92115, wrong: 0, false_actions: 0, gestures: 2, all_gestures: 2, jerk: 15.385767, detect_median: 25.0, detect_p95: 25.0, follow_median: 0.26089 }
+Tap icons          | 100.0%  99.6%     0 |    1.8%  3.1% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
+Tap small buttons  | 100.0%  99.3%     0 |    1.9%  3.3% |       0      0     0    0.0% | 12 of 12 targets, 1.20 s each, 0 wrong
+Tap small buttons, dim | 100.0%  99.6%     0 |    1.6%  3.7% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
+Tap small buttons, far |  99.8%  77.1%     0 |    4.1%  7.0% |       0      0     0    0.0% | 10 of 10 targets, 1.44 s each, 0 wrong
+Tap icons, shaking phone | 100.0%  94.4%     0 |    2.3%  5.1% |       0      0     0    0.0% | 13 of 13 targets, 1.11 s each, 0 wrong
+Summary { score: 87.000565, precision: 74.9212, steadiness: 90.01883, usefulness: 93.44218, reliability: 90.90909, reached: 61, targets: 61, target_seconds: 1.177602, throughput: 2.1185331, hard_found: 98.43082, hard_exact: 84.73609, hard_control: 81.42857, found: 99.66235, exact: 92.40292, control: 97.77778, wrong: 0, false_actions: 0, gestures: 2, all_gestures: 2, jerk: 14.430056, detect_median: 25.0, detect_p95: 25.0, follow_median: 0.260218 }

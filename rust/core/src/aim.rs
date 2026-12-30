@@ -20,6 +20,10 @@ const CATCH: f32 = 0.06;
 const LET_GO: f32 = 0.085;
 /// A neighbor takes over once it is this much nearer than the current target.
 const HAND_OVER: f32 = 0.012;
+/// While the hand rests it has to be this much nearer, so trembling between two never changes the target.
+const HAND_OVER_AT_REST: f32 = 0.03;
+/// Slower than this, per second, it rests.
+const AT_REST: f32 = 0.2;
 /// Faster than this, per second, the hand is on its way to somewhere else.
 const PASSING: f32 = 0.9;
 /// Slower than this the pull is full, and it fades until this speed.
@@ -124,7 +128,12 @@ impl Aim {
                 && self.current.is_none_or(|c| {
                     let now = distance(c);
                     // Inside a current target there may still be a smaller one, like a button in a row.
-                    near + HAND_OVER < now || (near <= now && size < area(c) * 0.9)
+                    let nearer = if speed < AT_REST {
+                        HAND_OVER_AT_REST
+                    } else {
+                        HAND_OVER
+                    };
+                    near + nearer < now || (near <= now && size < area(c) * 0.9)
                 })
             {
                 self.current = Some(t);
@@ -137,5 +146,30 @@ impl Aim {
         });
         self.pull = self.pull.lerp(wanted, 1.0 - (-dt / PULL).exp() as f32);
         free + self.pull
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trembling_between_two_keys_does_not_change_the_target() {
+        let screen = Vec2::new(1.0, 2.2);
+        let key = |x: f32| Target {
+            min: Vec2::new(x, 0.5),
+            max: Vec2::new(x + 0.08, 0.55),
+        };
+        let mut aim = Aim::default();
+        aim.set_targets([key(0.3), key(0.39)].into_iter(), screen);
+        aim.update(Vec2::new(0.37, 0.52), 0.05, 0.033, screen);
+        for i in 0..30 {
+            let x = if i % 2 == 0 { 0.4 } else { 0.375 };
+            aim.update(Vec2::new(x, 0.52), 0.05, 0.033, screen);
+            assert!(aim.current().unwrap().is_same(&key(0.3)));
+        }
+        // A hand that moves on purpose gets the neighbor at once.
+        aim.update(Vec2::new(0.4, 0.52), 0.4, 0.033, screen);
+        assert!(aim.current().unwrap().is_same(&key(0.39)));
     }
 }

@@ -26,6 +26,8 @@ const SPEED_CUTOFF: f32 = 3.0;
 const SHAKE_MEMORY: f32 = 0.4;
 /// This much of the measured speed is only shaking.
 const SHAKE_SPEED: f32 = 0.55;
+/// Movement lets this much less through across its direction than along it.
+const ACROSS: f32 = 0.3;
 /// Longer gaps mean the hand was lost, so old values say nothing.
 const MAX_GAP: f64 = 0.5;
 
@@ -66,9 +68,17 @@ impl OneEuro {
                 let k = 1.0 - (-dt / SHAKE_MEMORY).exp();
                 let shake = prev.shake + (jerk.length() - prev.shake) * k;
                 let moving = (speed.length() - shake * SHAKE_SPEED / dt).max(0.0);
-                let cutoff = self.min_cutoff + self.beta * moving;
+                // A hand that is on its way goes on in its direction. What is across it is mostly
+                // shaking, so only the way along has to come without delay.
+                let away = value - prev.value;
+                let long = speed.length().max(1e-6);
+                let way = speed * (1.0 / long);
+                let along = way * (away.x * way.x + away.y * way.y);
+                let across = away - along;
+                let share = |beta: f32| alpha(self.min_cutoff + beta * moving, dt);
+                let step = along * share(self.beta) + across * share(self.beta * ACROSS);
                 State {
-                    value: prev.value.lerp(value, alpha(cutoff, dt)),
+                    value: prev.value + step,
                     speed,
                     time,
                     raw: [value, prev.raw[0]],
@@ -126,6 +136,26 @@ mod tests {
         f.filter(Vec2::new(0.0, 0.0), 0.0);
         assert_eq!(f.filter(Vec2::new(1.0, 1.0), 2.0), Vec2::new(1.0, 1.0));
         assert_eq!(f.filter(Vec2::new(5.0, 5.0), 1.0), Vec2::new(1.0, 1.0));
+    }
+
+    #[test]
+    fn a_moving_hand_does_not_wobble_sideways() {
+        let mut f = OneEuro::new(1.0, 30.0);
+        let (mut wobble, mut noise) = (0.0, 0.0);
+        let mut last = [0.0; 2];
+        for i in 0..60 {
+            let side = if i % 2 == 0 { 0.004 } else { -0.004 };
+            let time = f64::from(i) * DT;
+            let x = i as f32 * 0.03;
+            let out = f.filter(Vec2::new(x, side), time);
+            if i > 20 {
+                wobble += (out.y - 2.0 * last[0] + last[1]).abs();
+                noise += 0.016;
+                assert!(x - out.x < 0.012, "late along the way: {}", x - out.x);
+            }
+            last = [out.y, last[0]];
+        }
+        assert!(wobble < noise * 0.6, "{wobble} of {noise}");
     }
 
     /// Shaking as in poor light, and the values the app uses. Prints what the numbers below are from.

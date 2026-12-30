@@ -199,13 +199,26 @@ const FOLLOWS: f32 = 0.03;
 const SWAYS: f32 = 0.08;
 const MOVES: f32 = 0.25;
 /// This much of the swaying still shows, so the cursor never feels stuck.
-const SWAY_SHOWS: f32 = 0.15;
+const SWAY_SHOWS: f32 = 0.05;
 /// The cursor falls back at most this far, in short sides at medium smoothing...
-const SLACK: f32 = 0.03;
+const SLACK: f32 = 0.05;
 /// ...and catches up while the hand moves, over about this way. Never by itself.
 const SLACK_BACK: f32 = 0.04;
 /// How quickly the speed that decides follows the hand, in seconds. Swaying back and forth cancels out.
-const DRIFT_MEMORY: f32 = 0.12;
+const DRIFT_MEMORY: f32 = 0.1;
+/// Somebody whose hand sways more gets up to this much more calm...
+const MOST_CALM: f32 = 2.0;
+/// ...measured by the usual speed of a hand that rests, in short sides per second. The hand of the film has this one.
+const USUAL_SWAY: f32 = 0.045;
+/// Faster than this a hand does not rest, so nothing is learned from it.
+const RESTS: f32 = 0.2;
+/// Nor right after a movement, in seconds: that is when people correct where they point.
+const RESTS_AFTER: f32 = 1.2;
+/// How quickly that is learned, in seconds.
+const SWAY_MEMORY: f32 = 1.5;
+/// A finger that rested cannot be this far away in the next picture, in short sides. The points are wrong, unless the
+/// picture after that agrees.
+const JUMP: f32 = 0.05;
 /// How quickly the cursor gets to the edge of the screen when the hand points beyond, in seconds.
 const TO_EDGE: f32 = 0.1;
 /// Pictures whose cursor position is remembered, for the time detection takes.
@@ -232,6 +245,12 @@ pub struct Engine {
     drift: Vec2,
     /// How far the cursor fell back behind a hand that sways, in short sides.
     slack: Vec2,
+    /// How fast this hand sways while it rests, in short sides per second.
+    swaying: f32,
+    /// How long it has rested, in seconds.
+    resting: f32,
+    /// Where the finger was last, when, and whether it was doubted since.
+    believed: (Vec2, f64, bool),
     aim: Aim,
     /// Distance between the shown cursor and the finger after a lock.
     offset: Vec2,
@@ -293,6 +312,9 @@ impl Engine {
             calm: Vec2::new(0.5, 0.5),
             drift: Vec2::default(),
             slack: Vec2::default(),
+            swaying: USUAL_SWAY,
+            resting: 0.0,
+            believed: (Vec2::default(), f64::NEG_INFINITY, false),
             aim: Aim::default(),
             offset: Vec2::default(),
             pointed: None,
@@ -399,9 +421,11 @@ impl Engine {
             return None;
         }
         let area = self.settings.active_area();
-        let map = |p| area.map(p, self.settings.sensitivity);
+        let sensitivity = self.settings.sensitivity;
+        let map = |p| area.map(p, sensitivity);
         let (pointer, grip) = (map(tip), map(tip + self.grip_from_tip));
         self.pointed_at = time;
+        let pointer = self.believe(pointer, time);
         let pointer = self.pointer.filter(pointer, time);
         let step = pointer - self.pointed.replace(pointer).unwrap_or(pointer);
         let mut event = Event::None;
@@ -485,10 +509,37 @@ impl Engine {
         self.trail_next = (self.trail_next + 1) % TRAIL;
     }
 
+    /// One wrong position of a finger that rests is passed over.
+    fn believe(&mut self, pointer: Vec2, time: f64) -> Vec2 {
+        let (last, then, doubted) = self.believed;
+        if time <= then {
+            return last;
+        }
+        let jumps = self.short_sides(pointer - last).length() > JUMP;
+        let rested = time - then < LEAP_MEMORY && self.drift.length() < MOVES;
+        if jumps && rested && !doubted {
+            self.believed = (last, time, true);
+            return last;
+        }
+        self.believed = (pointer, time, false);
+        pointer
+    }
+
     /// How far the cursor stays behind `free`, because a hand in the air is never still.
     fn fall_back(&mut self, free: Vec2, step: Vec2, dt: f32) -> Vec2 {
         // The root, so that small movements get through at the steadiest setting, too.
-        let smoothing = (self.settings.smoothing * 2.0).sqrt();
+        let speed = self.drift.length();
+        self.resting = if speed < RESTS {
+            self.resting + dt
+        } else {
+            0.0
+        };
+        if self.resting > RESTS_AFTER {
+            let learns = 1.0 - (-dt / SWAY_MEMORY).exp();
+            self.swaying += (speed - self.swaying) * learns;
+        }
+        let calm = (self.swaying / USUAL_SWAY).clamp(1.0, MOST_CALM);
+        let smoothing = (self.settings.smoothing * 2.0).sqrt() * calm;
         let step = self.short_sides(step);
         let follow = 1.0 - (-dt / DRIFT_MEMORY).exp();
         self.drift = self.drift.lerp(step * (1.0 / dt), follow);
@@ -610,8 +661,10 @@ impl Engine {
         }
         let arriving = time - self.appeared < ARRIVING;
         let area = self.settings.active_area();
-        let map = |p| area.map(p, self.settings.sensitivity);
-        let pointer = self.pointer.filter(map(tip), now);
+        let sensitivity = self.settings.sensitivity;
+        let map = |p| area.map(p, sensitivity);
+        let pointer = self.believe(map(tip), now);
+        let pointer = self.pointer.filter(pointer, now);
         if back
             && self.is_lingering()
             && hand.is_pointing(true)

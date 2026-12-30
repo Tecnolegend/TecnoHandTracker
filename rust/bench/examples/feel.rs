@@ -197,6 +197,106 @@ fn aims(settings: &Settings, radius: f32, page: Option<Page>, shaking: f32) -> [
     ]
 }
 
+/// A hand that rests in worse conditions: swaying more, with points that shake as in dim light, or that are wrong for a
+/// picture now and then. `aim` puts icons under it, also between two of them.
+fn rests(
+    settings: &Settings,
+    name: &str,
+    swaying: f32,
+    shaking: f32,
+    wrong: bool,
+    aim: Option<Page>,
+) {
+    let (mut way, mut range, mut worst, mut step) = (vec![], vec![], vec![], vec![]);
+    for seed in 1..=20 {
+        let settings = Settings {
+            auto_aim: aim.is_some(),
+            ..settings.clone()
+        };
+        let mut hands = Hands::new(settings, &aim.map_or(vec![], |page| page()));
+        let mut noise = Noise(seed * 104_729);
+        let place = Vec2::new(200.0 + 16.0 * seed as f32, 500.0 + 30.0 * seed as f32);
+        let mut path = vec![];
+        for n in 0..360 {
+            let mut at = place + sway(n as f32 / 30.0, seed as f32, &mut Noise(1)) * swaying;
+            at = at + Vec2::new(noise.next() * 1.3, noise.next() * 2.3) * shaking;
+            if wrong && n % 41 == 40 {
+                at = at + Vec2::new(noise.next(), noise.next()) * 50.0;
+            }
+            let out = hands.point(at);
+            if n >= 45 {
+                path.push(on_screen(out.cursor));
+            }
+        }
+        let (w, r) = unrest(&path, 30);
+        way.push(w);
+        range.push(r);
+        let ranges = path.windows(30).map(|w| unrest(w, 30).1).collect();
+        worst.push(middle(ranges, 1.0));
+        step.push(middle(
+            path.windows(2).map(|w| w[0].distance(w[1])).collect(),
+            0.99,
+        ));
+    }
+    println!(
+        "rest, {name:14} {:4.1} px a second, worst second {:4.1}, way {:3.0} px/s, steps up to {:.1}",
+        middle(range, 0.5),
+        middle(worst, 0.8),
+        middle(way, 0.5),
+        middle(step, 0.5)
+    );
+}
+
+/// How much the cursor wobbles while the hand moves straight on, and how far it is off on a circle.
+fn moves(settings: &Settings, shaking: f32) {
+    for speed in [100.0_f32, 300.0, 800.0] {
+        let (mut wobble, mut off) = (vec![], vec![]);
+        for seed in 1..=12 {
+            let angle = seed as f32 * TAU / 12.0;
+            let dir = Vec2::new(angle.cos(), angle.sin());
+            let across = Vec2::new(-dir.y, dir.x);
+            for circle in [false, true] {
+                let mut hands = Hands::new(settings.clone(), &[]);
+                let mut noise = Noise(seed * 977);
+                let radius = 150.0;
+                let mut path: Vec<(Vec2, Vec2)> = vec![];
+                for n in 0..75 {
+                    let far = (n as f32 / 30.0 - 1.0).max(0.0) * speed;
+                    let turn = far / radius;
+                    let at = if circle {
+                        SCREEN * 0.5 + (dir * turn.cos() + across * turn.sin()) * radius
+                    } else {
+                        SCREEN * 0.5 + dir * (far - speed * 0.4).clamp(-300.0, 300.0)
+                    };
+                    let off = Vec2::new(noise.next() * 1.3, noise.next() * 2.3) * shaking;
+                    path.push((at, on_screen(hands.point(at + off).cursor)));
+                }
+                let long = if circle {
+                    75
+                } else {
+                    30 + (600.0 / speed * 30.0).min(24.0) as usize
+                };
+                let path = &path[36..long];
+                if circle {
+                    off.extend(path.iter().map(|p| p.0.distance(p.1)));
+                } else {
+                    let side = |p: &Vec2| p.x * across.x + p.y * across.y;
+                    let bends = path.windows(3);
+                    wobble.extend(
+                        bends.map(|w| (side(&w[0].1) - 2.0 * side(&w[1].1) + side(&w[2].1)).abs()),
+                    );
+                }
+            }
+        }
+        println!(
+            "moves {speed:3} px/s, noise x{shaking}: wobbles {:.1} px, often {:.1}, on a circle {:.0} px off",
+            middle(wobble.clone(), 0.5),
+            middle(wobble, 0.95),
+            middle(off, 0.5)
+        );
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let settings = Settings {
@@ -231,6 +331,26 @@ fn main() {
         middle(way, 0.5)
     );
 
+    rests(&settings, "as filmed", 1.0, 1.0, false, None);
+    rests(&settings, "sways twice", 2.0, 1.0, false, None);
+    rests(&settings, "dim light", 1.0, 3.0, false, None);
+    rests(&settings, "dark", 1.0, 5.0, false, None);
+    rests(&settings, "wrong points", 1.0, 1.0, true, None);
+    rests(&settings, "aim, icons", 1.0, 1.0, false, Some(PAGES[0].1));
+    rests(&settings, "aim, keys", 1.0, 1.0, false, Some(PAGES[2].1));
+    rests(
+        &settings,
+        "aim, keys, dim",
+        1.5,
+        3.0,
+        false,
+        Some(PAGES[2].1),
+    );
+    moves(&settings, 1.0);
+    moves(&settings, 3.0);
+    if std::env::var_os("REST").is_some() {
+        return;
+    }
     if let [points, times] = &args[..] {
         film(&settings, points, times);
     }

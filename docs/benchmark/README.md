@@ -30,15 +30,15 @@ about 60 targets, so chance plays a part: a difference of less than about 3 poin
 
 | Model, time per picture | Score | Precision | Steadiness | Usefulness | Reliability | Targets | Seconds each | Bits/s |
 |---|---|---|---|---|---|---|---|---|
-| TecnoAi compact, 10 ms | **90.1** | 75.4 | 91.6 | 95.5 | 100.0 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi compact, 25 ms | **90.4** | 75.7 | 92.4 | 95.4 | 100.0 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi compact, 40 ms | **85.9** | 75.5 | 83.2 | 95.4 | 90.9 | 62 of 62 | 1.16 | 2.16 |
-| TecnoAi exact, 10 ms | **89.0** | 74.6 | 90.2 | 93.1 | 100.0 | 61 of 61 | 1.18 | 2.11 |
-| TecnoAi exact, 25 ms | **87.0** | 74.8 | 89.9 | 93.6 | 90.9 | 61 of 61 | 1.18 | 2.12 |
-| TecnoAi exact, 40 ms | **87.7** | 74.5 | 83.5 | 95.2 | 100.0 | 62 of 62 | 1.16 | 2.16 |
-| MediaPipe, 10 ms | **48.8** | 45.0 | 52.8 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
-| MediaPipe, 25 ms | **48.8** | 45.0 | 52.8 | 65.5 | 36.4 | 43 of 47 | 1.67 | 1.48 |
-| MediaPipe, 40 ms | **44.6** | 44.8 | 52.7 | 61.2 | 27.3 | 41 of 45 | 1.75 | 1.39 |
+| TecnoAi compact, 10 ms | **89.1** | 75.4 | 91.7 | 91.4 | 100.0 | 60 of 60 | 1.20 | 2.07 |
+| TecnoAi compact, 25 ms | **89.9** | 75.8 | 92.4 | 93.4 | 100.0 | 61 of 61 | 1.18 | 2.12 |
+| TecnoAi compact, 40 ms | **84.7** | 75.5 | 83.2 | 90.2 | 90.9 | 59 of 59 | 1.22 | 2.05 |
+| TecnoAi exact, 10 ms | **88.3** | 74.6 | 90.5 | 90.0 | 100.0 | 59 of 59 | 1.22 | 2.04 |
+| TecnoAi exact, 25 ms | **87.0** | 74.9 | 90.0 | 93.4 | 90.9 | 61 of 61 | 1.18 | 2.12 |
+| TecnoAi exact, 40 ms | **86.7** | 74.5 | 83.4 | 91.0 | 100.0 | 58 of 58 | 1.24 | 2.06 |
+| MediaPipe, 10 ms | **48.5** | 45.0 | 52.9 | 63.8 | 36.4 | 42 of 46 | 1.71 | 1.45 |
+| MediaPipe, 25 ms | **48.5** | 45.0 | 52.9 | 63.8 | 36.4 | 42 of 46 | 1.71 | 1.45 |
+| MediaPipe, 40 ms | **44.2** | 44.9 | 52.5 | 59.4 | 27.3 | 40 of 44 | 1.80 | 1.35 |
 
 MediaPipe is the Python version of Google's hand tracker with its standard settings on the processor, as a yardstick. It finds
 nothing in most dim scenes. On the phone its GPU version did better, see below.
@@ -97,7 +97,16 @@ are in none of these pictures: 12, 4 and 9 of 300 (4, 3 and 1 in 0.6.4), in the 
 
 ## On the phone
 
-These are results of the first version with its 17 scenes. The app shows the new score since 0.6.0; it was not run on the phone yet.
+All 42 scenes on the phone, version 0.7.1:
+
+| Model | Score | Precision | Steadiness | Usefulness | Reliability | Targets | Bits/s | ms |
+|---|---|---|---|---|---|---|---|---|
+| TecnoAi compact | **90.5** | 76 | 92 | 96 | 100 | 62 of 62 | 2.17 | 23.5 (48.6) |
+| TecnoAi exact | **86.7** | 75 | 84 | 91 | 100 | 59 of 59 | 2.05 | 42.5 (84.3) |
+
+The computer gives compact 89.9 at 25 ms and exact 86.5 at 40 ms, so the numbers from the computer hold for this phone.
+
+These are results of the 17 scenes of the first version, to compare with older versions.
 
 | Column | Meaning |
 |---|---|
@@ -114,6 +123,8 @@ Up to version 0.5.0 the app called the TecnoAi models "Rust" and "Rust compact".
 
 | Version | Model | ms | Found | Exact | On icon | Jumps | Wrong |
 |---|---|---|---|---|---|---|---|
+| 0.7.1 | TecnoAi exact | 42.5 (84.3) | 99.3 % | 92.6 % | 92.5 % | 27 px | 0 |
+| | **TecnoAi compact** | 23.5 (48.6) | 99.7 % | 92.9 % | 98.3 % | 15 px | 0 |
 | 0.5.0 | TecnoAi exact | 42.4 (86.9) | 97.9 % | 90.6 % | 90.9 % | 29 px | 0 |
 | | **TecnoAi compact** | 23.6 (48.8) | 99.0 % | 84.8 % | 92.1 % | 16 px | 0 |
 | | MediaPipe GPU | 53.6 (72.9) | 89.4 % | 78.5 % | 79.9 % | 30 px | 0 |
@@ -136,6 +147,7 @@ At the pace of a camera, without the camera itself:
 
 | Version | Model | Pictures per second | Processor, share of one core | Power, idle and running |
 |---|---|---|---|---|
+| 0.7.1 | TecnoAi compact | 26.8 | 120 % | 1277, 2841 mW |
 | 0.4.3 | TecnoAi compact | 29.3 | 161 % | 1378, 2118 mW |
 | 0.4.2 | TecnoAi compact | 28.3 | 125 % | 1860, 2568 mW |
 | 0.4.1 | TecnoAi compact | 29.6 | 126 % | 821, 1822 mW |
@@ -151,15 +163,15 @@ scenes together:
 
 | Model, time per picture | Found | Exact | On icon | Jumps | Wrong hands | Gestures | False actions |
 |---|---|---|---|---|---|---|---|
-| TecnoAi compact, 10 ms | 99.7 % | 92.9 % | 98.1 % | 13 px | 0 | 2 of 2 | 0 |
-| TecnoAi compact, 25 ms | 99.7 % | 92.6 % | 98.2 % | 14 px | 0 | 2 of 2 | 0 |
-| TecnoAi compact, 40 ms | 99.3 % | 92.5 % | 92.6 % | 26 px | 0 | 2 of 2 | 0 |
-| TecnoAi exact, 10 ms | 99.7 % | 91.8 % | 97.9 % | 15 px | 0 | 2 of 2 | 0 |
-| TecnoAi exact, 25 ms | 99.7 % | 92.4 % | 97.9 % | 15 px | 0 | 2 of 2 | 0 |
-| TecnoAi exact, 40 ms | 99.3 % | 92.7 % | 91.4 % | 31 px | 0 | 2 of 2 | 0 |
-| MediaPipe, 10 ms | 66.6 % | 60.6 % | 71.8 % | 11 px | 0 | 0 of 2 | 0 |
-| MediaPipe, 25 ms | 66.6 % | 60.6 % | 71.8 % | 11 px | 0 | 0 of 2 | 0 |
-| MediaPipe, 40 ms | 66.2 % | 58.9 % | 67.8 % | 19 px | 0 | 0 of 2 | 0 |
+| TecnoAi compact, 10 ms | 99.7 % | 92.9 % | 98.1 % | 12 px | 0 | 2 of 2 | 0 |
+| TecnoAi compact, 25 ms | 99.7 % | 92.6 % | 98.3 % | 13 px | 0 | 2 of 2 | 0 |
+| TecnoAi compact, 40 ms | 99.3 % | 92.5 % | 92.8 % | 25 px | 0 | 2 of 2 | 0 |
+| TecnoAi exact, 10 ms | 99.7 % | 91.8 % | 98.1 % | 14 px | 0 | 2 of 2 | 0 |
+| TecnoAi exact, 25 ms | 99.7 % | 92.4 % | 97.8 % | 14 px | 0 | 2 of 2 | 0 |
+| TecnoAi exact, 40 ms | 99.3 % | 92.7 % | 91.7 % | 29 px | 0 | 2 of 2 | 0 |
+| MediaPipe, 10 ms | 66.6 % | 60.6 % | 71.6 % | 11 px | 0 | 0 of 2 | 0 |
+| MediaPipe, 25 ms | 66.6 % | 60.6 % | 71.6 % | 11 px | 0 | 0 of 2 | 0 |
+| MediaPipe, 40 ms | 66.2 % | 58.9 % | 67.9 % | 19 px | 0 | 0 of 2 | 0 |
 
 **Every scene at 25 ms:** found / exact / on icon, in percent. For signs: recognized, and after how long. All raw results are in
 [`computer/`](computer).
@@ -169,32 +181,32 @@ scenes together:
 | Held still | 100.0% / 99.2% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
 | Slow | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
 | Waving | 100.0% / 94.1% / 100.0% | 100.0% / 94.1% / 100.0% | 100.0% / 88.3% / 99.0% |
-| Fast waving | 98.3% / 72.6% / 84.8% | 98.3% / 70.9% / 82.9% | 97.5% / 67.5% / 76.2% |
+| Fast waving | 98.3% / 72.6% / 84.8% | 98.3% / 70.9% / 82.9% | 97.5% / 67.5% / 74.3% |
 | Icon to icon | 100.0% / 99.2% / 99.0% | 100.0% / 95.8% / 98.1% | 100.0% / 97.5% / 99.0% |
 | Still, dim | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 0.0% / 0.0% / 0.0% |
-| Waving, dim | 100.0% / 90.8% / 99.0% | 100.0% / 92.4% / 98.1% | 0.0% / 0.0% / 0.0% |
-| Waving, dark | 98.3% / 86.6% / 97.1% | 98.3% / 82.4% / 99.0% | 0.0% / 0.0% / 0.0% |
+| Waving, dim | 100.0% / 90.8% / 99.0% | 100.0% / 92.4% / 99.0% | 0.0% / 0.0% / 0.0% |
+| Waving, dark | 98.3% / 86.6% / 97.1% | 98.3% / 82.4% / 98.1% | 0.0% / 0.0% / 0.0% |
 | Far away | 98.3% / 93.2% / 100.0% | 98.3% / 93.2% / 100.0% | 50.8% / 48.3% / 56.2% |
 | Very close | 100.0% / 86.6% / 97.1% | 100.0% / 89.9% / 97.1% | 100.0% / 90.8% / 100.0% |
-| Skin color behind | 100.0% / 70.6% / 99.0% | 100.0% / 71.2% / 97.1% | 100.0% / 75.0% / 95.2% |
+| Skin color behind | 100.0% / 70.6% / 100.0% | 100.0% / 71.2% / 95.2% | 100.0% / 75.0% / 94.3% |
 | Flickering lamp | 100.0% / 97.5% / 100.0% | 100.0% / 96.6% / 100.0% | 100.0% / 93.3% / 100.0% |
 | Turning | 100.0% / 99.2% / 100.0% | 100.0% / 99.2% / 100.0% | 100.0% / 98.3% / 100.0% |
 | Comes and goes | 100.0% / 98.3% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
 | Nobody there | 0.0% / 0.0% / 0.0% | 0.0% / 0.0% / 0.0% | 0.0% / 0.0% / 0.0% |
 | Two fingers, dim | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | Thumb up, dim | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | NO, 0 wrong |
-| Far and dim | 98.3% / 83.1% / 100.0% | 98.3% / 66.7% / 99.0% | 0.0% / 0.0% / 0.0% |
-| Nearly night | 97.5% / 79.0% / 95.2% | 94.9% / 65.3% / 87.6% | 0.0% / 0.0% / 0.0% |
-| Very fast | 96.0% / 39.6% / 21.0% | 87.6% / 34.8% / 6.7% | 81.7% / 27.5% / 13.3% |
-| Fast and dim | 98.3% / 72.0% / 79.0% | 98.3% / 64.4% / 84.8% | 0.0% / 0.0% / 0.0% |
-| Shaking phone | 100.0% / 95.0% / 96.2% | 100.0% / 91.6% / 97.1% | 100.0% / 89.2% / 94.3% |
+| Far and dim | 98.3% / 83.1% / 100.0% | 98.3% / 66.7% / 100.0% | 0.0% / 0.0% / 0.0% |
+| Nearly night | 97.5% / 79.0% / 96.2% | 94.9% / 65.3% / 92.4% | 0.0% / 0.0% / 0.0% |
+| Very fast | 96.0% / 39.6% / 15.2% | 87.6% / 34.8% / 7.6% | 81.7% / 27.5% / 15.2% |
+| Fast and dim | 98.3% / 72.0% / 78.1% | 98.3% / 64.4% / 84.8% | 0.0% / 0.0% / 0.0% |
+| Shaking phone | 100.0% / 95.0% / 97.1% | 100.0% / 91.6% / 94.3% | 100.0% / 89.2% / 93.3% |
 | Window behind | 98.3% / 98.3% / 100.0% | 98.3% / 98.3% / 100.0% | 0.0% / 0.0% / 0.0% |
-| Another hand | 100.0% / 96.6% / 100.0% | 100.0% / 99.2% / 99.0% | 0.0% / 0.0% / 0.0% |
-| Partly covered | 100.0% / 88.2% / 78.1% | 100.0% / 87.4% / 84.8% | 96.7% / 87.5% / 76.2% |
-| At the edge | 100.0% / 65.5% / 78.1% | 100.0% / 67.2% / 38.1% | 100.0% / 59.2% / 69.5% |
-| Lamp off and on | 100.0% / 95.8% / 100.0% | 100.0% / 98.3% / 100.0% | 100.0% / 92.5% / 98.1% |
+| Another hand | 100.0% / 96.6% / 100.0% | 100.0% / 99.2% / 100.0% | 0.0% / 0.0% / 0.0% |
+| Partly covered | 100.0% / 88.2% / 83.8% | 100.0% / 87.4% / 89.5% | 96.7% / 87.5% / 81.0% |
+| At the edge | 100.0% / 65.5% / 78.1% | 100.0% / 67.2% / 36.2% | 100.0% / 59.2% / 69.5% |
+| Lamp off and on | 100.0% / 95.8% / 99.0% | 100.0% / 98.3% / 100.0% | 100.0% / 92.5% / 98.1% |
 | Small and quick | 100.0% / 95.0% / 100.0% | 100.0% / 92.4% / 100.0% | 26.7% / 25.8% / 28.6% |
-| Everything at once | 98.3% / 65.3% / 82.9% | 98.3% / 58.5% / 75.2% | 0.0% / 0.0% / 0.0% |
+| Everything at once | 98.3% / 65.3% / 81.9% | 98.3% / 58.5% / 72.4% | 0.0% / 0.0% / 0.0% |
 | V, far away | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | V, nearly night | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | NO, 0 wrong |
 | V, shaking phone | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong | yes 1.4 s, 0 wrong |
@@ -205,9 +217,12 @@ scenes together:
 | Thumb up, another hand | yes 0.9 s, 0 wrong | yes 0.9 s, 0 wrong | yes 1.4 s, 0 wrong |
 | Tap icons | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
 | Tap small buttons | 12 of 12 targets, 1.20 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 11 of 11 targets, 1.31 s each, 0 wrong |
-| Tap small buttons, dim | 12 of 12 targets, 1.20 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong | 0 of 3 targets, 0 wrong |
-| Tap small buttons, far | 11 of 11 targets, 1.31 s each, 0 wrong | 11 of 11 targets, 1.31 s each, 0 wrong | 6 of 7 targets, 2.39 s each, 0 wrong |
-| Tap icons, shaking phone | 14 of 14 targets, 1.03 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong |
+| Tap small buttons, dim | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 0 of 3 targets, 0 wrong |
+| Tap small buttons, far | 10 of 10 targets, 1.44 s each, 0 wrong | 10 of 10 targets, 1.44 s each, 0 wrong | 6 of 7 targets, 2.39 s each, 0 wrong |
+| Tap icons, shaking phone | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong |
+
+These tables are version 0.7.2, with the hand models of 0.7.0. At the 24 ms of the phone the score is the same as in 0.7.1 (89.9). At 40 ms it is 84.7 instead of
+85.2, and "Very fast" got worse for a calmer cursor on the way.
 
 0.7.0 has the same hand models as 0.6.6. What changed here comes from the cursor logic and the sign network: the exact model reaches more icons, and at 40 ms the
 compact model taps once by mistake while the finger is covered (88.3 to the score above).
@@ -313,13 +328,18 @@ Where it follows, half of the people see it tremble by less than 0.7 screen pixe
 **Resting, as filmed (new in 0.7.1).** Real hands sway more than that: 20 to 45 screen pixels within a second. `rust/bench/examples/feel.rs` repeats this
 with a drawn hand, without pictures. The person who aims sees the cursor two pictures late.
 
-| | 0.7.0 | **0.7.1** |
-|---|---|---|
-| Hand sways by 25 px a second, cursor moves by | 17.8 px | 2.9 px |
-| Calmest moments of a filmed hand, 25 px, cursor moves by | 14.6 px | 1.6 px |
-| Cursor behind the hand in the middle of a way of 60 / 150 / 400 px | 31 / 11 / 4 ms | 56 / 12 / 4 ms |
-| Small targets, bits per second | 2.15 | 2.09 |
-| Auto aim, sudden steps of the cursor on a home screen | 39 px | 15 px |
+| | 0.7.0 | 0.7.1 | **0.7.2** |
+|---|---|---|---|
+| Hand sways by 25 px a second, cursor moves by | 17.8 px | 2.9 px | 0.9 px |
+| Calmest moments of a filmed hand, 25 px, cursor moves by | 14.6 px | 1.6 px | 0.5 px |
+| Hand sways twice as much, cursor moves by | | 22.7 px | 5.3 px |
+| The finger is found in a wrong place now and then, cursor moves by | | 37.1 px | 1.0 px |
+| Cursor behind the hand in the middle of a way of 60 / 150 / 400 px | 31 / 11 / 4 ms | 56 / 12 / 4 ms | 59 / 12 / 4 ms |
+| Small targets, bits per second | 2.15 | 2.09 | 2.04 |
+| Auto aim, sudden steps of the cursor on a home screen | 39 px | 15 px | 15 px |
+
+The 158 photographed people again, now swaying as much as a filmed hand (`SWAY=2.5`): the resting cursor moves 24 px a second in 0.7.1 and 9 in 0.7.2.
+In poor light auto aim still changes between two neighboring keys now and then, and a hand that sways twice as much still moves the cursor visibly at its worst.
 
 **The signs left and right** are a rule. Points of 46,484 photographed hands with thumb and index finger stretched, turned until the index finger points to a side:
 96 % known, 93 % if 15 degrees off, 78 % if 25 degrees off. Among 1.27 million hands that show something else, at most 0.08 % of any gesture are taken for one,

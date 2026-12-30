@@ -1,7 +1,7 @@
 //! `steady libLiteRt.so models.task points.tflite|- ms grain pictures.rgba...`: real photos of a pointing hand (480x640, RGBA)
 //! as a camera would film them for ten seconds: the hand sways and trembles in front of a background that stands still, the
 //! light flickers, the picture has grain. How much does the cursor move? With `TRACE=1` prints every picture. A file with
-//! many photos gets one line for each. `PICTURES=120` films for four seconds.
+//! many photos gets one line for each. `PICTURES=120` films for four seconds, `SWAY=2.5` sways as much as filmed hands.
 use std::f32::consts::TAU;
 use tht_analyzer::{Analyzer, Runtime, package};
 use tht_bench::scene::{HEIGHT, WIDTH};
@@ -12,13 +12,16 @@ use tht_core::{Engine, Event, Hand, Rotation, Settings, Vec2};
 
 const FPS: f32 = 30.0;
 
+static SWAY: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+
 /// An arm in the air: slow sway of about two pixels and a trembling of half a pixel.
 fn hand_at(t: f32) -> Vec2 {
     let wave = |turns: f32, shift: f32| (TAU * turns * t + shift).sin();
+    let much = *SWAY.get_or_init(|| std::env::var("SWAY").map_or(1.0, |v| v.parse().unwrap()));
     Vec2::new(
         1.6 * wave(0.31, 0.0) + 0.9 * wave(0.83, 2.0) + 0.5 * wave(2.1, 1.0) + 0.5 * wave(7.7, 0.5),
         1.5 * wave(0.23, 1.0) + 0.9 * wave(0.71, 0.3) + 0.5 * wave(1.9, 2.0) + 0.5 * wave(8.3, 0.0),
-    )
+    ) * much
 }
 
 struct Camera {
