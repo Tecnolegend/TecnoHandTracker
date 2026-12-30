@@ -12,7 +12,9 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.Process
 import android.os.RemoteException
 import android.provider.Settings
@@ -30,7 +32,7 @@ import com.google.androidgamesdk.GameActivity
 
 /**
  * Hosts the egui screens. Runs in its own process (":ui") because winit allows one event loop per
- * process and never ends it, so the process has to end together with the activity.
+ * process and never ends it, so every new activity needs a new process.
  */
 class MainActivity : GameActivity() {
     private var core: ICoreService? = null
@@ -191,15 +193,24 @@ class MainActivity : GameActivity() {
 
     override fun onDestroy() {
         callCore { unregister(listener) }
-        // Must happen before super.onDestroy(): GameActivity waits there for the event loop to end,
-        // which never happens, and the app would stop responding.
         unbindService(connection)
-        Process.killProcess(Process.myPid())
+        // Not at once: Android gives an app that is opened again right now to this process, and
+        // drops the new screen if the process dies on the way. [onCreate] replaces it then.
+        Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, LINGER)
         super.onDestroy()
     }
 
+    /**
+     * Does nothing. GameActivity would wait here for the event loop to end, which never happens, and
+     * the app would stop responding.
+     */
+    override fun terminateNativeCode(handle: Long) = Unit
+
     private companion object {
         const val TAG = "MainActivity"
+
+        /** Nobody opens an app this long after closing it, at the very same moment. */
+        const val LINGER = 10_000L
         var processUsed = false
 
         init {

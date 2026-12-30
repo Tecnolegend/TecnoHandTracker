@@ -1,6 +1,7 @@
 package com.tecnolegend.tecnohandtracker
 
 import android.graphics.Rect
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -123,6 +124,17 @@ class LifecycleTest {
         }
         device.press("Guide")
         device.text("Move the cursor")
+    }
+
+    /** Android drops a screen that it gives to a process which is ending just then. */
+    @Test
+    fun reopeningWorksAtEveryMoment() {
+        for (wait in 0L..700L step 100L) {
+            device.closeTasks()
+            SystemClock.sleep(wait)
+            device.open()
+            device.control("Start")
+        }
     }
 
     private fun uiPid(): Int = device.shell("pidof ${device.packageName}:ui").toInt()

@@ -504,7 +504,9 @@ impl Engine {
             edge(self.free.x, self.calm.x),
             edge(self.free.y, self.calm.y),
         );
-        self.cursor = clamp_unit(self.aim.update(self.calm, speed, dt, self.screen));
+        // Trembling looks fast from one picture to the next, but it leads nowhere.
+        let rests = self.drift.length() < RESTS;
+        self.cursor = clamp_unit(self.aim.update(self.calm, speed, rests, dt, self.screen));
         self.trail[self.trail_next] = (time, self.cursor);
         self.trail_next = (self.trail_next + 1) % TRAIL;
     }

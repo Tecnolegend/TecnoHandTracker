@@ -28,7 +28,8 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 
 ## Decisions
 - egui runs in the `:ui` process: winit allows one event loop per process and never ends it on Android.
-  `MainActivity.onDestroy` kills that process **before** `super.onDestroy()`, which would otherwise hang.
+  `MainActivity.terminateNativeCode` does nothing, because GameActivity would wait there for that end and hang. The process ends 10 s after the
+  activity (`LINGER`), not at once: Android gives an app that is opened again to the dying process and drops the new screen.
 - If Android reopens the app before closing the old one, it lands in the old process and egui would hang.
   `RestartActivity`, in the main process, then opens it in a new one.
 - egui draws with OpenGL (`glow`). wgpu crashed on Android 11 ("already connected to another API").
@@ -96,6 +97,15 @@ Without KVM the emulator needs `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; one
 Test builds (debug) have another signature, so Android wants the old app removed when changing between the two.
 
 ## Status
+0.7.3-beta: opening the app again, and auto aim in poor light.
+- **Restart race** (known since 0.4.2): closed and opened again within a moment, the app sometimes did not come up. The old process killed itself while Android gave
+  it the new screen. Now it lives on for 10 s and `RestartActivity` replaces it, waiting until it is really gone. New test `reopeningWorksAtEveryMoment`, 0 to 0.7 s
+  after closing: Android logged one dropped screen in 8 with the old code, none with the new one.
+- **Auto aim** changed the target because trembling looked like a movement for one picture; the limit at rest never came into play. A neighbor now has to stay
+  nearer (`CONVINCED`, distance times seconds). Worst second between two keys in poor light 101 -> 19 px, targets reached as fast as before.
+- Android 15 emulator: 49 of 49. "removed with pending start" can still be in the log when the app is opened twice within a second. That is `RestartActivity` replacing
+  the old process: the next lines start the screen again, and it comes up.
+
 0.7.2-beta: calmer at rest and on the way. Reported from the phone: 0.7.1 still shakes a little. `feel.rs` got harder resting hands, which showed what was left.
 - **Wrong positions.** A resting finger that jumps by more than `JUMP` is believed with the next picture (`Engine::believe`). 37 -> 1 px a second.
 - **Swaying.** `SWAY_SHOWS` 5 % instead of 15, `SLACK` 0.05. Whoever sways more gets up to twice the calm: learned after `RESTS_AFTER` of rest (`swaying`).
@@ -105,7 +115,6 @@ Test builds (debug) have another signature, so Android wants the old app removed
 - **Auto aim** at rest needs a clearly nearer neighbor (`HAND_OVER_AT_REST`). One change in poor light is left in the test.
 - `steady.rs` takes `SWAY=2.5` for real swaying: 158 people, way of the resting cursor 24 -> 9 px a second, 156 calm as before. 2,400 pictures without a raised
   hand: 0 actions. Phone, 0.7.1: compact 90.5 at 23.5 ms, see the benchmark.
-- Open: `closeAndReopenTenTimes` found the restart race again in 0.7.1 (see 0.5.0).
 - Android 15 emulator: `GlideTest` and `ControlTest` 28 of 29. A side swipe ended 11.5 px too far on the slow emulator (6 allowed), and passed 3 of 3 alone; seen in
   0.6.0 too.
 

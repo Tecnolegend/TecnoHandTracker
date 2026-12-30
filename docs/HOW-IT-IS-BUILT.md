@@ -79,6 +79,7 @@ named in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 | 0.7.0 beta | A cursor that stays calm when the thumb rests on the other fingers, and signs for the page on the left and right |
 | 0.7.1 beta | A cursor that rests while the hand sways, auto aim that no longer tugs on the way, and a slider for the delay |
 | 0.7.2 beta | A resting cursor three times calmer, single wrong pictures passed over, straighter ways, auto aim that holds on at rest |
+| 0.7.3 beta | The app opens again right after closing it, and auto aim no longer changes between two keys in poor light |
 
 ## Build it yourself
 

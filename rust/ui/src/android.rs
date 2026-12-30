@@ -1,7 +1,7 @@
 //! Android entry point and the calls between Kotlin and the UI process.
 //!
-//! This library is only loaded in the `:ui` process, which lives exactly as
-//! long as one activity. The statics below therefore never outlive a window.
+//! This library is only loaded in the `:ui` process, which never shows more
+//! than one activity. The statics below therefore belong to one window.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};

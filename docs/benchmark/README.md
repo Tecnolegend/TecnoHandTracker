@@ -221,7 +221,7 @@ scenes together:
 | Tap small buttons, far | 10 of 10 targets, 1.44 s each, 0 wrong | 10 of 10 targets, 1.44 s each, 0 wrong | 6 of 7 targets, 2.39 s each, 0 wrong |
 | Tap icons, shaking phone | 13 of 13 targets, 1.11 s each, 0 wrong | 13 of 13 targets, 1.11 s each, 0 wrong | 12 of 12 targets, 1.20 s each, 0 wrong |
 
-These tables are version 0.7.2, with the hand models of 0.7.0. At the 24 ms of the phone the score is the same as in 0.7.1 (89.9). At 40 ms it is 84.7 instead of
+These tables are version 0.7.2 (0.7.3 gives the same at 25 ms), with the hand models of 0.7.0. At the 24 ms of the phone the score is the same as in 0.7.1 (89.9). At 40 ms it is 84.7 instead of
 85.2, and "Very fast" got worse for a calmer cursor on the way.
 
 0.7.0 has the same hand models as 0.6.6. What changed here comes from the cursor logic and the sign network: the exact model reaches more icons, and at 40 ms the
@@ -339,7 +339,7 @@ with a drawn hand, without pictures. The person who aims sees the cursor two pic
 | Auto aim, sudden steps of the cursor on a home screen | 39 px | 15 px | 15 px |
 
 The 158 photographed people again, now swaying as much as a filmed hand (`SWAY=2.5`): the resting cursor moves 24 px a second in 0.7.1 and 9 in 0.7.2.
-In poor light auto aim still changes between two neighboring keys now and then, and a hand that sways twice as much still moves the cursor visibly at its worst.
+Auto aim between two keys in poor light: the worst second moved the cursor by 101 px in 0.7.2 and by 19 px in 0.7.3, where a neighbor has to stay nearer for a moment. A hand that sways twice as much still moves the cursor visibly at its worst.
 
 **The signs left and right** are a rule. Points of 46,484 photographed hands with thumb and index finger stretched, turned until the index finger points to a side:
 96 % known, 93 % if 15 degrees off, 78 % if 25 degrees off. Among 1.27 million hands that show something else, at most 0.08 % of any gesture are taken for one,
